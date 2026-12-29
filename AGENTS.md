@@ -1,47 +1,20 @@
-# AGENTS — Project Entry Point (Astral_Sorcery_Port)
+# AGENTS.md
 
-**Status:** Level 4 pointer — legacy local constitutions replaced  
-**Pack path (relative):** `../../../../AGENTS Constitution/`  
-**Pack version:** see `../../../../AGENTS Constitution/VERSION`
+## リポジトリ管理主体・運用方針
 
-This file does **not** duplicate the constitution. Binding quality law lives in the pack.
+- **管理主体**: `KAMONEGINABE`（個人・共同開発者向けの公開フォーク）
+- **対象リポジトリ（書き込み許可）**: `KAMONEGINABE/Astral-Sorcery-1.20.1-Port`
+- **上流リポジトリ（読み取り専用）**: `MrWizard94-Compile/Astral-Sorcery-1.20.1-Port`
 
----
+## GitHub 操作ルール（エージェント向け）
 
-## Binding pack (Level 1–3)
+- PR・Issue の作成・編集・コメント、`git push` などの書き込み操作は `KAMONEGINABE/Astral-Sorcery-1.20.1-Port` のみに限定する。
+- `gh` で書き込み操作を行う際は、上流リポジトリへの誤爆を防ぐため必ず `-R KAMONEGINABE/Astral-Sorcery-1.20.1-Port` を明示する。
+- 上流リポジトリ（`MrWizard94-Compile/Astral-Sorcery-1.20.1-Port`）への書き込み操作は行わない。
+- 本リポジトリは公開（Public）フォークであるため、コミット・PR・Issue に機密情報や不要なローカル環境情報を記載しない。
+- Issues は Collaborators Only 設定で共同開発タスクの管理に使用する。
 
-| Role | Path |
-|------|------|
-| **Constitution (SOUL)** | [../../../../AGENTS Constitution/AGENTS.md](../../../../AGENTS Constitution/AGENTS.md) |
-| **Process (SOP)** | [../../../../AGENTS Constitution/SOP.md](../../../../AGENTS Constitution/SOP.md) |
-| **Identity / portability** | [../../../../AGENTS Constitution/PACK.md](../../../../AGENTS Constitution/PACK.md) |
-| **Lock** | [../../../../AGENTS Constitution/LOCK.md](../../../../AGENTS Constitution/LOCK.md) |
-| **Adopt** | [../../../../AGENTS Constitution/ADOPT.md](../../../../AGENTS Constitution/ADOPT.md) |
-| **Integrity** | [../../../../AGENTS Constitution/INTEGRITY.md](../../../../AGENTS Constitution/INTEGRITY.md) |
+## Git リモート構成
 
-### Always load
-
-1. This file (project entry)
-2. Pack `AGENTS.md`
-3. Pack `SOP.md`
-4. Pack `constitution/03-DEFINITION-OF-DONE.md`
-5. Pack `standards/ENGINEERING.md`
-6. Pack `standards/TESTING.md`
-7. Pack `standards/DOCUMENTATION.md`
-
-Then load pack modules per the applicability matrix in pack `AGENTS.md`.
-
-### Verify pack
-
-```powershell
-pwsh -File "../../../../AGENTS Constitution/tools/verify-pack.ps1"
-```
-
-Must exit 0 after pack install/move/update.
-
----
-
-## Project-local law (Level 4)
-
-Add project-specific mission, stack pins, and commands below as needed.
-Product docs stay in this repository (README, docs/). Do not weaken pack CONST-* rules without a documented override.
+- `origin`: `https://github.com/KAMONEGINABE/Astral-Sorcery-1.20.1-Port.git`（作業・push 先）
+- `upstream`: `https://github.com/MrWizard94-Compile/Astral-Sorcery-1.20.1-Port.git`（上流の参照・追従用）
