@@ -11,7 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
 import hellfirepvp.astralsorcery.client.util.RenderingUtils;
-import hellfirepvp.astralsorcery.common.capability.PlayerCapabilityProvider;
+import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
@@ -71,11 +71,12 @@ public class LayerStarryGlow extends RenderLayer<AbstractClientPlayer, PlayerMod
                         float limbSwing, float limbSwingAmount,
                         float partialTick, float ageInTicks,
                         float netHeadYaw, float headPitch) {
-        if (!isPlayerAttuned(player)) {
+        ResourceLocation attunedKey = getAttunedConstellationKey(player);
+        if (attunedKey == null) {
             return;
         }
 
-        Color starColor = getAttunedConstellationColor(player);
+        Color starColor = getAttunedConstellationColor(attunedKey);
         float r = starColor.getRed() / 255f;
         float g = starColor.getGreen() / 255f;
         float b = starColor.getBlue() / 255f;
@@ -118,28 +119,24 @@ public class LayerStarryGlow extends RenderLayer<AbstractClientPlayer, PlayerMod
         RenderingUtils.vertex(buffer, matrix, x - half, y + half, z, r, g, b, a, 0, 1);
     }
 
-    private boolean isPlayerAttuned(@Nonnull AbstractClientPlayer player) {
-        return getAttunedConstellationKey(player) != null;
-    }
-
     @Nullable
     private ResourceLocation getAttunedConstellationKey(@Nonnull AbstractClientPlayer player) {
         if (player == Minecraft.getInstance().player) {
             return PlayerProgressManager.getClientProgress().getAttunedConstellation();
         }
-        return player.getCapability(PlayerCapabilityProvider.CAPABILITY)
-                .map(PlayerProgress::getAttunedConstellation)
-                .orElse(null);
+        // Use PlayerProgressHelper (LazyOptional.resolve()) rather than LazyOptional.map().
+        // All Player instances (including Corpse DummyPlayer and remote players) receive
+        // PlayerCapabilityProvider, and LazyOptional.map throws NPE on Optional.of(null)
+        // whenever getAttunedConstellation() returns null.
+        PlayerProgress progress = PlayerProgressHelper.getProgress(player);
+        return progress != null ? progress.getAttunedConstellation() : null;
     }
 
     @Nonnull
-    private Color getAttunedConstellationColor(@Nonnull AbstractClientPlayer player) {
-        ResourceLocation key = getAttunedConstellationKey(player);
-        if (key != null) {
-            IConstellation c = ConstellationRegistry.getConstellation(key);
-            if (c != null) {
-                return c.getConstellationColor();
-            }
+    private Color getAttunedConstellationColor(@Nonnull ResourceLocation key) {
+        IConstellation c = ConstellationRegistry.getConstellation(key);
+        if (c != null) {
+            return c.getConstellationColor();
         }
         return new Color(160, 200, 255);
     }
