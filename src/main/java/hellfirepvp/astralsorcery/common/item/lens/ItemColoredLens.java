@@ -139,7 +139,7 @@ public class ItemColoredLens extends ItemAS {
 
     public enum LensColor implements StringRepresentable {
 
-        FIRE(new Color(255, 90, 0), TargetType.ANY) {
+        FIRE(new Color(0xFF7F00), TargetType.ANY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -205,7 +205,7 @@ public class ItemColoredLens extends ItemAS {
             }
         },
 
-        BREAK(new Color(160, 160, 160), TargetType.BLOCK) {
+        BREAK(new Color(0xFFDF00), TargetType.BLOCK) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
@@ -220,7 +220,7 @@ public class ItemColoredLens extends ItemAS {
             }
         },
 
-        GROWTH(new Color(60, 200, 80), TargetType.BLOCK) {
+        GROWTH(new Color(0x00DF00), TargetType.BLOCK) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
@@ -237,7 +237,7 @@ public class ItemColoredLens extends ItemAS {
             }
         },
 
-        DAMAGE(new Color(200, 30, 30), TargetType.ENTITY) {
+        DAMAGE(new Color(0xDF0000), TargetType.ENTITY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -252,7 +252,7 @@ public class ItemColoredLens extends ItemAS {
                                     @Nonnull PartialEffectExecutor exec) {}
         },
 
-        REGENERATION(new Color(100, 220, 60), TargetType.ENTITY) {
+        REGENERATION(new Color(0xFF7FBF), TargetType.ENTITY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -276,7 +276,7 @@ public class ItemColoredLens extends ItemAS {
                                     @Nonnull PartialEffectExecutor exec) {}
         },
 
-        PUSH(new Color(30, 200, 200), TargetType.ENTITY) {
+        PUSH(new Color(0x00DFFF), TargetType.ENTITY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -297,7 +297,7 @@ public class ItemColoredLens extends ItemAS {
                                     @Nonnull PartialEffectExecutor exec) {}
         },
 
-        SPECTRAL(new Color(180, 80, 255), TargetType.NONE) {
+        SPECTRAL(new Color(0x7F00BF), TargetType.NONE) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}

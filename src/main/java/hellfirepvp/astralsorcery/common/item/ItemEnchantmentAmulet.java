@@ -6,11 +6,16 @@ import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Stores constellation-based enchantments and applies them to equipped items
@@ -19,9 +24,39 @@ import java.util.List;
 public class ItemEnchantmentAmulet extends ItemAS {
 
     private static final String KEY_ENCHANTMENTS = "amulet_enchantments";
+    private static final String KEY_COLOR = "amuletColor";
+    /** One in this many amulets gets a colorless gem. */
+    private static final int COLORLESS_CHANCE = 400;
 
     public ItemEnchantmentAmulet() {
         super(defaultProperties().stacksTo(1));
+    }
+
+    @Override
+    public void inventoryTick(@Nonnull ItemStack stack, @Nonnull Level level,
+                              @Nonnull Entity entity, int slot, boolean selected) {
+        super.inventoryTick(stack, level, entity, slot, selected);
+        if (!level.isClientSide() && getAmuletColor(stack).isEmpty()) {
+            NBTHelper.getPersistentData(stack).putInt(KEY_COLOR, rollColor(level.getRandom()));
+        }
+    }
+
+    private static int rollColor(@Nonnull RandomSource random) {
+        if (random.nextInt(COLORLESS_CHANCE) == 0) {
+            return 0xFFFFFFFF;
+        }
+        return Color.getHSBColor(random.nextFloat(), 0.7F, 1.0F).getRGB();
+    }
+
+    /** The gem color, or empty if the amulet has not been in an inventory yet. */
+    @Nonnull
+    public static Optional<Integer> getAmuletColor(@Nonnull ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof ItemEnchantmentAmulet)
+                || !NBTHelper.hasPersistentData(stack)) {
+            return Optional.empty();
+        }
+        CompoundTag data = NBTHelper.getPersistentData(stack);
+        return data.contains(KEY_COLOR) ? Optional.of(data.getInt(KEY_COLOR)) : Optional.empty();
     }
 
     @Nonnull

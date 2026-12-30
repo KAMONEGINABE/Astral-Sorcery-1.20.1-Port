@@ -144,6 +144,9 @@ public class ItemIlluminationWand extends ItemAS implements AlignmentChargeConsu
 
     @Nonnull
     public static DyeColor getConfiguredColor(ItemStack stack) {
+        if (!NBTHelper.hasPersistentData(stack)) {
+            return DyeColor.YELLOW;
+        }
         CompoundTag tag = NBTHelper.getPersistentData(stack);
         if (tag.contains("color")) {
             return DyeColor.byId(tag.getInt("color"));

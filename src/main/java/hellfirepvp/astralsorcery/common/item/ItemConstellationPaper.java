@@ -33,7 +33,6 @@ import java.util.List;
  * <p>1.16 -> 1.20 changes:
  * addInformation -> appendHoverText,
  * ITextComponent -> Component,
- * hasEffect -> isFoil,
  * CompoundNBT -> CompoundTag,
  * ResourceLocation unchanged.</p>
  */
@@ -148,10 +147,5 @@ public class ItemConstellationPaper extends ItemAS {
                 }
             }
         }
-    }
-
-    @Override
-    public boolean isFoil(@Nonnull ItemStack stack) {
-        return getConstellation(stack) != null || super.isFoil(stack);
     }
 }
