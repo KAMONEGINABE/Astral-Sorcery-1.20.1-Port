@@ -1,0 +1,16 @@
+{
+  "loader": "forge:composite",
+  "parent": "block/block",
+  "textures": {
+    "particle": "astralsorcery:block/prism_base1"
+  },
+  "children": {
+    "solid": {
+      "parent": "astralsorcery:block/prism_solid"
+    },
+    "translucent": {
+      "parent": "astralsorcery:block/prism_translucent",
+      "render_type": "minecraft:translucent"
+    }
+  }
+}

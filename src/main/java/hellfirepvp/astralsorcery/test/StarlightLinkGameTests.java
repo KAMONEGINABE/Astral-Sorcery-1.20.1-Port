@@ -1,10 +1,12 @@
 package hellfirepvp.astralsorcery.test;
 
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
+import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -13,9 +15,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -102,6 +109,39 @@ public class StarlightLinkGameTests {
             helper.assertTrue(actual.equals(beams), "Beams must be " + beams + ", got " + actual);
             helper.succeed();
         });
+    }
+
+    /** Lenses and prisms stand on the side they are placed against, wherever the player looks. */
+    @GameTest(template = PLATFORM)
+    public void testPlacedAgainstClickedSide(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer();
+        for (Block block : List.of(BlocksAS.LENS.get(), BlocksAS.PRISM.get())) {
+            for (Direction side : Direction.values()) {
+                BlockPos pos = helper.absolutePos(LENS);
+                BlockState state = block.getStateForPlacement(new BlockPlaceContext(player, InteractionHand.MAIN_HAND,
+                        new ItemStack(block), new BlockHitResult(Vec3.atCenterOf(pos), side, pos, false)));
+                helper.assertTrue(state != null && state.getValue(BlockStateProperties.FACING) == side,
+                        block + " placed on side " + side + " must face it, got " + state);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The block state of a prism shows whether a colored lens is inserted. */
+    @GameTest(template = PLATFORM)
+    public void testPrismShowsInsertedLens(GameTestHelper helper) {
+        helper.setBlock(LENS, BlocksAS.PRISM.get());
+        if (!(helper.getBlockEntity(LENS) instanceof BlockEntityPrism prism)) {
+            helper.fail("Prism has no block entity");
+            return;
+        }
+        prism.setInsertedLens(new ItemStack(ItemsAS.COLORED_LENS_GROWTH.get()));
+        helper.assertBlockProperty(LENS, BlockPrism.HAS_COLORED_LENS, true);
+        helper.assertTrue(helper.getBlockEntity(LENS) == prism && prism.hasInsertedLens(),
+                "The prism must keep its lens when the block state changes");
+        prism.setInsertedLens(null);
+        helper.assertBlockProperty(LENS, BlockPrism.HAS_COLORED_LENS, false);
+        helper.succeed();
     }
 
     private static void placeNetwork(@Nonnull GameTestHelper helper) {

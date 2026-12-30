@@ -4,6 +4,7 @@ import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
+import hellfirepvp.astralsorcery.common.util.VoxelUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -29,6 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Map;
 
 /**
  * Lens — part of the starlight transmission network.
@@ -42,7 +44,7 @@ public class BlockLens extends BlockEntityBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
-    private static final VoxelShape SHAPE = Block.box(4, 4, 4, 12, 12, 12);
+    private static final Map<Direction, VoxelShape> SHAPES = VoxelUtils.mountedBoxes(2.5, 14.5);
 
     public BlockLens() {
         super(Properties.of()
@@ -62,7 +64,7 @@ public class BlockLens extends BlockEntityBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(@Nonnull BlockPlaceContext ctx) {
-        return this.defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection().getOpposite());
+        return this.defaultBlockState().setValue(FACING, ctx.getClickedFace());
     }
 
     @Nonnull
@@ -70,7 +72,7 @@ public class BlockLens extends BlockEntityBlock {
 
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
                                @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
-        return SHAPE;
+        return SHAPES.get(state.getValue(FACING));
     }
 
     @Nullable

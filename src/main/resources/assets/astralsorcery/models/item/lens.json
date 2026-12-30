@@ -1,3 +1,4 @@
 {
-  "parent": "astralsorcery:block/lens_full"
+  "parent": "astralsorcery:block/lens_full",
+  "render_type": "minecraft:translucent"
 }
