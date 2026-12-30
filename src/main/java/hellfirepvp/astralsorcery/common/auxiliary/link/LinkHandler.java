@@ -1,6 +1,7 @@
 package hellfirepvp.astralsorcery.common.auxiliary.link;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -57,11 +58,13 @@ public class LinkHandler {
         BlockPos pos = hit.getBlockPos();
         BlockEntity be = level.getBlockEntity(pos);
 
-        if (!(be instanceof LinkableTileEntity linkable)) {
+        UUID playerId = player.getUUID();
+        LinkableTileEntity linkable = be instanceof LinkableTileEntity tile ? tile : null;
+
+        // Pure receivers (ritual pedestal, altar, ...) can only be the target of a link
+        if (linkable == null && !(be instanceof IStarlightReceiver && activeSessions.containsKey(playerId))) {
             return InteractionResult.PASS;
         }
-
-        UUID playerId = player.getUUID();
 
         // Sneak-click to unlink
         if (player.isShiftKeyDown()) {
@@ -73,7 +76,7 @@ public class LinkHandler {
 
         if (session == null) {
             // First click — select source
-            if (!linkable.onSelect(player)) {
+            if (linkable == null || !linkable.onSelect(player)) {
                 return InteractionResult.FAIL;
             }
             activeSessions.put(playerId, new LinkSession(level.dimension(), pos));
@@ -102,7 +105,7 @@ public class LinkHandler {
 
         // Attempt bidirectional link
         boolean sourceLinked = sourceLinkable.tryLinkBlock(player, pos);
-        boolean targetLinked = linkable.tryLinkBlock(player, sourcePos);
+        boolean targetLinked = linkable != null && linkable.tryLinkBlock(player, sourcePos);
 
         // Diagnostic logging for linking attempts
         AstralSorcery.log.debug("Link attempt: player={}, source={}, target={}, sourceLinked={}, targetLinked={}",

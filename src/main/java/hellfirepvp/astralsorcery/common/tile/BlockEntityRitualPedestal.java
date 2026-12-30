@@ -2,6 +2,10 @@ package hellfirepvp.astralsorcery.common.tile;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
+import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
+import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
@@ -47,13 +51,25 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
     /** Maximum starlight the pedestal can store for ritual operation. */
     private static final double STARLIGHT_CAPACITY = 5000.0;
 
-    /** Starlight consumed per application tick. */
+    /** Starlight consumed per tick by a ritual running at full speed. */
     private static final double STARLIGHT_DRAIN_PER_TICK = 2.0;
+
+    /** Base starlight the pedestal collects from the sky per tick on its own. */
+    private static final double BASE_COLLECTION_RATE = 1.3;
+
+    /** Collection rate of crystals without attributes, same as for collector crystals. */
+    private static final double DEFAULT_CRYSTAL_RATE = 0.1;
+
+    /**
+     * Slowest ritual speed when starlight is scarce. Effects are then applied every 80 ticks,
+     * so that the potion effects they grant (100 ticks) do not run out in between.
+     */
+    private static final double MIN_RITUAL_SPEED = 0.5;
 
     /** How often to check multiblock validity (ticks). */
     private static final int STRUCTURE_CHECK_INTERVAL = 60;
 
-    /** How often to apply ritual effects (ticks). */
+    /** How often a ritual running at full speed applies its effects (ticks). */
     private static final int EFFECT_INTERVAL = 40;
 
     @Nonnull
@@ -66,6 +82,7 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
     private int effectRange = defaultEffectRange();
     private boolean hasMultiblock = false;
     private double storedStarlight = 0;
+    private double effectProgress = 0;
     private boolean registeredInNetwork = false;
 
     public BlockEntityRitualPedestal(@Nonnull BlockPos pos, @Nonnull BlockState state) {
@@ -113,10 +130,11 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         }
 
         // Activation conditions: valid structure, crystal present, constellation attuned
-        boolean shouldBeActive = hasMultiblock
-                && !heldCrystal.isEmpty()
-                && attunedConstellation != null
-                && storedStarlight > STARLIGHT_DRAIN_PER_TICK;
+        boolean canRun = hasMultiblock && !heldCrystal.isEmpty() && attunedConstellation != null;
+        if (canRun) {
+            storeStarlight(calculateSkyCollection(level));
+        }
+        boolean shouldBeActive = canRun && storedStarlight > 0;
 
         if (shouldBeActive != ritualActive) {
             ritualActive = shouldBeActive;
@@ -133,13 +151,26 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
             return;
         }
 
-        // Drain starlight for operation
-        storedStarlight -= STARLIGHT_DRAIN_PER_TICK;
+        // Drain starlight for operation. Scarce starlight slows the ritual down instead of stopping it.
+        double consumed = Math.min(storedStarlight, STARLIGHT_DRAIN_PER_TICK);
+        storedStarlight -= consumed;
 
-        // Apply ritual effects at interval
-        if (getTicksExisted() % EFFECT_INTERVAL == 0) {
+        effectProgress += Math.max(MIN_RITUAL_SPEED, consumed / STARLIGHT_DRAIN_PER_TICK);
+        if (effectProgress >= EFFECT_INTERVAL) {
+            effectProgress -= EFFECT_INTERVAL;
             applyConstellationEffect((ServerLevel) level);
         }
+    }
+
+    /** Starlight the held crystal collects from the sky this tick. */
+    private double calculateSkyCollection(@Nonnull Level level) {
+        CrystalAttributes attributes = heldCrystal.getItem() instanceof CrystalAttributeItem item
+                ? item.getAttributes(heldCrystal) : null;
+        double crystalRate = attributes != null
+                ? CrystalCalculations.getCollectorCrystalCollectionRate(attributes) : DEFAULT_CRYSTAL_RATE;
+        return BASE_COLLECTION_RATE * crystalRate
+                * CelestialHandler.getStarlightDistributionFactor(level)
+                * CelestialHandler.getAttunementBonus(level, attunedConstellation);
     }
 
     /**
@@ -199,6 +230,10 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
 
     @Override
     public void receiveStarlight(double amount, @Nullable ResourceLocation constellation) {
+        storeStarlight(amount);
+    }
+
+    private void storeStarlight(double amount) {
         double space = STARLIGHT_CAPACITY - storedStarlight;
         if (space > 0) {
             storedStarlight += Math.min(amount, space);
