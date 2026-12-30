@@ -18,14 +18,13 @@ import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -35,6 +34,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
@@ -57,9 +57,8 @@ import java.util.Optional;
  * Complete rewrite — Structure registration is now codec-based.
  * Template structures use StructureTemplatePool + JigsawPlacement.
  * Structure placement is data-driven via structure_set JSONs.
- * DATA-mode structure blocks in templates are placed as actual structure
- * blocks (no BlockIgnoreStructureProcessor). afterPlace() scans for
- * them and calls the appropriate handler per marker metadata string.</p>
+ * Pool elements drop the DATA-mode structure blocks of a template, so
+ * afterPlace() reads them from the template via {@link ShrineMarkers}.</p>
  */
 public class AncientShrineStructure extends Structure {
 
@@ -130,12 +129,12 @@ public class AncientShrineStructure extends Structure {
                            @Nonnull ChunkGenerator chunkGenerator, @Nonnull RandomSource random,
                            @Nonnull BoundingBox boundingBox, @Nonnull ChunkPos chunkPos,
                            @Nonnull PiecesContainer pieces) {
-        ShrineMarkers.processMarkers(world, boundingBox, random);
+        ShrineMarkers.processMarkers(world, boundingBox, random, pieces);
     }
 
     static void placeCrystal(@Nonnull WorldGenLevel world, @Nonnull BlockPos pos,
                               @Nonnull RandomSource random) {
-        world.setBlock(pos, BlocksAS.COLLECTOR_CRYSTAL.get().defaultBlockState(), 3);
+        world.setBlock(pos, BlocksAS.COLLECTOR_CRYSTAL.get().defaultBlockState(), Block.UPDATE_CLIENTS);
         BlockEntity be = world.getBlockEntity(pos);
         if (be instanceof BlockEntityCollectorCrystal crystal) {
             List<IMajorConstellation> majors = new ArrayList<>(
@@ -156,15 +155,15 @@ public class AncientShrineStructure extends Structure {
     static void placeChest(@Nonnull WorldGenLevel world, @Nonnull BlockPos pos,
                             @Nonnull RandomSource random, boolean brickFallback) {
         if (brickFallback && random.nextBoolean()) {
-            world.setBlock(pos, BlocksAS.MARBLE_BRICKS.get().defaultBlockState(), 3);
+            world.setBlock(pos, BlocksAS.MARBLE_BRICKS.get().defaultBlockState(), Block.UPDATE_CLIENTS);
             return;
         }
         if (!brickFallback && random.nextBoolean()) {
-            world.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             return;
         }
-        world.setBlock(pos, Blocks.CHEST.defaultBlockState()
-                .setValue(ChestBlock.FACING, Direction.NORTH), 3);
+        world.setBlock(pos, StructurePiece.reorient(world, pos,
+                Blocks.CHEST.defaultBlockState()), Block.UPDATE_CLIENTS);
         RandomizableContainerBlockEntity.setLootTable(world, random, pos,
                 new ResourceLocation(AstralSorcery.MODID, "shrine_chest"));
     }

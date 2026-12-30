@@ -1,6 +1,6 @@
 {
   "type": "astralsorcery:desert_shrine",
-  "biomes": "#minecraft:is_badlands",
+  "biomes": "#astralsorcery:has_structure/desert_shrine",
   "spawn_overrides": {},
   "step": "surface_structures",
   "start_pool": "astralsorcery:desert_shrine/starts",
@@ -10,5 +10,5 @@
     "value": {"absolute": 0}
   },
   "project_start_to_heightmap": "WORLD_SURFACE_WG",
-  "vertical_offset": -3
+  "vertical_offset": -10
 }

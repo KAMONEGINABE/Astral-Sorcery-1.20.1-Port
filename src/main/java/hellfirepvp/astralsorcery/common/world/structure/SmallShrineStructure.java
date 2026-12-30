@@ -106,6 +106,6 @@ public class SmallShrineStructure extends Structure {
                            @Nonnull ChunkGenerator chunkGenerator, @Nonnull RandomSource random,
                            @Nonnull BoundingBox boundingBox, @Nonnull ChunkPos chunkPos,
                            @Nonnull PiecesContainer pieces) {
-        ShrineMarkers.processMarkers(world, boundingBox, random);
+        ShrineMarkers.processMarkers(world, boundingBox, random, pieces);
     }
 }
