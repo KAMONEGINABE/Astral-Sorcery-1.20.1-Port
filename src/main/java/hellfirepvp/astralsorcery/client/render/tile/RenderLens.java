@@ -8,35 +8,38 @@
 package hellfirepvp.astralsorcery.client.render.tile;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import hellfirepvp.astralsorcery.client.render.CrystalModelRenderer;
-import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
-import hellfirepvp.astralsorcery.client.util.RenderingUtils;
+import com.mojang.math.Axis;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
+import hellfirepvp.astralsorcery.common.block.tile.BlockLens;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
+import java.util.List;
 
 /**
- * Block entity renderer for the Lens (starlight transmission node).
- *
- * <p>Renders:
- * <ul>
- *   <li>Diamond-shaped lens body</li>
- *   <li>Inserted crystal floating above the lens (if one is socketed)</li>
- *   <li>Pulsing glow when actively transmitting</li>
- * </ul></p>
+ * Block entity renderer for the lens. The block model is only the foot; this draws the frame and
+ * glass on top, turned towards the linked block, and the colored pane if one is attached.
  */
 @OnlyIn(Dist.CLIENT)
 public class RenderLens implements BlockEntityRenderer<BlockEntityLens> {
 
-    public RenderLens(@Nonnull BlockEntityRendererProvider.Context context) {}
+    private final ModelLens lensModel;
+    private final ModelLensColored coloredModel;
+
+    public RenderLens(@Nonnull BlockEntityRendererProvider.Context context) {
+        this.lensModel = new ModelLens(context.bakeLayer(ModelLens.LAYER));
+        this.coloredModel = new ModelLensColored(context.bakeLayer(ModelLensColored.LAYER));
+    }
 
     @Override
     public void render(@Nonnull BlockEntityLens lens,
@@ -45,105 +48,69 @@ public class RenderLens implements BlockEntityRenderer<BlockEntityLens> {
                         @Nonnull MultiBufferSource bufferSource,
                         int packedLight,
                         int packedOverlay) {
+        Direction against = lens.getBlockState().getValue(BlockLens.FACING).getOpposite();
+        List<BlockPos> linked = lens.getLinkedPositions();
+        BlockPos offset = linked.size() == 1 ? linked.get(0).subtract(lens.getBlockPos()) : null;
+
+        // Height of the target along the axis the lens stands on, and its position across that axis
+        float yaw = 0F;
+        float pitch = 0F;
+        if (offset != null) {
+            int height = offset.get(against.getAxis());
+            int across = against.getAxis() == Direction.Axis.X ? offset.getZ() : offset.getX();
+            int along = against.getAxis() == Direction.Axis.Y ? offset.getZ() : offset.getY();
+            yaw = 180F - degrees(Mth.atan2(across, along));
+            pitch = degrees(Mth.atan2(height, Math.sqrt(across * across + along * along)));
+        }
+
         poseStack.pushPose();
-        poseStack.translate(0.5, 0.5, 0.5);
-
-        float tickCount = lens.getTicksExisted() + partialTick;
-
-        renderLensBody(poseStack, bufferSource, packedLight);
-
-        if (lens.isTransmitting()) {
-            renderActiveGlow(tickCount, poseStack, bufferSource);
+        // The models are built upside down, hanging from the block opposite of the mounting side
+        poseStack.translate(0.5 - against.getStepX(), 0.5 - against.getStepY(), 0.5 - against.getStepZ());
+        switch (against) {
+            case DOWN -> {
+                poseStack.mulPose(Axis.XP.rotationDegrees(180F));
+                poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+            }
+            case UP -> poseStack.mulPose(Axis.YP.rotationDegrees(180F - yaw));
+            case NORTH -> {
+                poseStack.mulPose(Axis.XP.rotationDegrees(270F));
+                poseStack.mulPose(Axis.YP.rotationDegrees(180F - yaw));
+            }
+            case SOUTH -> {
+                poseStack.mulPose(Axis.XP.rotationDegrees(90F));
+                poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+            }
+            case WEST -> {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(90F));
+                poseStack.mulPose(Axis.YP.rotationDegrees(yaw + 270F));
+            }
+            case EAST -> {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(270F));
+                poseStack.mulPose(Axis.YP.rotationDegrees(90F - yaw));
+            }
+            default -> throw new IllegalStateException("Unknown direction: " + against);
         }
-
-        // Show inserted crystal floating above the lens
-        if (!lens.getHeldCrystal().isEmpty()) {
-            renderHeldCrystal(tickCount, poseStack, bufferSource, packedLight);
+        if (against.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
+            pitch = -pitch;
         }
-
+        renderModels(lens, poseStack, bufferSource, packedLight, packedOverlay, pitch);
         poseStack.popPose();
     }
 
-    private void renderLensBody(@Nonnull PoseStack poseStack,
-                                 @Nonnull MultiBufferSource bufferSource,
-                                 int packedLight) {
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_CRYSTAL);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float size = 0.15f;
-        float r = 0.7f, g = 0.8f, b = 1.0f, a = 0.6f;
-
-        // Diamond shape — four triangular faces as degenerate quads
-        RenderingUtils.vertex(buffer, matrix, -size, 0, -size, r, g, b, a, 0, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, size, 0, -size, r, g, b, a, 1, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        RenderingUtils.vertex(buffer, matrix, size, 0, -size, r, g, b, a, 1, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, size, 0, size, r, g, b, a, 1, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        RenderingUtils.vertex(buffer, matrix, size, 0, size, r, g, b, a, 1, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, -size, 0, size, r, g, b, a, 0, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        RenderingUtils.vertex(buffer, matrix, -size, 0, size, r, g, b, a, 0, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, -size, 0, -size, r, g, b, a, 0, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        // Bottom half
-        RenderingUtils.vertex(buffer, matrix, -size, 0, -size, r, g, b, a, 0, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, size, 0, -size, r, g, b, a, 1, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        RenderingUtils.vertex(buffer, matrix, size, 0, -size, r, g, b, a, 1, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, size, 0, size, r, g, b, a, 1, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        RenderingUtils.vertex(buffer, matrix, size, 0, size, r, g, b, a, 1, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, -size, 0, size, r, g, b, a, 0, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-
-        RenderingUtils.vertex(buffer, matrix, -size, 0, size, r, g, b, a, 0, 1, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
-        RenderingUtils.vertex(buffer, matrix, -size, 0, -size, r, g, b, a, 0, 0, packedLight);
-        RenderingUtils.vertex(buffer, matrix, 0, -size * 1.5f, 0, r, g, b, a, 0.5f, 0.5f, packedLight);
+    private void renderModels(BlockEntityLens lens, PoseStack poseStack, MultiBufferSource buffers,
+                              int light, int overlay, float pitch) {
+        Color color = lens.getBeamColor();
+        if (color != null) {
+            // The colored pane sits on the far side of the glass
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(180F));
+            coloredModel.render(poseStack, buffers, light, overlay, color, -pitch);
+            poseStack.popPose();
+        }
+        lensModel.render(poseStack, buffers, light, overlay, pitch);
     }
 
-    private void renderActiveGlow(float tickCount,
-                                   @Nonnull PoseStack poseStack,
-                                   @Nonnull MultiBufferSource bufferSource) {
-        float pulse = 0.5f + 0.5f * (float) Math.sin(tickCount * 0.1);
-
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_HALO);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float size = 0.15f + pulse * 0.08f;
-        float a    = 0.2f  + pulse * 0.15f;
-
-        RenderingUtils.vertex(buffer, matrix, -size, -size, 0, 0.6f, 0.8f, 1.0f, a, 0, 0);
-        RenderingUtils.vertex(buffer, matrix,  size, -size, 0, 0.6f, 0.8f, 1.0f, a, 1, 0);
-        RenderingUtils.vertex(buffer, matrix,  size,  size, 0, 0.6f, 0.8f, 1.0f, a, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, -size,  size, 0, 0.6f, 0.8f, 1.0f, a, 0, 1);
-    }
-
-    /** Small crystal socketed above the lens body. */
-    private void renderHeldCrystal(float tickCount,
-                                    @Nonnull PoseStack poseStack,
-                                    @Nonnull MultiBufferSource bufferSource,
-                                    int packedLight) {
-        float bob = (float) Math.sin(tickCount * 0.06) * 0.03f;
-        poseStack.pushPose();
-        poseStack.translate(0, 0.3f + bob, 0);
-        CrystalModelRenderer.renderCrystal(poseStack, bufferSource,
-                new Color(160, 200, 255), 0.75f,
-                tickCount * 0.6f, 0.55f, packedLight);
-        poseStack.popPose();
+    private static float degrees(double radians) {
+        return (float) Math.toDegrees(radians);
     }
 }

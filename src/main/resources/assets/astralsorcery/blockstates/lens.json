@@ -1,10 +1,10 @@
 {
   "variants": {
-    "facing=up":    { "model": "astralsorcery:block/lens_full" },
-    "facing=down":  { "model": "astralsorcery:block/lens_full", "x": 180 },
-    "facing=north": { "model": "astralsorcery:block/lens_full", "x": 90 },
-    "facing=south": { "model": "astralsorcery:block/lens_full", "x": 90, "y": 180 },
-    "facing=east":  { "model": "astralsorcery:block/lens_full", "x": 90, "y": 90 },
-    "facing=west":  { "model": "astralsorcery:block/lens_full", "x": 90, "y": 270 }
+    "facing=up":    { "model": "astralsorcery:block/lens_base" },
+    "facing=down":  { "model": "astralsorcery:block/lens_base", "x": 180 },
+    "facing=north": { "model": "astralsorcery:block/lens_base", "x": 90 },
+    "facing=south": { "model": "astralsorcery:block/lens_base", "x": 90, "y": 180 },
+    "facing=east":  { "model": "astralsorcery:block/lens_base", "x": 90, "y": 90 },
+    "facing=west":  { "model": "astralsorcery:block/lens_base", "x": 90, "y": 270 }
   }
 }

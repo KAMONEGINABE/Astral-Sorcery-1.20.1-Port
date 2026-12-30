@@ -29,6 +29,8 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntitySpectralTool;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
 import hellfirepvp.astralsorcery.client.render.layer.LayerStarryGlow;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAttunementAltar;
@@ -213,6 +215,8 @@ public class ClientProxy extends CommonProxy {
     private void onRegisterLayerDefinitions(@Nonnull EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(ModelAttunementAltar.LAYER, ModelAttunementAltar::createLayerDefinition);
         event.registerLayerDefinition(ModelObservatory.LAYER, ModelObservatory::createLayerDefinition);
+        event.registerLayerDefinition(ModelLens.LAYER, ModelLens::createLayerDefinition);
+        event.registerLayerDefinition(ModelLensColored.LAYER, ModelLensColored::createLayerDefinition);
         event.registerLayerDefinition(hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle.LAYER,
                 hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle::createBodyLayer);
     }
