@@ -21,8 +21,7 @@ import javax.annotation.Nonnull;
 import java.awt.Color;
 
 /**
- * Renders the AS crystal model used by collector crystals, celestial crystals,
- * and rock crystal items.
+ * Renders the AS crystal model shown on ritual pedestals and lenses.
  *
  * <p>In 1.16, AS used a custom OBJ model loaded via {@code ObjModelRender} with
  * raw VertexBuffer manipulation. In 1.20, Forge's model loader can handle OBJ
@@ -137,27 +136,5 @@ public final class CrystalModelRenderer {
         }
 
         poseStack.popPose();
-    }
-
-    /**
-     * Render a standard blue-white collector crystal.
-     */
-    public static void renderCollectorCrystal(@Nonnull PoseStack poseStack,
-                                               @Nonnull MultiBufferSource bufferSource,
-                                               float rotationDeg, int packedLight) {
-        renderCrystal(poseStack, bufferSource,
-                new Color(160, 200, 255), 0.85f,
-                rotationDeg, 1.0f, packedLight);
-    }
-
-    /**
-     * Render a golden celestial collector crystal.
-     */
-    public static void renderCelestialCrystal(@Nonnull PoseStack poseStack,
-                                               @Nonnull MultiBufferSource bufferSource,
-                                               float rotationDeg, int packedLight) {
-        renderCrystal(poseStack, bufferSource,
-                new Color(255, 230, 120), 0.9f,
-                rotationDeg, 1.2f, packedLight);
     }
 }

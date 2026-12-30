@@ -54,7 +54,6 @@ import hellfirepvp.astralsorcery.client.screen.ScreenAltarDiscovery;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
 import hellfirepvp.astralsorcery.client.sky.AstralSkyRenderer;
 import hellfirepvp.astralsorcery.common.CommonProxy;
-import hellfirepvp.astralsorcery.common.block.tile.BlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
@@ -133,7 +132,6 @@ public class ClientProxy extends CommonProxy {
         modBus.addListener(this::onClientSetup);
 
         // Block and item tint colors (constellation-dependent crystal coloring)
-        modBus.addListener(this::onRegisterBlockColors);
         modBus.addListener(this::onRegisterItemColors);
 
         // Texture reload listener — invalidates AssetLibrary on resource pack reload
@@ -282,19 +280,6 @@ public class ClientProxy extends CommonProxy {
                                 / (float) ItemResonator.ResonatorUpgrade.values().length;
                     });
         });
-    }
-
-    /**
-     * Register block color providers for constellation-tinted blocks.
-     * Both collector crystal variants delegate to their BlockDynamicColor.getBlockColor()
-     * implementation, which reads the attuned constellation from the block entity.
-     */
-    private void onRegisterBlockColors(@Nonnull RegisterColorHandlersEvent.Block event) {
-        BlockCollectorCrystal collector = BlocksAS.COLLECTOR_CRYSTAL.get();
-        event.register(collector::getBlockColor, collector);
-
-        BlockCollectorCrystal celestial = BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get();
-        event.register(celestial::getBlockColor, celestial);
     }
 
     /**

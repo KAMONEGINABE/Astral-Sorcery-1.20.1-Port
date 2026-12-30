@@ -9,11 +9,16 @@ package hellfirepvp.astralsorcery.client.util;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import hellfirepvp.astralsorcery.client.effect.EffectManager;
+import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
@@ -36,6 +41,59 @@ import java.util.List;
 public final class RenderingDrawUtils {
 
     private RenderingDrawUtils() {}
+
+    // =========================================================================
+    // World-space light rays
+    // =========================================================================
+
+    /**
+     * Draw slowly turning rays of light that spread from the current origin and fade to nothing.
+     *
+     * @param color color of the rays
+     * @param seed  picks the ray directions and sizes; keep it constant per source
+     * @param scale ray size, where 30 is full size
+     * @param count number of rays
+     */
+    public static void renderLightRayFan(@Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
+                                         @Nonnull Color color, long seed, float partialTick,
+                                         float scale, int count) {
+        RandomSource rand = RandomSource.create(seed);
+        float turn = (EffectManager.getClientTick() + partialTick) / 400F * 360F;
+        float size = scale / 300F;
+        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.EFFECT_LIGHTRAY_FAN);
+
+        poseStack.pushPose();
+        for (int i = 0; i < count; i++) {
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.XP.rotationDegrees(rand.nextFloat() * 360F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(rand.nextFloat() * 360F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(rand.nextFloat() * 360F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(rand.nextFloat() * 360F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(rand.nextFloat() * 360F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(rand.nextFloat() * 360F + turn));
+            Matrix4f matrix = poseStack.last().pose();
+
+            float length = (rand.nextFloat() * 20F + 5F) * size;
+            float width = (rand.nextFloat() * 2F + 1F) * size;
+            float[] x = {-0.7F * width, 0.7F * width, 0F};
+            float[] z = {-0.5F * width, -0.5F * width, width};
+            for (int side = 0; side < 3; side++) {
+                int next = (side + 1) % 3;
+                rayVertex(buffer, matrix, color, 0F, 0F, 0F, 255);
+                rayVertex(buffer, matrix, color, x[side], length, z[side], 0);
+                rayVertex(buffer, matrix, color, x[next], length, z[next], 0);
+            }
+            poseStack.popPose();
+        }
+        poseStack.popPose();
+    }
+
+    private static void rayVertex(VertexConsumer buffer, Matrix4f matrix, Color color,
+                                  float x, float y, float z, int alpha) {
+        buffer.vertex(matrix, x, y, z)
+                .color(color.getRed(), color.getGreen(), color.getBlue(), alpha)
+                .endVertex();
+    }
 
     // =========================================================================
     // Rectangle drawing

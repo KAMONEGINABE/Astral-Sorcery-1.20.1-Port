@@ -69,7 +69,7 @@ Bugs discovered through `runClient` testing. Fix before calling any system "done
 | B2 | Resonating Wand: linking non-functional, no ore particles, shrine→altar broken | EventHandlerInteract cancelled event on client; Block.use() intercepted before Item.useOn() | **FIXED 2026-06-08** |
 | B3 | Collector crystal starlight beam invisible | `starlightCollected` only in `writeSaveNBT`, never synced to client → `isCollecting()` always false | **FIXED** (prior session) |
 | B4 | Fosic Resonator non-functional | Starlight mode particles need night-time + ~5s seed round-trip. Needs re-test in `runClient` | **Needs verification** |
-| B5 | Crystal tinting shows on baked model only; BESR crystal body renders plain | `CrystalModelRenderer` uses procedural geometry without constellation tint | **Known/accepted** — glow and beam ARE constellation-colored; body tint would require geometry changes |
+| B5 | Placed collector crystals did not look like 1.16.5 | Renderer drew an extra prism, glow and beam over the block model; block was tinted and not translucent | **FIXED** — solid + translucent block model, light rays only with sky access; items keep the B1 tint |
 
 ---
 
@@ -230,7 +230,6 @@ Things that look incomplete but are intentional.
 
 | Item | Decision |
 |---|---|
-| Crystal BESR body color not tinted to constellation | Body color changes would require geometry modification of `CrystalModelRenderer`. Glow ring and starlight beam ARE constellation-colored. Accepted as-is. |
 | `ItemResonator` AREA_SIZE mode is a no-op | The "Area of Influence" visualization interface was not ported from 1.16. Documented with comment. |
 | `BlockEntityCelestialCrystals` reverts star metal to iron ore | Original 1.16 target was configurable. 1.20 port hardcodes iron ore for simplicity. Documented. |
 | `CollisionManager.register()` has no callers | Shell is load-bearing (referenced by `CollisionHelper`). Kept as placeholder for a future system. |

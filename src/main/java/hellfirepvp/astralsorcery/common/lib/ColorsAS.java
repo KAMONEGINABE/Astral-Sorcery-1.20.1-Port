@@ -21,8 +21,8 @@ public class ColorsAS {
     public static final Color CONSTELLATION_STAR = new Color(0xCCCCFF);
     public static final Color CONSTELLATION_CONNECTION = new Color(0x0033CC);
 
-    public static final Color ROCK_CRYSTAL = new Color(0xDD80FF);
-    public static final Color CELESTIAL_CRYSTAL = new Color(0x4466FF);
+    public static final Color ROCK_CRYSTAL = new Color(0xDDDDFF);
+    public static final Color CELESTIAL_CRYSTAL = new Color(0x0088FF);
 
     public static final Color EFFECT_BLUE_LIGHT = new Color(0x5555FF);
     public static final Color EFFECT_BLUE_DARK = new Color(0x0000AA);

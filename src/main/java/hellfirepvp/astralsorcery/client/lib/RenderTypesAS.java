@@ -239,6 +239,23 @@ public final class RenderTypesAS {
                     .createCompositeState(false));
 
     /**
+     * Untextured additive triangles for the light rays around collector crystals.
+     */
+    public static final RenderType EFFECT_LIGHTRAY_FAN = createType(
+            "effect_lightray_fan",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            32768,
+            false, false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR)
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false));
+
+    /**
      * Crystal rendering: translucent textured quads with normal transparency.
      * Used by collector crystals, celestial crystals, etc.
      */
