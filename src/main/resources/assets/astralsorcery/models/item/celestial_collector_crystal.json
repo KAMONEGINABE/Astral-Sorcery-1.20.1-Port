@@ -1,3 +1,4 @@
 {
-  "parent": "astralsorcery:block/celestial_collector_crystal_all"
+  "parent": "astralsorcery:block/celestial_collector_crystal_all",
+  "render_type": "minecraft:translucent"
 }

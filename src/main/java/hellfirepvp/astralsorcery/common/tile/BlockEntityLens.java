@@ -295,14 +295,6 @@ public class BlockEntityLens extends BlockEntityTick implements IStarlightTransm
      */
 
     /**
-     * Whether the lens is actively transmitting starlight.
-     * Used by the renderer to show beam effects.
-     */
-    public boolean isTransmitting() {
-        return !linkedTargets.isEmpty();
-    }
-
-    /**
      * Whether this lens has a color overlay applied.
      */
     public boolean hasColorOverlay() {

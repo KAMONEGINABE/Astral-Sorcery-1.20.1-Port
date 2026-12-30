@@ -3,6 +3,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.test;
 
+import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
@@ -16,14 +17,32 @@ import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityWell;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.gametest.GameTestHolder;
 
@@ -1058,8 +1077,124 @@ public class AstralGameTests {
     }
 
     // ========================================================================
+    // Shrines and loot modifiers
+    // ========================================================================
+
+    /** The ancient shrine must be buried and contain its crystal and loot chests. */
+    @GameTest(template = PLATFORM)
+    public void testAncientShrineGeneratesContents(GameTestHelper helper) {
+        assertShrineContents(helper, "ancient_shrine", 7, true);
+    }
+
+    /** The desert shrine must be buried and contain its crystal and loot chests. */
+    @GameTest(template = PLATFORM)
+    public void testDesertShrineGeneratesContents(GameTestHelper helper) {
+        assertShrineContents(helper, "desert_shrine", 11, true);
+    }
+
+    /** The small shrine has loot chests, but no collector crystal. */
+    @GameTest(template = PLATFORM)
+    public void testSmallShrineGeneratesContents(GameTestHelper helper) {
+        assertShrineContents(helper, "small_shrine", 1, false);
+    }
+
+    /** Ordinary block drops must not contain bonus loot from the global loot modifiers. */
+    @GameTest(template = PLATFORM)
+    public void testBlockDropsHaveNoBonusLoot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        for (int i = 0; i < 1000; i++) {
+            for (ItemStack drop : Block.getDrops(Blocks.DIRT.defaultBlockState(), level, pos, null)) {
+                helper.assertTrue(drop.is(Items.DIRT), "Dirt must only drop dirt, got " + drop);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Dungeon chests opened by a player must be able to contain constellation papers. */
+    @GameTest(template = PLATFORM)
+    public void testDungeonChestBonusLoot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, helper.absolutePos(CENTER).getCenter())
+                .withParameter(LootContextParams.THIS_ENTITY, helper.makeMockPlayer())
+                .create(LootContextParamSets.CHEST);
+        LootTable table = level.getServer().getLootData().getLootTable(BuiltInLootTables.SIMPLE_DUNGEON);
+        int papers = 0;
+        for (int i = 0; i < 1000; i++) {
+            for (ItemStack stack : table.getRandomItems(params)) {
+                if (stack.is(ItemsAS.CONSTELLATION_PAPER.get())) {
+                    papers++;
+                }
+            }
+        }
+        helper.assertTrue(papers > 0, "No constellation paper in 1000 dungeon chests");
+        helper.succeed();
+    }
+
+    // ========================================================================
     // Private helpers
     // ========================================================================
+
+    /**
+     * Generates a shrine several times through the real worldgen code path and checks
+     * how deep it is buried and what its template markers were turned into.
+     */
+    private static void assertShrineContents(@Nonnull GameTestHelper helper, @Nonnull String name,
+                                             int depth, boolean hasCrystal) {
+        ServerLevel level = helper.getLevel();
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        RandomState randomState = level.getChunkSource().randomState();
+        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, AstralSorcery.key(name)));
+        ChunkPos origin = new ChunkPos(helper.absolutePos(CENTER));
+        int runs = 10;
+        int crystals = 0;
+        int chests = 0;
+
+        for (int run = 0; run < runs; run++) {
+            ChunkPos chunk = new ChunkPos(origin.x, origin.z + 100 + run * 4);
+            StructureStart start = structure.generate(level.registryAccess(), generator,
+                    generator.getBiomeSource(), randomState, level.getStructureManager(),
+                    run, chunk, 0, level, biome -> true);
+            helper.assertTrue(start.isValid(), name + " did not generate");
+
+            StructurePiece piece = start.getPieces().get(0);
+            BlockPos middle = piece.getBoundingBox().getCenter();
+            int ground = generator.getFirstFreeHeight(middle.getX(), middle.getZ(),
+                    Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
+            helper.assertTrue(ground - piece.getBoundingBox().minY() == depth, name + " must be buried "
+                    + depth + " blocks, got " + (ground - piece.getBoundingBox().minY()));
+
+            // The test world is only a few blocks deep; lift the shrine above the world bottom.
+            piece.move(0, 64, 0);
+            BoundingBox box = piece.getBoundingBox();
+            ChunkPos.rangeClosed(new ChunkPos(new BlockPos(box.minX(), 0, box.minZ())),
+                    new ChunkPos(new BlockPos(box.maxX(), 0, box.maxZ()))).forEach(pos ->
+                    start.placeInChunk(level, level.structureManager(), generator, level.getRandom(),
+                            new BoundingBox(pos.getMinBlockX(), level.getMinBuildHeight(), pos.getMinBlockZ(),
+                                    pos.getMaxBlockX(), level.getMaxBuildHeight(), pos.getMaxBlockZ()), pos));
+
+            for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
+                    box.maxX(), box.maxY(), box.maxZ())) {
+                BlockEntity be = level.getBlockEntity(pos);
+                if (be instanceof BlockEntityCollectorCrystal crystal) {
+                    crystals++;
+                    helper.assertTrue(crystal.getAttunedConstellation() != null
+                            && crystal.getAttributes() != null, name + " crystal must be attuned");
+                } else if (be instanceof ChestBlockEntity chest) {
+                    chests++;
+                    helper.assertTrue(AstralSorcery.key("shrine_chest").toString()
+                            .equals(chest.saveWithoutMetadata().getString("LootTable")),
+                            name + " chest must use the shrine loot table");
+                }
+            }
+        }
+        helper.assertTrue(crystals == (hasCrystal ? runs : 0),
+                name + ": unexpected number of crystals in " + runs + " shrines: " + crystals);
+        helper.assertTrue(chests > 0, name + ": no loot chests in " + runs + " shrines");
+        helper.succeed();
+    }
 
     @Nonnull
     private BlockEntityGateway requireGateway(@Nonnull GameTestHelper helper,

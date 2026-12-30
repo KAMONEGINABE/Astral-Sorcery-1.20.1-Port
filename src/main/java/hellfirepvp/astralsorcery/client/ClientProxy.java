@@ -29,6 +29,8 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntitySpectralTool;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
 import hellfirepvp.astralsorcery.client.render.layer.LayerStarryGlow;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAttunementAltar;
@@ -54,7 +56,6 @@ import hellfirepvp.astralsorcery.client.screen.ScreenAltarDiscovery;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
 import hellfirepvp.astralsorcery.client.sky.AstralSkyRenderer;
 import hellfirepvp.astralsorcery.common.CommonProxy;
-import hellfirepvp.astralsorcery.common.block.tile.BlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
@@ -133,7 +134,6 @@ public class ClientProxy extends CommonProxy {
         modBus.addListener(this::onClientSetup);
 
         // Block and item tint colors (constellation-dependent crystal coloring)
-        modBus.addListener(this::onRegisterBlockColors);
         modBus.addListener(this::onRegisterItemColors);
 
         // Texture reload listener — invalidates AssetLibrary on resource pack reload
@@ -215,6 +215,8 @@ public class ClientProxy extends CommonProxy {
     private void onRegisterLayerDefinitions(@Nonnull EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(ModelAttunementAltar.LAYER, ModelAttunementAltar::createLayerDefinition);
         event.registerLayerDefinition(ModelObservatory.LAYER, ModelObservatory::createLayerDefinition);
+        event.registerLayerDefinition(ModelLens.LAYER, ModelLens::createLayerDefinition);
+        event.registerLayerDefinition(ModelLensColored.LAYER, ModelLensColored::createLayerDefinition);
         event.registerLayerDefinition(hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle.LAYER,
                 hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle::createBodyLayer);
     }
@@ -282,19 +284,6 @@ public class ClientProxy extends CommonProxy {
                                 / (float) ItemResonator.ResonatorUpgrade.values().length;
                     });
         });
-    }
-
-    /**
-     * Register block color providers for constellation-tinted blocks.
-     * Both collector crystal variants delegate to their BlockDynamicColor.getBlockColor()
-     * implementation, which reads the attuned constellation from the block entity.
-     */
-    private void onRegisterBlockColors(@Nonnull RegisterColorHandlersEvent.Block event) {
-        BlockCollectorCrystal collector = BlocksAS.COLLECTOR_CRYSTAL.get();
-        event.register(collector::getBlockColor, collector);
-
-        BlockCollectorCrystal celestial = BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get();
-        event.register(celestial::getBlockColor, celestial);
     }
 
     /**

@@ -224,8 +224,10 @@ public final class GlobalLootModifierAS {
             // Select an appropriate AS item based on loot context.
             // Entity kills get stardust; chest loot gets constellation papers
             // or aquamarine depending on a weighted roll.
+            // THIS_ENTITY is also set to the player opening a chest, so only
+            // DAMAGE_SOURCE identifies an entity kill.
             ItemStack bonus;
-            if (context.hasParam(LootContextParams.THIS_ENTITY)) {
+            if (context.hasParam(LootContextParams.DAMAGE_SOURCE)) {
                 // Mob kill — drop stardust
                 bonus = new ItemStack(ItemsAS.STARDUST.get(), 1 + random.nextInt(2));
             } else {

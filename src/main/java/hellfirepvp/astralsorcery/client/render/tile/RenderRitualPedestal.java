@@ -1,120 +1,86 @@
 /*******************************************************************************
  * HellFirePvP / Astral Sorcery 2024
+ *
+ * All rights reserved.
+ * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
+ * For further details, see the License file there.
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.render.tile;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import hellfirepvp.astralsorcery.client.render.CrystalModelRenderer;
-import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
+import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
 import hellfirepvp.astralsorcery.client.util.RenderingUtils;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
-import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCelestialCrystal;
+import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
+import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
-import java.awt.Color;
 
 /**
- * BER for the Ritual Pedestal.
- *
- * <p>Renders:
- * <ul>
- *   <li>Floating spinning crystal when a crystal is placed</li>
- *   <li>Glow tinted by the crystal's attuned constellation color</li>
- *   <li>Area ring that brightens when the ritual is active</li>
- * </ul>
+ * Block entity renderer for the ritual pedestal: the crystal standing on it, surrounded by light
+ * rays in its constellation's color that grow while the ritual runs.
  */
 @OnlyIn(Dist.CLIENT)
 public class RenderRitualPedestal implements BlockEntityRenderer<BlockEntityRitualPedestal> {
 
-    public RenderRitualPedestal(@Nonnull BlockEntityRendererProvider.Context context) {}
+    private final ItemRenderer itemRenderer;
+
+    public RenderRitualPedestal(@Nonnull BlockEntityRendererProvider.Context context) {
+        this.itemRenderer = context.getItemRenderer();
+    }
 
     @Override
     public void render(@Nonnull BlockEntityRitualPedestal pedestal, float partialTick,
                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
                         int packedLight, int packedOverlay) {
+        ItemStack crystal = pedestal.getHeldCrystal();
+        if (crystal.isEmpty()) {
+            return;
+        }
+
         poseStack.pushPose();
-        poseStack.translate(0.5, 0, 0.5);
-
-        float tickCount = pedestal.getTicksExisted() + partialTick;
-        boolean active   = pedestal.isRitualActive();
-        boolean hasCrystal = !pedestal.getHeldCrystal().isEmpty();
-
-        // Resolve constellation color (default blue-white)
-        Color color = resolveColor(pedestal);
-        float r = color.getRed()   / 255f;
-        float g = color.getGreen() / 255f;
-        float b = color.getBlue()  / 255f;
-
-        // --- Floating crystal above pedestal ---
-        if (hasCrystal) {
-            float bob      = (float) Math.sin(tickCount * 0.04) * 0.05f;
-            float rotation = tickCount * 0.8f;
-            float crystalY = 1.3f + bob;
-
-            poseStack.pushPose();
-            poseStack.translate(0, crystalY, 0);
-            CrystalModelRenderer.renderCrystal(poseStack, bufferSource,
-                    color, 0.9f, rotation, 0.85f, packedLight);
-            poseStack.popPose();
-
-            // Crystal glow (constellation-tinted)
-            float pulse    = 0.5f + 0.5f * (float) Math.sin(tickCount * 0.06);
-            float glowAlpha = (active ? 0.35f : 0.15f) + pulse * 0.1f;
-            float glowSize  = 0.22f + pulse * 0.04f;
-
-            VertexConsumer halo = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_HALO);
-            Matrix4f matrix = poseStack.last().pose();
-            float gy = 1.3f + (float) Math.sin(tickCount * 0.04) * 0.05f;
-
-            RenderingUtils.vertex(halo, matrix, -glowSize, gy, -glowSize, r, g, b, glowAlpha, 0, 0);
-            RenderingUtils.vertex(halo, matrix, -glowSize, gy,  glowSize, r, g, b, glowAlpha, 0, 1);
-            RenderingUtils.vertex(halo, matrix,  glowSize, gy,  glowSize, r, g, b, glowAlpha, 1, 1);
-            RenderingUtils.vertex(halo, matrix,  glowSize, gy, -glowSize, r, g, b, glowAlpha, 1, 0);
-        }
-
-        // --- Area ring — brighter while active ---
-        {
-            float pulse     = 0.5f + 0.5f * (float) Math.sin(tickCount * 0.02);
-            float baseAlpha = active ? 0.14f : 0.05f;
-            float ringAlpha = baseAlpha + pulse * 0.04f;
-            float ringSize  = 1.5f;
-
-            VertexConsumer ring = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_HALO);
-            Matrix4f matrix = poseStack.last().pose();
-
-            RenderingUtils.vertex(ring, matrix, -ringSize, 0.02f, -ringSize, r, g, b, ringAlpha, 0, 0);
-            RenderingUtils.vertex(ring, matrix, -ringSize, 0.02f,  ringSize, r, g, b, ringAlpha, 0, 1);
-            RenderingUtils.vertex(ring, matrix,  ringSize, 0.02f,  ringSize, r, g, b, ringAlpha, 1, 1);
-            RenderingUtils.vertex(ring, matrix,  ringSize, 0.02f, -ringSize, r, g, b, ringAlpha, 1, 0);
-        }
-
+        poseStack.translate(0.5, 0.9, 0.5);
+        poseStack.scale(2F, 2F, 2F);
+        itemRenderer.renderStatic(getDisplayStack(crystal), ItemDisplayContext.GROUND,
+                RenderingUtils.FULL_BRIGHT_LIGHT, OverlayTexture.NO_OVERLAY,
+                poseStack, bufferSource, pedestal.getLevel(), 0);
         poseStack.popPose();
+
+        ResourceLocation key = pedestal.getAttunedConstellation();
+        if (key != null && ConstellationRegistry.getConstellation(key) instanceof IWeakConstellation constellation) {
+            boolean active = pedestal.isRitualActive();
+            poseStack.pushPose();
+            poseStack.translate(0.5, 1.2, 0.5);
+            RenderingDrawUtils.renderLightRayFan(poseStack, bufferSource,
+                    constellation.getConstellationColor(), Mth.getSeed(pedestal.getBlockPos()), partialTick,
+                    active ? 24F : 12F, active ? 16 : 12);
+            poseStack.popPose();
+        }
     }
 
-    private Color resolveColor(@Nonnull BlockEntityRitualPedestal pedestal) {
-        ResourceLocation key = pedestal.getAttunedConstellation();
-        if (key != null) {
-            IConstellation cst = ConstellationRegistry.getConstellation(key);
-            if (cst instanceof IWeakConstellation wc) {
-                java.awt.Color c = wc.getConstellationColor();
-                // Blend toward white slightly so it isn't pure-saturated
-                int r = Math.min(255, c.getRed()   + 60);
-                int g = Math.min(255, c.getGreen() + 60);
-                int b = Math.min(255, c.getBlue()  + 60);
-                return new Color(r, g, b);
-            }
+    /** Attuned crystals are shown as the collector crystal they would become. */
+    private static ItemStack getDisplayStack(ItemStack crystal) {
+        if (crystal.getItem() instanceof ItemAttunedRockCrystal) {
+            return new ItemStack(BlocksAS.COLLECTOR_CRYSTAL.get());
         }
-        return new Color(160, 190, 255); // default blue-white
+        if (crystal.getItem() instanceof ItemAttunedCelestialCrystal) {
+            return new ItemStack(BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get());
+        }
+        return crystal;
     }
 
     @Override

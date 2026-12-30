@@ -1,0 +1,15 @@
+{
+  "loader": "forge:composite",
+  "textures": {
+    "particle": "astralsorcery:block/ritual_pedestal"
+  },
+  "children": {
+    "solid": {
+      "parent": "astralsorcery:block/ritual_pedestal_solid"
+    },
+    "translucent": {
+      "parent": "astralsorcery:block/ritual_pedestal_translucent",
+      "render_type": "minecraft:translucent"
+    }
+  }
+}

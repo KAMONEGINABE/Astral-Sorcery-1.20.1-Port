@@ -1,6 +1,5 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
-import hellfirepvp.astralsorcery.common.block.base.BlockDynamicColor;
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
@@ -11,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,15 +27,13 @@ import javax.annotation.Nullable;
 
 /**
  * Collector Crystal — a starlight source that collects from the sky.
- * Tints dynamically based on the attuned constellation (stored in BE data).
  *
  * <p>1.16 -> 1.20 changes:
  * Material removed, IBlockReader -> BlockGetter,
  * ISelectionContext -> CollisionContext,
- * ILightReader -> BlockAndTintGetter,
  * Block light emission via properties.lightLevel(state -> val)</p>
  */
-public class BlockCollectorCrystal extends BlockEntityBlock implements BlockDynamicColor {
+public class BlockCollectorCrystal extends BlockEntityBlock {
 
     private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 16, 13);
 
@@ -66,19 +62,6 @@ public class BlockCollectorCrystal extends BlockEntityBlock implements BlockDyna
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
                                @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
         return SHAPE;
-    }
-
-    @Override
-    public int getBlockColor(@Nonnull BlockState state, @Nullable BlockAndTintGetter level,
-                             @Nullable BlockPos pos, int tintIndex) {
-        if (tintIndex != 0 || level == null || pos == null) {
-            return 0xFFFFFF;
-        }
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof BlockEntityCollectorCrystal collector) {
-            return collector.getConstellationColor();
-        }
-        return celestial ? 0x4488DD : 0xAAAAFF;
     }
 
     @Override
