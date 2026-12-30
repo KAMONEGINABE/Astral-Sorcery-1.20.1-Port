@@ -7,28 +7,31 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.event.effect;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.data.config.ClientConfig;
 import hellfirepvp.astralsorcery.common.starlight.ClientStarlightNetworkCache;
+import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
+import javax.annotation.Nullable;
 import java.awt.Color;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Every 48 client ticks, spawns {@link hellfirepvp.astralsorcery.client.effect.FXLightbeam}
- * effects between each starlight source and its reachable targets. Beam color is
- * tinted when the source block is a Lens with a colored lens installed.
+ * effects along each starlight link. The beams leaving a lens or prism are tinted when it
+ * has a colored lens installed.
  *
  * 1.16 → 1.20: ITickHandler → @SubscribeEvent on ClientTickEvent,
  * SyncDataHolder/ClientLightConnections → ClientStarlightNetworkCache,
@@ -61,34 +64,26 @@ public class LightbeamRenderHelper {
         final Entity view = renderView;
         final double distSqLimit = maxDistSq;
 
-        for (Map.Entry<BlockPos, ClientStarlightNetworkCache.SourceRenderData> entry :
-                ClientStarlightNetworkCache.getAllSources().entrySet()) {
+        // Several sources can share links, e.g. when they feed the same lens
+        Set<TransmissionLink> links = new HashSet<>();
+        ClientStarlightNetworkCache.getAllSources().values().forEach(data -> links.addAll(data.links()));
 
-            BlockPos at = entry.getKey();
-            double dx = at.getX() + 0.5 - view.getX();
-            double dy = at.getY() + 0.5 - view.getY();
-            double dz = at.getZ() + 0.5 - view.getZ();
-            if (dx * dx + dy * dy + dz * dz > distSqLimit) continue;
+        for (TransmissionLink link : links) {
+            Vec3 from = Vec3.atCenterOf(link.getFrom());
+            if (from.distanceToSqr(view.position()) > distSqLimit) continue;
 
-            Vec3 source = Vec3.atCenterOf(at);
-            Color beamColor = null;
-
-            if (level.getBlockEntity(at) instanceof BlockEntityLens lens) {
-                beamColor = lens.getBeamColor();
-            }
-
-            // Debug: log when attempting to spawn beams for a source
-            AstralSorcery.log.debug("Attempting to spawn starlight beams for source {} with {} targets (tinted={})",
-                    at.toShortString(), entry.getValue().targets().size(), beamColor != null);
-
-            for (BlockPos dst : entry.getValue().targets()) {
-                Vec3 to = Vec3.atCenterOf(dst);
-                if (beamColor != null) {
-                    EffectHelper.lightbeam(source, to, beamColor, 0.06f, 50);
-                } else {
-                    EffectHelper.lightbeamStarlight(source, to, 50);
-                }
-            }
+            Vec3 to = Vec3.atCenterOf(link.getTo());
+            Color beamColor = getBeamColor(level.getBlockEntity(link.getFrom()));
+            EffectHelper.starlightLinkBeam(from, to, beamColor != null ? beamColor : Color.WHITE);
         }
+    }
+
+    /** Color of the beams leaving a lens or prism with a colored lens installed, otherwise null. */
+    @Nullable
+    private static Color getBeamColor(@Nullable BlockEntity tile) {
+        if (tile instanceof BlockEntityLens lens) {
+            return lens.getBeamColor();
+        }
+        return tile instanceof BlockEntityPrism prism ? prism.getBeamColor() : null;
     }
 }

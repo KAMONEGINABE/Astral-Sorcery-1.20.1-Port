@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.common.auxiliary.link.LinkableTileEntity;
 import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
 import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
@@ -14,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -50,7 +53,7 @@ import java.util.Set;
  * TileEntity -> BlockEntity, tick via BlockEntityTicker,
  * NBTUtil -> NbtUtils</p>
  */
-public class BlockEntityPrism extends BlockEntityTick implements IStarlightTransmission {
+public class BlockEntityPrism extends BlockEntityTick implements IStarlightTransmission, LinkableTileEntity {
 
     /** Maximum number of outgoing links. */
     private static final int MAX_LINKS = 4;
@@ -237,20 +240,22 @@ public class BlockEntityPrism extends BlockEntityTick implements IStarlightTrans
      * or target is out of range.
      */
     public boolean addLinkedTarget(@Nonnull BlockPos target) {
+        if (linkedTargets.contains(target)) {
+            // The network may have dropped the link, e.g. because the target was broken and replaced
+            StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target);
+            return true;
+        }
         if (linkedTargets.size() >= MAX_LINKS) {
             return false;
         }
         if (getBlockPos().distSqr(target) > MAX_PRISM_RANGE * MAX_PRISM_RANGE) {
             return false;
         }
-        if (!linkedTargets.contains(target)) {
-            if (!isClientSide()) {
-                boolean accepted = StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target);
-                if (!accepted) return false;
-            }
-            linkedTargets.add(target.immutable());
-            markForUpdate();
+        if (!isClientSide() && !StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target)) {
+            return false;
         }
+        linkedTargets.add(target.immutable());
+        markForUpdate();
         return true;
     }
 
@@ -314,6 +319,78 @@ public class BlockEntityPrism extends BlockEntityTick implements IStarlightTrans
     public boolean hasInsertedLens() {
         ItemStack lens = insertedLens;
         return lens != null && !lens.isEmpty();
+    }
+
+    /** Color of the inserted colored lens, or null if there is none. */
+    @Nullable
+    public Color getBeamColor() {
+        ItemColoredLens.LensColor color = resolveLensColor();
+        return color != null ? color.getBeamColor() : null;
+    }
+
+    // ========================================================================
+    // LinkableTileEntity implementation
+    // ========================================================================
+
+    @Nullable
+    @Override
+    public Level getLinkWorld() {
+        return getLevel();
+    }
+
+    @Nonnull
+    @Override
+    public BlockPos getLinkPos() {
+        return getBlockPos();
+    }
+
+    @Nonnull
+    @Override
+    public Component getUnLocalizedDisplayName() {
+        return Component.translatable("block.astralsorcery.prism");
+    }
+
+    @Override
+    public boolean doesAcceptLinks() {
+        return true;
+    }
+
+    @Override
+    public void onBlockLinkCreate(@Nonnull Player player, @Nonnull BlockPos other) {}
+
+    @Override
+    public void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity) {}
+
+    @Override
+    public boolean onSelect(@Nonnull Player player) {
+        player.displayClientMessage(
+                Component.translatable("astralsorcery.link.selected.prism"), true);
+        return true;
+    }
+
+    @Override
+    public boolean tryLinkBlock(@Nonnull Player player, @Nonnull BlockPos other) {
+        return addLinkedTarget(other);
+    }
+
+    @Override
+    public boolean tryLinkEntity(@Nonnull Player player, @Nonnull Entity entity) {
+        return false;
+    }
+
+    @Override
+    public boolean tryUnlink(@Nonnull Player player, @Nonnull BlockPos other) {
+        if (!linkedTargets.contains(other)) {
+            return false;
+        }
+        removeLinkedTarget(other);
+        return true;
+    }
+
+    @Nonnull
+    @Override
+    public List<BlockPos> getLinkedPositions() {
+        return getLinkedTargets();
     }
 
     // ========================================================================

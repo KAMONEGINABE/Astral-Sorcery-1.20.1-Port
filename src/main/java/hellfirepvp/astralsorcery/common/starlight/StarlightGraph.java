@@ -169,6 +169,7 @@ public class StarlightGraph {
     public void removeReceiver(@Nonnull BlockPos pos) {
         pos = pos.immutable();
         if (receivers.remove(pos) != null) {
+            dirtySourcePositions.addAll(findUpstreamSources(pos));
             removeAllLinksTo(pos);
             invalidateTopology();
             AstralSorcery.log.debug("Removed starlight receiver at {}", pos.toShortString());
@@ -222,6 +223,7 @@ public class StarlightGraph {
     public void removeTransmission(@Nonnull BlockPos pos) {
         pos = pos.immutable();
         if (transmissions.remove(pos) != null) {
+            dirtySourcePositions.addAll(findUpstreamSources(pos));
             removeAllLinksFrom(pos);
             removeAllLinksTo(pos);
             invalidateTopology();
@@ -364,6 +366,28 @@ public class StarlightGraph {
                 .filter(link -> link.getTo().equals(to))
                 .map(TransmissionLink::getFrom)
                 .collect(Collectors.toList());
+    }
+
+    /** Gets all links that starlight from the given source passes through. */
+    @Nonnull
+    public List<TransmissionLink> getReachableLinks(@Nonnull BlockPos sourcePos) {
+        Map<BlockPos, List<BlockPos>> targets = getAdjacency();
+        List<TransmissionLink> links = new ArrayList<>();
+        Set<BlockPos> visited = new HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        queue.add(sourcePos);
+        visited.add(sourcePos);
+
+        while (!queue.isEmpty()) {
+            BlockPos current = queue.poll();
+            for (BlockPos target : targets.getOrDefault(current, Collections.emptyList())) {
+                links.add(new TransmissionLink(current, target));
+                if (transmissions.containsKey(target) && visited.add(target)) {
+                    queue.add(target);
+                }
+            }
+        }
+        return links;
     }
 
     private void removeAllLinksFrom(@Nonnull BlockPos from) {

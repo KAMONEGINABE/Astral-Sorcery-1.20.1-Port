@@ -27,12 +27,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -419,40 +414,19 @@ public class WorldNetworkHandler extends SavedData {
     private void syncDirtySources(@Nonnull ServerLevel level) {
         Set<BlockPos> dirty = graph.takeDirtySourcePositions();
         for (BlockPos sourcePos : dirty) {
-            List<BlockPos> reachable = computeReachableTargets(sourcePos);
+            List<TransmissionLink> links = getReachableLinks(sourcePos);
             StarlightGraph.SourceEntry source = graph.getSource(sourcePos);
             double starlight = source != null ? resolveSourceProduction(level, sourcePos, source) : 0;
 
-            PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, reachable, starlight);
+            PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, links, starlight);
             PacketChannel.sendToAllTracking(pkt, level, sourcePos);
         }
     }
 
-    /**
-     * Computes all positions reachable from a source via BFS, for client beam rendering.
-     */
+    /** Gets all links that starlight from the given source passes through. */
     @Nonnull
-    private List<BlockPos> computeReachableTargets(@Nonnull BlockPos sourcePos) {
-        Map<BlockPos, List<BlockPos>> adjacency = graph.getAdjacency();
-        List<BlockPos> reachable = new ArrayList<>();
-        Set<BlockPos> visited = new HashSet<>();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-        queue.add(sourcePos);
-        visited.add(sourcePos);
-
-        while (!queue.isEmpty()) {
-            BlockPos current = queue.poll();
-            for (BlockPos target : adjacency.getOrDefault(current, Collections.emptyList())) {
-                if (visited.add(target)) {
-                    reachable.add(target);
-                    // Continue through transmission nodes so beams draw along the full path
-                    if (graph.hasTransmission(target)) {
-                        queue.add(target);
-                    }
-                }
-            }
-        }
-        return reachable;
+    public List<TransmissionLink> getReachableLinks(@Nonnull BlockPos sourcePos) {
+        return graph.getReachableLinks(sourcePos);
     }
 
     /**
@@ -462,10 +436,10 @@ public class WorldNetworkHandler extends SavedData {
     public void syncAllToPlayer(@Nonnull ServerPlayer player, @Nonnull ServerLevel level) {
         for (BlockPos sourcePos : graph.getSourcePositions()) {
             StarlightGraph.SourceEntry source = graph.getSource(sourcePos);
-            List<BlockPos> reachable = computeReachableTargets(sourcePos);
+            List<TransmissionLink> links = getReachableLinks(sourcePos);
             double starlight = source != null ? resolveSourceProduction(level, sourcePos, source) : 0;
 
-            PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, reachable, starlight);
+            PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, links, starlight);
             PacketChannel.sendToPlayer(pkt, player);
         }
     }
