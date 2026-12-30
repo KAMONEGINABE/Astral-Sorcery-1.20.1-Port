@@ -1,3 +1,4 @@
 {
-  "parent": "astralsorcery:block/prism_all"
+  "parent": "astralsorcery:block/prism_all",
+  "render_type": "minecraft:translucent"
 }

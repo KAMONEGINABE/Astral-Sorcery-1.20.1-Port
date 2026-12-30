@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
+import hellfirepvp.astralsorcery.common.util.VoxelUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
@@ -30,6 +32,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Map;
 
 /**
  * Prism — splits and redirects starlight beams in the transmission network.
@@ -40,8 +43,12 @@ import javax.annotation.Nullable;
 public class BlockPrism extends BlockEntityBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    /** Whether a colored lens is inserted, which adds tinted glass to the model. */
+    public static final BooleanProperty HAS_COLORED_LENS = BooleanProperty.create("has_lens");
+    /** Tint index of the glass in the model of the inserted lens. */
+    public static final int LENS_TINT_INDEX = 3;
 
-    private static final VoxelShape SHAPE = Block.box(3, 3, 3, 13, 13, 13);
+    private static final Map<Direction, VoxelShape> SHAPES = VoxelUtils.mountedBoxes(3, 14);
 
     public BlockPrism() {
         super(Properties.of()
@@ -50,18 +57,20 @@ public class BlockPrism extends BlockEntityBlock {
                 .sound(SoundType.GLASS)
                 .noOcclusion()
                 .lightLevel(state -> 4));
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.UP));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.UP)
+                .setValue(HAS_COLORED_LENS, false));
     }
 
     @Override
     protected void createBlockStateDefinition(@Nonnull StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, HAS_COLORED_LENS);
     }
 
     @Nullable
     @Override
     public BlockState getStateForPlacement(@Nonnull BlockPlaceContext ctx) {
-        return this.defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection().getOpposite());
+        return this.defaultBlockState().setValue(FACING, ctx.getClickedFace());
     }
 
     @Nonnull
@@ -69,7 +78,7 @@ public class BlockPrism extends BlockEntityBlock {
 
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
                                @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
-        return SHAPE;
+        return SHAPES.get(state.getValue(FACING));
     }
 
     @Nullable

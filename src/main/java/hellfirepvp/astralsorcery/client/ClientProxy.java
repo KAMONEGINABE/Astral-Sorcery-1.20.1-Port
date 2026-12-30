@@ -41,7 +41,6 @@ import hellfirepvp.astralsorcery.client.render.tile.RenderGateway;
 import hellfirepvp.astralsorcery.client.render.tile.RenderInfuser;
 import hellfirepvp.astralsorcery.client.render.tile.RenderLens;
 import hellfirepvp.astralsorcery.client.render.tile.RenderObservatory;
-import hellfirepvp.astralsorcery.client.render.tile.RenderPrism;
 import hellfirepvp.astralsorcery.client.render.tile.RenderRefractionTable;
 import hellfirepvp.astralsorcery.client.render.tile.RenderRelay;
 import hellfirepvp.astralsorcery.client.render.tile.RenderRitualPedestal;
@@ -56,6 +55,7 @@ import hellfirepvp.astralsorcery.client.screen.ScreenAltarDiscovery;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
 import hellfirepvp.astralsorcery.client.sky.AstralSkyRenderer;
 import hellfirepvp.astralsorcery.common.CommonProxy;
+import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
@@ -82,6 +82,7 @@ import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
 import hellfirepvp.astralsorcery.client.screen.journal.bookmark.BookmarkProvider;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
 import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
@@ -90,6 +91,7 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 
 /**
  * This class is part of the Astral Sorcery Mod
@@ -135,6 +137,7 @@ public class ClientProxy extends CommonProxy {
 
         // Block and item tint colors (constellation-dependent crystal coloring)
         modBus.addListener(this::onRegisterItemColors);
+        modBus.addListener(this::onRegisterBlockColors);
 
         // Texture reload listener — invalidates AssetLibrary on resource pack reload
         modBus.addListener(this::onRegisterReloadListeners);
@@ -178,7 +181,6 @@ public class ClientProxy extends CommonProxy {
         event.registerBlockEntityRenderer(BlockEntityTypesAS.WELL.get(), RenderWell::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.INFUSER.get(), RenderInfuser::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.LENS.get(), RenderLens::new);
-        event.registerBlockEntityRenderer(BlockEntityTypesAS.PRISM.get(), RenderPrism::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.RELAY.get(), RenderRelay::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.RITUAL_PEDESTAL.get(), RenderRitualPedestal::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.CHALICE.get(), RenderChalice::new);
@@ -299,6 +301,18 @@ public class ClientProxy extends CommonProxy {
             return cst != null ? cst.getConstellationColor().getRGB() : 0xFFFFFF;
         }, BlocksAS.COLLECTOR_CRYSTAL.get().asItem(),
            BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get().asItem());
+    }
+
+    /** Tint the glass around a prism with the color of its inserted lens. */
+    private void onRegisterBlockColors(@Nonnull RegisterColorHandlersEvent.Block event) {
+        event.register((state, level, pos, tintIndex) -> {
+            if (tintIndex == BlockPrism.LENS_TINT_INDEX && level != null && pos != null
+                    && level.getBlockEntity(pos) instanceof BlockEntityPrism prism) {
+                Color color = prism.getBeamColor();
+                return color != null ? color.getRGB() : -1;
+            }
+            return -1;
+        }, BlocksAS.PRISM.get());
     }
 
     private void onRegisterReloadListeners(@Nonnull RegisterClientReloadListenersEvent event) {
