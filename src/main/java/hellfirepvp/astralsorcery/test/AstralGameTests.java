@@ -4,9 +4,11 @@
 package hellfirepvp.astralsorcery.test;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
+import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
@@ -15,14 +17,20 @@ import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityWell;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -43,6 +51,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.gametest.GameTestHolder;
 
@@ -1133,8 +1142,77 @@ public class AstralGameTests {
     }
 
     // ========================================================================
+    // Rituals
+    // ========================================================================
+
+    /** The linking tool must be able to point a lens at blocks that only receive starlight. */
+    @GameTest(template = PLATFORM)
+    public void testLensLinksToReceivers(GameTestHelper helper) {
+        BlockPos[] lenses = {new BlockPos(1, 1, 1), new BlockPos(3, 1, 1), new BlockPos(5, 1, 1)};
+        BlockPos[] receivers = {new BlockPos(1, 1, 6), new BlockPos(3, 1, 6), new BlockPos(5, 1, 6)};
+        for (BlockPos lens : lenses) {
+            helper.setBlock(lens, BlocksAS.LENS.get());
+        }
+        helper.setBlock(receivers[0], BlocksAS.RITUAL_PEDESTAL.get());
+        helper.setBlock(receivers[1], BlocksAS.ALTAR.get());
+        helper.setBlock(receivers[2], BlocksAS.WELL.get());
+
+        // Nodes join the network on their first tick
+        helper.runAfterDelay(5, () -> {
+            Player player = helper.makeMockPlayer();
+            WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(helper.getLevel());
+            for (int i = 0; i < lenses.length; i++) {
+                clickWithLinkingTool(helper, player, lenses[i]);
+                clickWithLinkingTool(helper, player, receivers[i]);
+                helper.assertTrue(handler.getOutgoingTargets(helper.absolutePos(lenses[i]))
+                                .contains(helper.absolutePos(receivers[i])),
+                        "Lens must link to " + helper.getBlockState(receivers[i]).getBlock());
+            }
+            helper.succeed();
+        });
+    }
+
+    /** A ritual without any linked crystal must keep running and apply its effects, only slower. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public void testRitualKeepsRunningOnScarceStarlight(GameTestHelper helper) {
+        // High above the platform, which may be underground, because the ritual needs open sky
+        BlockPos center = CENTER.above(300);
+        helper.setBlock(center, BlocksAS.RITUAL_PEDESTAL.get());
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(center.relative(side, 2), BlocksAS.MARBLE_RAW.get());
+        }
+        ItemStack crystal = new ItemStack(ItemsAS.ATTUNED_ROCK_CRYSTAL.get());
+        ((ItemAttunedRockCrystal) crystal.getItem())
+                .setAttunedConstellation(crystal, ConstellationsAS.AEVITAS);
+        BlockEntityRitualPedestal pedestal = (BlockEntityRitualPedestal) helper.getBlockEntity(center);
+        pedestal.setHeldCrystal(crystal);
+
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, center.offset(1, 0, 1));
+        pig.setNoGravity(true);
+        pig.setHealth(1.0F);
+
+        // The structure is checked every 60 ticks, so the ritual must run from then on
+        for (int tick = 65; tick < 160; tick++) {
+            helper.runAtTickTime(tick, () -> helper.assertTrue(pedestal.isRitualActive(),
+                    "Ritual must not stop while the pedestal collects starlight"));
+        }
+        helper.runAtTickTime(160, () -> {
+            helper.assertTrue(pig.getHealth() > 1.0F, "Aevitas ritual must have healed the pig");
+            helper.succeed();
+        });
+    }
+
+    // ========================================================================
     // Private helpers
     // ========================================================================
+
+    private static void clickWithLinkingTool(@Nonnull GameTestHelper helper, @Nonnull Player player,
+                                             @Nonnull BlockPos pos) {
+        BlockPos absolute = helper.absolutePos(pos);
+        LinkHandler.handleInteraction(helper.getLevel(), player, InteractionHand.MAIN_HAND,
+                new ItemStack(ItemsAS.LINKING_TOOL.get()),
+                new BlockHitResult(absolute.getCenter(), Direction.UP, absolute, false));
+    }
 
     /**
      * Generates a shrine several times through the real worldgen code path and checks
