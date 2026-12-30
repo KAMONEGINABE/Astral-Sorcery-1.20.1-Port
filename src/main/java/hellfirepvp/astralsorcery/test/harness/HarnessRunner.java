@@ -289,7 +289,7 @@ public final class HarnessRunner {
         metric("CLIENT_CACHE_SOURCES", sources.size());
         sources.forEach((pos, data) ->
                 sb.append("  ").append(pos.toShortString())
-                        .append(" targets=").append(data.targets()).append('\n'));
+                        .append(" links=").append(data.links()).append('\n'));
         writeFile("network_" + pad(name) + ".txt", sb.toString());
         log("dumped network: server sources="
                 + (mc.getSingleplayerServer() == null ? "?" :

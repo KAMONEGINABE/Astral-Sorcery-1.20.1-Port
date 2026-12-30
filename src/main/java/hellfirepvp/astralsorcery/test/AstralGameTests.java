@@ -408,6 +408,8 @@ public class AstralGameTests {
 
         // Use absolute positions unique to this test's structure placement
         BlockPos sourceAbs = helper.absolutePos(CENTER);
+        // The test world is reused, so links from an earlier run can still be saved at this position
+        handler.removeNode(sourceAbs);
         handler.registerSource(sourceAbs, null, false);
 
         List<BlockPos> receiverPositions = new ArrayList<>();

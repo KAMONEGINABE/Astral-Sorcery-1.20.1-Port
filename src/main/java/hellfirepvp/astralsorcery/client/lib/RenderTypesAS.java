@@ -54,6 +54,8 @@ public final class RenderTypesAS {
             AstralSorcery.key("textures/environment/star_1.png");
     public static final ResourceLocation TEX_LIGHTBEAM =
             AstralSorcery.key("textures/effect/lightbeam.png");
+    public static final ResourceLocation TEX_STARLIGHT_BEAM =
+            AstralSorcery.key("textures/effect/lightbeam_transfer.png");
     public static final ResourceLocation TEX_LIGHTNING =
             AstralSorcery.key("textures/effect/lightning_part.png");
     public static final ResourceLocation TEX_BURST =
@@ -194,6 +196,23 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_LIGHTBEAM, false, false))
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false));
+
+    /** Beams between the nodes of the starlight network. */
+    public static final RenderType EFFECT_FX_STARLIGHT_BEAM = createType(
+            "effect_fx_starlight_beam",
+            DefaultVertexFormat.POSITION_COLOR_TEX,
+            VertexFormat.Mode.QUADS,
+            256,
+            false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR_TEX)
+                    .setTextureState(new RenderStateShard.TextureStateShard(
+                            TEX_STARLIGHT_BEAM, false, false))
                     .setTransparencyState(ADDITIVE_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)

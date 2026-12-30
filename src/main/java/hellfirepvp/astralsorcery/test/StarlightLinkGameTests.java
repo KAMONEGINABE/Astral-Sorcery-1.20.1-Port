@@ -4,6 +4,7 @@ import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
+import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -76,6 +77,29 @@ public class StarlightLinkGameTests {
             helper.setBlock(LENS, Blocks.AIR);
             assertTargets(helper, CRYSTAL);
             assertTargets(helper, LENS);
+            helper.succeed();
+        });
+    }
+
+    /** A prism passes starlight on to several targets, and beams follow the links between the blocks. */
+    @GameTest(template = PLATFORM)
+    public void testPrismSplitsBeams(GameTestHelper helper) {
+        placeNetwork(helper);
+        helper.setBlock(LENS, BlocksAS.PRISM.get());
+        helper.runAfterDelay(5, () -> {
+            Player player = helper.makeMockPlayer();
+            link(helper, player, CRYSTAL, LENS);
+            link(helper, player, LENS, PEDESTAL);
+            link(helper, player, LENS, OTHER_LENS);
+            assertTargets(helper, LENS, PEDESTAL, OTHER_LENS);
+
+            List<TransmissionLink> beams = List.of(
+                    new TransmissionLink(helper.absolutePos(CRYSTAL), helper.absolutePos(LENS)),
+                    new TransmissionLink(helper.absolutePos(LENS), helper.absolutePos(PEDESTAL)),
+                    new TransmissionLink(helper.absolutePos(LENS), helper.absolutePos(OTHER_LENS)));
+            List<TransmissionLink> actual = WorldNetworkHandler.getOrCreate(helper.getLevel())
+                    .getReachableLinks(helper.absolutePos(CRYSTAL));
+            helper.assertTrue(actual.equals(beams), "Beams must be " + beams + ", got " + actual);
             helper.succeed();
         });
     }

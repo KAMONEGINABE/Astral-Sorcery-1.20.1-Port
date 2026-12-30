@@ -27,6 +27,7 @@ import java.util.Random;
 public final class EffectHelper {
 
     private static final Random RAND = new Random();
+    private static final int LINK_BEAM_AGE = 40;
 
     private EffectHelper() {}
 
@@ -130,6 +131,20 @@ public final class EffectHelper {
                 .setMaxAge(maxAge)
                 .setAlphaFadeInOut();
         props.applyTo(beam);
+        EffectManager.getInstance().spawn(beam);
+        return beam;
+    }
+
+    /** Spawn the beam along a link of the starlight network. */
+    @Nonnull
+    public static FXStarlightBeam starlightLinkBeam(@Nonnull Vec3 from, @Nonnull Vec3 to, @Nonnull Color color) {
+        FXStarlightBeam beam = new FXStarlightBeam(from, to);
+        EffectProperties.create()
+                .setColor(color)
+                .setAlpha(0F)
+                .setMaxAge(LINK_BEAM_AGE)
+                .setAlphaController(fx -> fx.setAlpha(0.4F * (1F - Math.abs(1F - 2F * fx.getAgeProgress()))))
+                .applyTo(beam);
         EffectManager.getInstance().spawn(beam);
         return beam;
     }
