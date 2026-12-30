@@ -93,11 +93,7 @@ public class StarlightGraph {
                                @Nullable ResourceLocation constellation,
                                boolean autoLink) {
         pos = pos.immutable();
-        if (sources.containsKey(pos)) {
-            // Re-registering (e.g. constellation change) — remove stale outgoing links
-            // so the network rebuilds them with the new source state.
-            removeAllLinksFrom(pos);
-        }
+        // Sources register again on every world load and constellation change; keep their links.
         sources.put(pos, new SourceEntry(pos, constellation, autoLink));
         invalidateTopology();
         dirtySourcePositions.add(pos);

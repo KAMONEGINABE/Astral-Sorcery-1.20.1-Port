@@ -82,6 +82,7 @@ public class BlockEntityPrism extends BlockEntityTick implements IStarlightTrans
         if (!isClientSide() && !registeredInNetwork) {
             StarlightNetworkHelper.registerTransmission(getLevel(), getBlockPos(), this);
             registeredInNetwork = true;
+            StarlightNetworkHelper.restoreLinks(getLevel(), getBlockPos(), linkedTargets);
         }
     }
 
@@ -322,7 +323,7 @@ public class BlockEntityPrism extends BlockEntityTick implements IStarlightTrans
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide()) {
+        if (!isClientSide() && !isChunkUnloaded()) {
             StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
         }
     }

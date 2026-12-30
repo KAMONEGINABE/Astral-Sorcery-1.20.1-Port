@@ -62,7 +62,9 @@ public class BlockEntityTreeBeacon extends BlockEntityTick implements IStarlight
     @Override
     public void setRemoved() {
         super.setRemoved();
-        StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
+        if (!isChunkUnloaded()) {
+            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
+        }
     }
 
     @Override

@@ -92,7 +92,7 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide() && registeredInNetwork) {
+        if (!isClientSide() && !isChunkUnloaded() && registeredInNetwork) {
             hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler handler =
                     StarlightNetworkHelper.getHandler(getLevel());
             if (handler != null) handler.removeAutoLinkTo(getBlockPos());
