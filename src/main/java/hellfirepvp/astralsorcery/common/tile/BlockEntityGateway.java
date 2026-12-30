@@ -123,7 +123,9 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
     @Override
     public void setRemoved() {
         unregisterFromNetwork();
-        StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
+        if (!isChunkUnloaded()) {
+            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
+        }
         super.setRemoved();
     }
 

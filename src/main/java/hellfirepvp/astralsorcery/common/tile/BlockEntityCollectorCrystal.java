@@ -120,6 +120,7 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         if (!isClientSide() && !registeredInNetwork) {
             StarlightNetworkHelper.registerSource(getLevel(), getBlockPos(), this);
             registeredInNetwork = true;
+            StarlightNetworkHelper.restoreLinks(getLevel(), getBlockPos(), linkedTargets);
             hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler handler =
                     StarlightNetworkHelper.getHandler(getLevel());
             if (handler != null) handler.attemptAutoLinkFrom(getBlockPos());
@@ -411,21 +412,23 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
 
     @Override
     public boolean tryLinkBlock(@Nonnull Player player, @Nonnull BlockPos other) {
+        if (linkedTargets.contains(other)) {
+            // The network may have dropped the link, e.g. because the target was broken and replaced
+            StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), other);
+            return true;
+        }
         if (linkedTargets.size() >= MAX_OUTGOING_LINKS) {
             return false;
         }
         if (getBlockPos().distSqr(other) > MAX_LINK_RANGE * MAX_LINK_RANGE) {
             return false;
         }
-        if (!linkedTargets.contains(other)) {
-            // Validate with the network first — ensure the link is accepted server-side
-            if (!isClientSide()) {
-                boolean accepted = StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), other);
-                if (!accepted) return false;
-            }
-            linkedTargets.add(other.immutable());
-            markForUpdate();
+        // Validate with the network first — ensure the link is accepted server-side
+        if (!isClientSide() && !StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), other)) {
+            return false;
         }
+        linkedTargets.add(other.immutable());
+        markForUpdate();
         return true;
     }
 
@@ -459,14 +462,9 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide()) {
+        if (!isClientSide() && !isChunkUnloaded()) {
             StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
         }
-    }
-
-    @Override
-    public void onChunkUnloaded() {
-        super.onChunkUnloaded();
     }
 
     // ========================================================================

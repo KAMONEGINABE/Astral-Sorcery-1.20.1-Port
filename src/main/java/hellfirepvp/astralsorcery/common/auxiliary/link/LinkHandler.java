@@ -66,13 +66,17 @@ public class LinkHandler {
             return InteractionResult.PASS;
         }
 
-        // Sneak-click to unlink
+        LinkSession session = activeSessions.get(playerId);
+
+        // Sneak-click to unlink the selected source from the clicked block
         if (player.isShiftKeyDown()) {
+            if (session != null && session.dimension().equals(level.dimension())
+                    && level.getBlockEntity(session.sourcePos()) instanceof LinkableTileEntity source) {
+                source.tryUnlink(player, pos);
+            }
             clearSession(playerId);
             return InteractionResult.SUCCESS;
         }
-
-        LinkSession session = activeSessions.get(playerId);
 
         if (session == null) {
             // First click — select source
@@ -103,23 +107,16 @@ public class LinkHandler {
             return InteractionResult.SUCCESS;
         }
 
-        // Attempt bidirectional link
-        boolean sourceLinked = sourceLinkable.tryLinkBlock(player, pos);
-        boolean targetLinked = linkable != null && linkable.tryLinkBlock(player, sourcePos);
-
-        // Diagnostic logging for linking attempts
-        AstralSorcery.log.debug("Link attempt: player={}, source={}, target={}, sourceLinked={}, targetLinked={}",
-                player.getName().getString(), sourcePos, pos, sourceLinked, targetLinked);
-
-        if (sourceLinked) {
+        // Links are directed: starlight flows from the first selected block to the second
+        boolean linked = sourceLinkable.tryLinkBlock(player, pos);
+        AstralSorcery.log.debug("Link attempt: player={}, source={}, target={}, linked={}",
+                player.getName().getString(), sourcePos, pos, linked);
+        if (linked) {
             sourceLinkable.onBlockLinkCreate(player, pos);
-        }
-        if (targetLinked) {
-            linkable.onBlockLinkCreate(player, sourcePos);
         }
 
         clearSession(playerId);
-        return (sourceLinked || targetLinked) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        return linked ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     /**

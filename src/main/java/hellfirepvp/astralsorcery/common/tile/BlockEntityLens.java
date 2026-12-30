@@ -85,6 +85,7 @@ public class BlockEntityLens extends BlockEntityTick implements IStarlightTransm
         if (!isClientSide() && !registeredInNetwork) {
             StarlightNetworkHelper.registerTransmission(getLevel(), getBlockPos(), this);
             registeredInNetwork = true;
+            StarlightNetworkHelper.restoreLinks(getLevel(), getBlockPos(), linkedTargets);
         }
     }
 
@@ -252,21 +253,24 @@ public class BlockEntityLens extends BlockEntityTick implements IStarlightTransm
      * or if the target is out of range.
      */
     public boolean addLinkedTarget(@Nonnull BlockPos target) {
-        if (linkedTargets.size() >= MAX_LINKS) {
-            return false;
+        if (linkedTargets.contains(target)) {
+            // The network may have dropped the link, e.g. because the target was broken and replaced
+            StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target);
+            return true;
         }
         if (getBlockPos().distSqr(target) > MAX_LENS_RANGE * MAX_LENS_RANGE) {
             return false;
         }
-        if (!linkedTargets.contains(target)) {
-            // Validate with the network first â€” sources can't be output targets
-            if (!isClientSide()) {
-                boolean accepted = StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target);
-                if (!accepted) return false;
-            }
-            linkedTargets.add(target.immutable());
-            markForUpdate();
+        // Validate with the network first, sources can't be output targets
+        if (!isClientSide() && !StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target)) {
+            return false;
         }
+        // A lens has a single target, so the new link replaces the old one
+        if (linkedTargets.size() >= MAX_LINKS) {
+            clearLinkedTargets();
+        }
+        linkedTargets.add(target.immutable());
+        markForUpdate();
         return true;
     }
 
@@ -377,7 +381,7 @@ public class BlockEntityLens extends BlockEntityTick implements IStarlightTransm
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide()) {
+        if (!isClientSide() && !isChunkUnloaded()) {
             StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
         }
     }

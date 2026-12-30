@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Static helper for block entities to register/unregister themselves
@@ -139,6 +140,22 @@ public final class StarlightNetworkHelper {
 
         WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(serverLevel);
         return handler.addLink(from, to);
+    }
+
+    /**
+     * Adds the links a block entity saved to the network, if they are missing there.
+     * Call after registering the node.
+     *
+     * @param level   the level where the nodes exist
+     * @param from    the source/transmission node position
+     * @param targets the saved link targets
+     */
+    public static void restoreLinks(@Nullable Level level,
+                                    @Nonnull BlockPos from,
+                                    @Nonnull List<BlockPos> targets) {
+        for (BlockPos target : targets) {
+            addLink(level, from, target);
+        }
     }
 
     /**

@@ -44,9 +44,25 @@ public abstract class BlockEntitySynchronized extends BlockEntity implements ILo
 
     protected static final AABB BOX = new AABB(0, 0, 0, 1, 1, 1);
 
+    private boolean chunkUnloaded = false;
+
     protected BlockEntitySynchronized(@Nonnull BlockEntityType<?> type, @Nonnull BlockPos pos,
                                       @Nonnull BlockState state) {
         super(type, pos, state);
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        this.chunkUnloaded = true;
+    }
+
+    /**
+     * Whether this block entity is going away because its chunk unloads. The block itself still
+     * exists then, so {@link #setRemoved()} must not clean up anything that has to persist.
+     */
+    protected boolean isChunkUnloaded() {
+        return chunkUnloaded;
     }
 
     @Override

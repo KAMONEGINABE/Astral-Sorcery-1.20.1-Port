@@ -639,7 +639,7 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide()) {
+        if (!isClientSide() && !isChunkUnloaded()) {
             hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler handler =
                     StarlightNetworkHelper.getHandler(getLevel());
             if (handler != null) {
