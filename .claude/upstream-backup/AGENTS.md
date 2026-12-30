@@ -1,3 +1,7 @@
+> **注意（バックアップ）**: このファイルは Fork 元（`MrWizard94-Compile/Astral-Sorcery-1.20.1-Port`）開発者個人用の旧 `.claude/AGENTS.md` を退避したバックアップです。本フォーク（`KAMONEGINABE/Astral-Sorcery-1.20.1-Port`）の現行ルールはリポジトリルートの `AGENTS.md` を参照してください。
+
+---
+
 # AGENTS — Project Entry Point (.claude)
 
 **Status:** Level 4 pointer — legacy local constitutions replaced  

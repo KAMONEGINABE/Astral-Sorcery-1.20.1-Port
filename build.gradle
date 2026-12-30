@@ -69,8 +69,20 @@ minecraft {
         }
         gameTestServer {
             workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
+            // Allow scripts/gametest.py to quiet startup/registry debug spam via
+            // -PgametestLogLevel=info -PgametestLogMarkers= while preserving
+            // full debug output on manual ./gradlew runGameTestServer runs.
+            // Use hasProperty() instead of ?: because Groovy treats "" as falsy.
+            def gtLogMarkers = project.hasProperty('gametestLogMarkers')
+                    ? project.property('gametestLogMarkers').toString()
+                    : 'REGISTRIES'
+            def gtLogLevel = project.hasProperty('gametestLogLevel')
+                    ? project.property('gametestLogLevel').toString()
+                    : 'debug'
+            if (!gtLogMarkers.isEmpty()) {
+                property 'forge.logging.markers', gtLogMarkers
+            }
+            property 'forge.logging.console.level', gtLogLevel
             property 'forge.enabledGameTestNamespaces', mod_id
 
             property 'mixin.env.remapRefMap', 'true'

@@ -30,6 +30,16 @@
 - 並行作業時の競合を避けるため、変更は原則として機能ブランチを切り PR を作成する。マージおよび `force-push` は人間が行う。
 - push / PR 作成前に `./gradlew check test`（Checkstyle / SpotBugs / ユニットテスト）が通ることを確認する。
 
+## エージェント設定ファイル・Skills の運用方針
+
+- Claude Code はディレクトリ直下に `CLAUDE.md` が無い場合に `AGENTS.md` へフォールバックする一方、`CLAUDE.md` が存在すると `AGENTS.md` を無視する仕様のため、**本リポジトリには `CLAUDE.md` を配置しない**。
+- プロジェクト共通の Agent Skills 正本は `.claude/skills/` に配置し、Antigravity は `.agents/skills.json` から参照する（コピーやシンボリックリンクによる二重管理を避ける）。
+- `.claude/upstream-backup/` を含む `.claude/` 配下の他ファイルは Fork 元開発者由来のバックアップ・参照資産であり、本フォークの運用ルールはルート `AGENTS.md` を正とする。
+
+## GameTest デバッグ運用
+
+- `runGameTestServer` を使ったサーバー側テストの作成・実行・デバッグを行う場合は、事前に `.claude/skills/gametest-debug/SKILL.md` を読み込み、`./gradlew runGameTestServer` を直叩きせず `python scripts/gametest.py` 経由で実行すること。
+
 ## Git リモート構成
 
 - `origin`: `https://github.com/KAMONEGINABE/Astral-Sorcery-1.20.1-Port.git`（作業・push 先）
