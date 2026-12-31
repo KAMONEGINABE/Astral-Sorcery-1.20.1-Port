@@ -408,8 +408,9 @@ public class WorldNetworkHandler extends SavedData {
     // ========================================================================
 
     /**
-     * Sends beam-sync packets to tracking clients for all sources that changed
-     * since the last tick.
+     * Sends beam-sync packets for all sources that changed since the last tick.
+     * Clients keep the network of the whole dimension, see {@link #syncAllToPlayer},
+     * so players far away need the changes as well.
      */
     private void syncDirtySources(@Nonnull ServerLevel level) {
         Set<BlockPos> dirty = graph.takeDirtySourcePositions();
@@ -419,7 +420,7 @@ public class WorldNetworkHandler extends SavedData {
             double starlight = source != null ? resolveSourceProduction(level, sourcePos, source) : 0;
 
             PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, links, starlight);
-            PacketChannel.sendToAllTracking(pkt, level, sourcePos);
+            PacketChannel.sendToDimension(pkt, level);
         }
     }
 
