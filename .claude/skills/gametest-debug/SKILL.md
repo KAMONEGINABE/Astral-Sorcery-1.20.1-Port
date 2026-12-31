@@ -71,6 +71,7 @@ public class ExampleDebugGameTests {
 - サイズ: `9 × 5 × 9`（石床 `y = 0`、作業空間 `y = 1..4`）
 - 中央の配置基準点: `new BlockPos(4, 1, 4)`
 - `WorldNetworkHandler` などワールド座標を扱う API へ渡す際は `helper.absolutePos(relPos)` で変換する。
+- **境界と `SavedData` クリーンアップの注意**: テスト構造物は X 方向 13 ブロック間隔で並ぶため、配置・登録座標は必ず `9 × 5 × 9` 内（`x = 0..8, z = 0..8`）に収める。実ブロックを置かず `WorldNetworkHandler` 等の `SavedData` へ直接ノード登録する場合は、`run/world/` 再利用時のゴースト残留を防ぐため `try ... finally` で必ず `removeNode` 等による後片付けを行う。
 
 ## 4. 後片付けと品質ゲート
 

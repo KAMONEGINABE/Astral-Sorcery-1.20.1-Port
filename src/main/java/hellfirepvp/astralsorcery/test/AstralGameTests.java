@@ -405,34 +405,65 @@ public class AstralGameTests {
         WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
 
         int maxConn = CommonConfig.CONFIG.maxNodeConnections.get();
-
-        // Use absolute positions unique to this test's structure placement
         BlockPos sourceAbs = helper.absolutePos(CENTER);
-        // The test world is reused, so links from an earlier run can still be saved at this position
-        handler.removeNode(sourceAbs);
-        handler.registerSource(sourceAbs, null, false);
 
+        // Keep all synthetic receivers inside the 9x5x9 platform so they never spill into
+        // neighboring GameTest slots (spaced 13 blocks apart along X), even at maxNodeConnections=32.
         List<BlockPos> receiverPositions = new ArrayList<>();
-        for (int i = 0; i < maxConn + 2; i++) {
-            BlockPos pos = sourceAbs.offset(i + 1, 0, 0);
-            handler.registerReceiver(pos, 10.0);
-            receiverPositions.add(pos);
+        int targetCount = maxConn + 2;
+        for (int x = 0; x < 9 && receiverPositions.size() < targetCount; x++) {
+            for (int z = 0; z < 9 && receiverPositions.size() < targetCount; z++) {
+                BlockPos relPos = new BlockPos(x, 1, z);
+                if (!relPos.equals(CENTER)) {
+                    receiverPositions.add(helper.absolutePos(relPos));
+                }
+            }
+        }
+        helper.assertTrue(receiverPositions.size() == targetCount,
+                "Platform must fit " + targetCount + " receivers, got " + receiverPositions.size());
+
+        // Clear any pre-existing nodes from reused run/world/ SavedData, and always remove
+        // blockless nodes in finally so they cannot leak if test layout shifts on later runs.
+        handler.removeNode(sourceAbs);
+        for (BlockPos receiverPos : receiverPositions) {
+            handler.removeNode(receiverPos);
         }
 
-        int successCount = 0;
-        int failCount = 0;
-        for (BlockPos receiverPos : receiverPositions) {
-            if (handler.addLink(sourceAbs, receiverPos)) {
-                successCount++;
-            } else {
-                failCount++;
+        try {
+            handler.registerSource(sourceAbs, null, false);
+            for (BlockPos receiverPos : receiverPositions) {
+                handler.registerReceiver(receiverPos, 10.0);
+            }
+
+            int successCount = 0;
+            int failCount = 0;
+            for (BlockPos receiverPos : receiverPositions) {
+                if (handler.addLink(sourceAbs, receiverPos)) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            }
+
+            helper.assertTrue(successCount == maxConn,
+                    "Exactly maxNodeConnections=" + maxConn + " links must succeed, got " + successCount);
+            helper.assertTrue(failCount >= 2,
+                    "At least 2 links past the limit must be rejected, got " + failCount);
+        } finally {
+            handler.removeNode(sourceAbs);
+            for (BlockPos receiverPos : receiverPositions) {
+                handler.removeNode(receiverPos);
             }
         }
 
-        helper.assertTrue(successCount == maxConn,
-                "Exactly maxNodeConnections=" + maxConn + " links must succeed, got " + successCount);
-        helper.assertTrue(failCount >= 2,
-                "At least 2 links past the limit must be rejected, got " + failCount);
+        helper.assertTrue(!handler.hasNode(sourceAbs),
+                "Source node must be cleaned up from WorldNetworkHandler after test");
+        helper.assertTrue(handler.getOutgoingTargets(sourceAbs).isEmpty(),
+                "No outgoing links may remain at sourceAbs after cleanup");
+        for (BlockPos receiverPos : receiverPositions) {
+            helper.assertTrue(!handler.hasNode(receiverPos),
+                    "Receiver node at " + receiverPos + " must be cleaned up after test");
+        }
 
         helper.succeed();
     }
