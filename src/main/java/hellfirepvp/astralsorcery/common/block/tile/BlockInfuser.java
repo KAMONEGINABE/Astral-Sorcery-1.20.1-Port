@@ -1,10 +1,8 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
-import hellfirepvp.astralsorcery.common.block.base.LiquidStarlightOwned;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
-import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -23,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
@@ -35,12 +32,9 @@ import javax.annotation.Nullable;
  *
  * <p>1.16 -> 1.20 changes: Same as other tile blocks.</p>
  */
-public class BlockInfuser extends BlockEntityBlock implements LiquidStarlightOwned {
+public class BlockInfuser extends BlockEntityBlock {
 
-    private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(0, 0, 0, 16, 4, 16),  // Base platform
-            Block.box(3, 4, 3, 13, 6, 13)   // Basin
-    );
+    private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 12, 16);
 
     public BlockInfuser() {
         super(Properties.of()
@@ -49,11 +43,6 @@ public class BlockInfuser extends BlockEntityBlock implements LiquidStarlightOwn
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops()
                 .noOcclusion());
-    }
-
-    @Override
-    public int getMaxLiquidStarlight() {
-        return 4000; // 4 buckets
     }
 
     @Nonnull
@@ -75,36 +64,24 @@ public class BlockInfuser extends BlockEntityBlock implements LiquidStarlightOwn
         if (!(be instanceof BlockEntityInfuser infuser)) {
             return InteractionResult.PASS;
         }
-        TileInventory inventory = infuser.getInventory();
-        ItemStack stored = inventory.getStackInSlot(0);
+        ItemStack stored = infuser.getItemInput();
         ItemStack heldItem = player.getItemInHand(hand);
-
-        if (!heldItem.isEmpty()) {
-            // Eject current input first if occupied
-            if (!stored.isEmpty()) {
-                if (!player.addItem(stored)) {
-                    Block.popResource(level, pos, stored);
-                }
-                inventory.setStackInSlot(0, ItemStack.EMPTY);
+        if (!stored.isEmpty()) {
+            infuser.setItemInput(ItemStack.EMPTY);
+            if (!player.addItem(stored)) {
+                Block.popResource(level, pos, stored);
             }
-            // Place held item only if sky above is clear
+        }
+        if (!heldItem.isEmpty()) {
             if (!level.isEmptyBlock(pos.above())) {
                 return InteractionResult.PASS;
             }
-            inventory.setStackInSlot(0, heldItem.copyWithCount(1));
+            infuser.setItemInput(heldItem.copyWithCount(1));
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS,
                     0.2F, ((level.random.nextFloat() - level.random.nextFloat()) * 0.7F + 1.0F) * 2.0F);
             if (!player.isCreative()) {
                 heldItem.shrink(1);
             }
-            infuser.markForUpdate();
-        } else if (!stored.isEmpty()) {
-            // Empty-handed: eject stored input
-            if (!player.addItem(stored)) {
-                Block.popResource(level, pos, stored);
-            }
-            inventory.setStackInSlot(0, ItemStack.EMPTY);
-            infuser.markForUpdate();
         }
         return InteractionResult.CONSUME;
     }
@@ -115,15 +92,23 @@ public class BlockInfuser extends BlockEntityBlock implements LiquidStarlightOwn
         if (!state.is(newState.getBlock()) && !level.isClientSide()) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof BlockEntityInfuser infuser) {
-                for (int i = 0; i < infuser.getInventory().getSlots(); i++) {
-                    ItemStack stack = infuser.getInventory().getStackInSlot(i);
-                    if (!stack.isEmpty()) Block.popResource(level, pos, stack);
-                }
+                ItemStack stored = infuser.getItemInput();
+                if (!stored.isEmpty()) Block.popResource(level, pos, stored);
             }
         }
         if (state.hasBlockEntity() && !state.is(newState.getBlock())) {
             level.removeBlockEntity(pos);
         }
+    }
+
+    @Override
+    public boolean hasAnalogOutputSignal(@Nonnull BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof BlockEntityInfuser infuser && !infuser.getItemInput().isEmpty() ? 15 : 0;
     }
 
     @Nullable

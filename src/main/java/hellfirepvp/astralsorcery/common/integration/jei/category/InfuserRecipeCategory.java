@@ -17,6 +17,7 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fluids.FluidType;
 
 import javax.annotation.Nonnull;
 
@@ -32,11 +33,15 @@ public class InfuserRecipeCategory implements IRecipeCategory<LiquidInfusion> {
     private static final ResourceLocation TEXTURE =
             new ResourceLocation(AstralSorcery.MODID, "textures/gui/jei/infuser.png");
 
+    private static final int[][] POOL_SLOTS = {
+            {31, 58}, {50, 58}, {69, 58}, {12, 77}, {88, 77}, {12, 96}, {88, 96}, {12, 115}, {88, 115},
+            {31, 134}, {50, 134}, {69, 134}};
+
     private final IDrawable background;
     private final IDrawable icon;
 
     public InfuserRecipeCategory(@Nonnull IGuiHelper guiHelper) {
-        this.background = guiHelper.createDrawable(TEXTURE, 0, 0, 116, 54);
+        this.background = guiHelper.createDrawable(TEXTURE, 0, 0, 116, 162);
         this.icon = guiHelper.createDrawableItemStack(new ItemStack(BlocksAS.INFUSER.get()));
     }
 
@@ -68,10 +73,13 @@ public class InfuserRecipeCategory implements IRecipeCategory<LiquidInfusion> {
     public void setRecipe(@Nonnull IRecipeLayoutBuilder builder,
                            @Nonnull LiquidInfusion recipe,
                            @Nonnull IFocusGroup focuses) {
-        builder.addSlot(RecipeIngredientRole.INPUT, 1, 19)
-                .addIngredients(recipe.getInputItem());
-
-        builder.addSlot(RecipeIngredientRole.OUTPUT, 95, 19)
+        builder.addSlot(RecipeIngredientRole.INPUT, 50, 96)
+                .addIngredients(recipe.getItemInput());
+        for (int[] pool : POOL_SLOTS) {
+            builder.addSlot(RecipeIngredientRole.INPUT, pool[0], pool[1])
+                    .addFluidStack(recipe.getLiquidInput(), FluidType.BUCKET_VOLUME);
+        }
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 49, 19)
                 .addItemStack(recipe.getOutput());
     }
 

@@ -15,7 +15,8 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.fluids.FluidStack;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -34,16 +35,19 @@ public class WellLiquefaction implements Recipe<Container> {
     @Nonnull
     private final Ingredient inputItem;
     @Nonnull
-    private final FluidStack output;
+    private final Fluid output;
     private final float productionMultiplier;
+    private final float shatterMultiplier;
     private final int color;
 
     public WellLiquefaction(@Nonnull ResourceLocation id, @Nonnull Ingredient inputItem,
-                            @Nonnull FluidStack output, float productionMultiplier, int color) {
+                            @Nonnull Fluid output, float productionMultiplier,
+                            float shatterMultiplier, int color) {
         this.id = id;
         this.inputItem = inputItem;
         this.output = output;
         this.productionMultiplier = productionMultiplier;
+        this.shatterMultiplier = shatterMultiplier;
         this.color = color;
     }
 
@@ -53,12 +57,17 @@ public class WellLiquefaction implements Recipe<Container> {
     }
 
     @Nonnull
-    public FluidStack getOutputFluid() {
-        return output.copy();
+    public Fluid getOutputFluid() {
+        return output;
     }
 
     public float getProductionMultiplier() {
         return productionMultiplier;
+    }
+
+    /** The catalyst breaks less often the higher this is. */
+    public float getShatterMultiplier() {
+        return shatterMultiplier;
     }
 
     public int getColor() {
@@ -114,28 +123,27 @@ public class WellLiquefaction implements Recipe<Container> {
         @Nonnull
         @Override
         public WellLiquefaction fromJson(@Nonnull ResourceLocation id, @Nonnull JsonObject json) {
-            Ingredient input = Ingredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
-            FluidStack output = RecipeHelper.readFluidStack(GsonHelper.getAsJsonObject(json, "output"));
-            float multiplier = GsonHelper.getAsFloat(json, "productionMultiplier", 1.0F);
-            int color = GsonHelper.getAsInt(json, "color", 0x4466FF);
-            return new WellLiquefaction(id, input, output, multiplier, color);
+            Ingredient input = Ingredient.fromJson(json.get("input"));
+            return new WellLiquefaction(id, input, RecipeHelper.readFluid(json, "output"),
+                    GsonHelper.getAsFloat(json, "productionMultiplier"),
+                    GsonHelper.getAsFloat(json, "shatterMultiplier"),
+                    GsonHelper.getAsInt(json, "color", 0xFFFFFF));
         }
 
         @Nullable
         @Override
         public WellLiquefaction fromNetwork(@Nonnull ResourceLocation id, @Nonnull FriendlyByteBuf buf) {
             Ingredient input = Ingredient.fromNetwork(buf);
-            FluidStack output = RecipeHelper.readFluidStackFromNetwork(buf);
-            float multiplier = buf.readFloat();
-            int color = buf.readInt();
-            return new WellLiquefaction(id, input, output, multiplier, color);
+            Fluid output = buf.readRegistryIdSafe(Fluid.class);
+            return new WellLiquefaction(id, input, output, buf.readFloat(), buf.readFloat(), buf.readInt());
         }
 
         @Override
         public void toNetwork(@Nonnull FriendlyByteBuf buf, @Nonnull WellLiquefaction recipe) {
             recipe.inputItem.toNetwork(buf);
-            RecipeHelper.writeFluidStack(buf, recipe.output);
+            buf.writeRegistryId(ForgeRegistries.FLUIDS, recipe.output);
             buf.writeFloat(recipe.productionMultiplier);
+            buf.writeFloat(recipe.shatterMultiplier);
             buf.writeInt(recipe.color);
         }
     }

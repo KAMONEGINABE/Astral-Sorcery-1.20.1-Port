@@ -456,6 +456,7 @@
   "crystal.property.astralsorcery.constellation.fornax.name": "Focus: Fornax",
   "crystal.property.astralsorcery.constellation.pelotrio.name": "Focus: Pelotrio",
   "fluid.astralsorcery.liquid_starlight": "Liquid Starlight",
+  "fluid_type.astralsorcery.liquid_starlight": "Liquid Starlight",
   "fluid.astralsorcery.liquid_starlight_flowing": "Liquid Starlight",
   "block.astralsorcery.fluid_liquid_starlight": "Liquid Starlight",
   "item.astralsorcery.bucket_liquid_starlight": "Liquid Starlight Bucket",

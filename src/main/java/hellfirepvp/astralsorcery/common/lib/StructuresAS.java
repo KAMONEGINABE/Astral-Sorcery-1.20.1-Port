@@ -255,19 +255,34 @@ public final class StructuresAS {
     }
 
     /**
-     * Starlight infuser: marble platform with a liquid starlight pool.
+     * Starlight infuser: a marble basin with 12 pools around the infuser, which stands on water.
      */
     private static PatternBlockArray buildInfuser() {
         PatternBlockArray pattern = register("infuser");
-        // Small marble platform at y=-1
-        pattern.addBlockCube(BlocksAS.MARBLE_RAW.get().defaultBlockState(),
-                -2, -1, -2, 2, -1, 2);
-
-        // Chalice positions at corners
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -2, 0, -2);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 2, 0, -2);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -2, 0, 2);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 2, 0, 2);
+        BlockState chiseled = BlocksAS.MARBLE_CHISELED.get().defaultBlockState();
+        BlockState runed = BlocksAS.MARBLE_RUNED.get().defaultBlockState();
+        BlockState raw = BlocksAS.MARBLE_RAW.get().defaultBlockState();
+        pattern.addBlock(BlocksAS.INFUSER.get().defaultBlockState(), 0, 0, 0);
+        pattern.addBlock(Blocks.WATER.defaultBlockState(), 0, -1, 0);
+        for (int i = -2; i <= 2; i++) {
+            pattern.addBlock(raw, i, -2, -2);
+            pattern.addBlock(raw, i, -2, 2);
+            pattern.addBlock(raw, -2, -2, i);
+            pattern.addBlock(raw, 2, -2, i);
+        }
+        for (int i = -1; i <= 1; i++) {
+            for (int side : new int[] {-3, -1, 1, 3}) {
+                pattern.addBlock(runed, i, -1, side);
+                pattern.addBlock(runed, side, -1, i);
+            }
+        }
+        for (int x : new int[] {-2, 2}) {
+            for (int z : new int[] {-2, 2}) {
+                pattern.addBlock(chiseled, x, -1, z);
+                pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), x, 0, z);
+                pattern.addBlock(chiseled, x, 1, z);
+            }
+        }
         return pattern;
     }
 

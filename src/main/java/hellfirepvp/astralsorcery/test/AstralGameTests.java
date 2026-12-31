@@ -16,7 +16,6 @@ import hellfirepvp.astralsorcery.common.starlight.StarlightDistributor;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityWell;
 import net.minecraft.core.BlockPos;
@@ -52,7 +51,6 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.gametest.GameTestHolder;
 
 import javax.annotation.Nonnull;
@@ -68,10 +66,9 @@ import java.util.Set;
  * <p>Covers all 7 config-wired systems from the CommonConfig porting work:
  * <ol>
  *   <li>Starlight network — {@code maxNodeConnections}, {@code transmissionLossPerBlock}</li>
- *   <li>Crystal growth — config range validation, {@code celestialPurityThreshold}</li>
+ *   <li>Crystal growth — config range validation</li>
  *   <li>Perk dimensions — {@code perksWorkInAllDimensions} gate logic</li>
- *   <li>Infusion — {@code scaledFluidRequired} NBT persistence</li>
- *   <li>Lightwell — tank capacity from {@code wellMaxStorage}, receiver wiring</li>
+ *   <li>Lightwell — receiver wiring</li>
  *   <li>World generation — config range validation, Y bounds</li>
  *   <li>Gateway — starlight buffer cycle, cap, NBT sync to client</li>
  * </ol>
@@ -131,8 +128,6 @@ public class AstralGameTests {
                 CommonConfig.CONFIG.maxCrystalSize.get(), 100, 9000);
         assertInRange(helper, "crystalGrowthChance",
                 CommonConfig.CONFIG.crystalGrowthChance.get(), 0.001, 1.0);
-        assertInRange(helper, "celestialPurityThreshold",
-                CommonConfig.CONFIG.celestialPurityThreshold.get(), 50, 100);
 
         // Perks
         assertInRange(helper, "maxPerkLevel",
@@ -141,18 +136,6 @@ public class AstralGameTests {
                 CommonConfig.CONFIG.perkExpMultiplier.get());
         assertPositive(helper, "perkEffectMultiplier",
                 CommonConfig.CONFIG.perkEffectMultiplier.get());
-
-        // Infusion
-        assertPositive(helper, "infusionCostMultiplier",
-                CommonConfig.CONFIG.infusionCostMultiplier.get());
-
-        // Lightwell
-        assertPositive(helper, "wellBaseProduction",
-                CommonConfig.CONFIG.wellBaseProduction.get());
-        assertPositive(helper, "wellMaxStorage",
-                (double) CommonConfig.CONFIG.wellMaxStorage.get());
-        assertInRange(helper, "wellCatalystConsumptionChance",
-                CommonConfig.CONFIG.wellCatalystConsumptionChance.get(), 0.0, 1.0);
 
         // World generation
         helper.assertTrue(
@@ -283,37 +266,8 @@ public class AstralGameTests {
     }
 
     // ========================================================================
-    // System 5: Lightwell — tank capacity and receiver registration
+    // System 5: Lightwell — receiver registration
     // ========================================================================
-
-    /**
-     * Verifies that {@code onFirstTick()} correctly reads {@code wellMaxStorage}
-     * from config and applies it to the fluid tank.  Tests the Forge fluid
-     * capability so the check is API-clean (tank field is private).
-     */
-    @GameTest(template = PLATFORM)
-    public void testWellTankCapacityFromConfig(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.WELL.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntity be = helper.getBlockEntity(CENTER);
-            if (!(be instanceof BlockEntityWell)) {
-                helper.fail("Expected BlockEntityWell at CENTER; got: " + be);
-                return;
-            }
-
-            int expectedCapacity = CommonConfig.CONFIG.wellMaxStorage.get();
-
-            be.getCapability(ForgeCapabilities.FLUID_HANDLER).ifPresent(handler -> {
-                int actual = handler.getTankCapacity(0);
-                helper.assertTrue(actual == expectedCapacity,
-                        "Well tank capacity must equal wellMaxStorage config ("
-                                + expectedCapacity + "), got " + actual);
-            });
-
-            helper.succeed();
-        });
-    }
 
     /**
      * Verifies that a placed BlockEntityWell correctly implements the
@@ -339,50 +293,6 @@ public class AstralGameTests {
 
             // Must accept starlight delivery without throwing
             well.receiveStarlight(well.getMaxStarlightInput(), null);
-
-            helper.succeed();
-        });
-    }
-
-    // ========================================================================
-    // System 4: Infuser — scaledFluidRequired NBT persistence
-    // ========================================================================
-
-    /**
-     * Verifies that {@code scaledFluidRequired} is present in the infuser's
-     * serialised NBT and survives a write→read roundtrip.
-     *
-     * <p>{@code scaledFluidRequired} stores the config-scaled fluid cost computed
-     * when a recipe starts.  It must be persisted so the infuser's progress bar
-     * renders correctly on the client and the recipe can complete after a reload.</p>
-     */
-    @GameTest(template = PLATFORM)
-    public void testInfuserScaledFluidRequiredNbtRoundtrip(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.INFUSER.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntity be = helper.getBlockEntity(CENTER);
-            if (!(be instanceof BlockEntityInfuser infuser)) {
-                helper.fail("Expected BlockEntityInfuser at CENTER; got: " + be);
-                return;
-            }
-
-            // Serialize (idle infuser has scaledFluidRequired=0; key must still exist)
-            CompoundTag written = new CompoundTag();
-            infuser.writeCustomNBT(written);
-
-            helper.assertTrue(written.contains("scaledFluidRequired"),
-                    "Infuser writeCustomNBT must include scaledFluidRequired key");
-
-            // Roundtrip
-            infuser.readCustomNBT(written);
-
-            CompoundTag written2 = new CompoundTag();
-            infuser.writeCustomNBT(written2);
-
-            helper.assertTrue(
-                    written.getInt("scaledFluidRequired") == written2.getInt("scaledFluidRequired"),
-                    "scaledFluidRequired must be stable across NBT write→read→write");
 
             helper.succeed();
         });
@@ -553,7 +463,6 @@ public class AstralGameTests {
     public void testCrystalGrowthConfigRanges(GameTestHelper helper) {
         int maxSize = CommonConfig.CONFIG.maxCrystalSize.get();
         double growthChance = CommonConfig.CONFIG.crystalGrowthChance.get();
-        int purityThreshold = CommonConfig.CONFIG.celestialPurityThreshold.get();
 
         // CrystalProperties.MAX_SIZE = 900; config max is 9000 (10× headroom)
         helper.assertTrue(maxSize >= 100,
@@ -566,12 +475,6 @@ public class AstralGameTests {
                 "crystalGrowthChance must be positive");
         helper.assertTrue(growthChance <= 1.0,
                 "crystalGrowthChance must not exceed 1.0");
-
-        // Purity threshold for celestial quality: 1.2× multiplier applied when purity >= threshold
-        helper.assertTrue(purityThreshold >= 50,
-                "celestialPurityThreshold must be at least 50 (purity scale is 0-100)");
-        helper.assertTrue(purityThreshold <= 100,
-                "celestialPurityThreshold must not exceed 100");
 
         helper.succeed();
     }
@@ -686,89 +589,6 @@ public class AstralGameTests {
 
             helper.succeed();
         });
-    }
-
-    // ========================================================================
-    // Infusion cost multiplier — formula verification
-    // ========================================================================
-
-    /**
-     * Verifies that the {@code infusionCostMultiplier} config scales fluid cost
-     * using {@code ceil(baseFluid * multiplier)} and that the formula produces
-     * values consistent with the infuser's recipe-start logic.
-     */
-    @GameTest(template = PLATFORM)
-    public void testInfusionCostMultiplierFormula(GameTestHelper helper) {
-        double multiplier = CommonConfig.CONFIG.infusionCostMultiplier.get();
-        boolean consumesLiquid = CommonConfig.CONFIG.infusionConsumesLiquid.get();
-
-        // Multiplier must be positive (validated by config spec range 0.1–10.0)
-        helper.assertTrue(multiplier > 0.0,
-                "infusionCostMultiplier must be positive");
-
-        // Formula: scaledRequired = ceil(baseFluid * multiplier)
-        int baseFluid = 100; // example recipe fluid requirement (mB)
-        int scaledRequired = (int) Math.ceil(baseFluid * multiplier);
-        helper.assertTrue(scaledRequired >= 1,
-                "Scaled fluid required must be at least 1 mB");
-
-        if (multiplier > 1.0) {
-            helper.assertTrue(scaledRequired > baseFluid,
-                    "Multiplier > 1.0 must increase fluid requirement above base");
-        } else if (multiplier < 1.0) {
-            helper.assertTrue(scaledRequired <= baseFluid,
-                    "Multiplier < 1.0 must not increase fluid requirement above base");
-        } else {
-            helper.assertTrue(scaledRequired == baseFluid,
-                    "Multiplier = 1.0 must leave fluid requirement unchanged");
-        }
-
-        // infusionConsumesLiquid=false means the fluid remains in tank after craft
-        // Both values are valid; confirm the boolean is accessible
-        helper.assertTrue(consumesLiquid == Boolean.TRUE || consumesLiquid == Boolean.FALSE,
-                "infusionConsumesLiquid must be a valid boolean");
-
-        helper.succeed();
-    }
-
-    // ========================================================================
-    // Lightwell production formula verification
-    // ========================================================================
-
-    /**
-     * Verifies the lightwell production-rate formula:
-     * {@code rate = wellBaseProduction * recipeMultiplier * distributionFactor * sqrt(starlightBuffer + 1)}.
-     *
-     * <p>Tests the mathematical relationship at starlight = 0 (baseline) and
-     * starlight = 3.0 (moderate boost) without running a full tick cycle.</p>
-     */
-    @GameTest(template = PLATFORM)
-    public void testWellProductionRateFormula(GameTestHelper helper) {
-        double base = CommonConfig.CONFIG.wellBaseProduction.get();
-        helper.assertTrue(base > 0.0,
-                "wellBaseProduction must be positive");
-
-        // Baseline: no starlight → starlightBoost = sqrt(0+1) = 1.0
-        double boostAtZero = Math.sqrt(0.0 + 1.0);
-        helper.assertTrue(Math.abs(boostAtZero - 1.0) < 0.001,
-                "Starlight boost at buffer=0 must be 1.0 (no bonus)");
-
-        // With starlight = 3.0 → boost = sqrt(4.0) = 2.0 (double rate)
-        double boostAt3 = Math.sqrt(3.0 + 1.0);
-        helper.assertTrue(Math.abs(boostAt3 - 2.0) < 0.001,
-                "Starlight boost at buffer=3 must be 2.0 (sqrt(4))");
-
-        // Higher starlight = higher production (monotonic)
-        helper.assertTrue(boostAt3 > boostAtZero,
-                "Starlight boost must be monotonically increasing with buffer");
-
-        // Rate at buffer=3 vs rate at buffer=0
-        double rate0 = base * 1.0 /* recipe mult */ * 1.0 /* dist */ * boostAtZero;
-        double rate3 = base * 1.0 * 1.0 * boostAt3;
-        helper.assertTrue(rate3 > rate0,
-                "Production rate with starlight must exceed rate without starlight");
-
-        helper.succeed();
     }
 
     // ========================================================================

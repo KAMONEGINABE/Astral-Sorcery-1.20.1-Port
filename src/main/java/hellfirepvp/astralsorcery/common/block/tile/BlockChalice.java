@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.block.base.LiquidStarlightOwned;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityChalice;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -20,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fluids.FluidActionResult;
@@ -41,11 +41,7 @@ import javax.annotation.Nullable;
  */
 public class BlockChalice extends BlockEntityBlock implements LiquidStarlightOwned {
 
-    private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(3, 0, 3, 13, 2, 13),   // Base
-            Block.box(6, 2, 6, 10, 6, 10),   // Stem
-            Block.box(2, 6, 2, 14, 14, 14)   // Cup
-    );
+    private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 14, 14);
 
     public BlockChalice() {
         super(Properties.of()
@@ -57,7 +53,7 @@ public class BlockChalice extends BlockEntityBlock implements LiquidStarlightOwn
 
     @Override
     public int getMaxLiquidStarlight() {
-        return 24000; // 24 buckets
+        return BlockEntityChalice.CAPACITY_MB;
     }
 
     @Nonnull
@@ -110,6 +106,17 @@ public class BlockChalice extends BlockEntityBlock implements LiquidStarlightOwn
             }
         }
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean hasAnalogOutputSignal(@Nonnull BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof BlockEntityChalice chalice
+                ? Mth.ceil(chalice.getTank().getPercentageFilled() * 15F) : 0;
     }
 
     @Nullable

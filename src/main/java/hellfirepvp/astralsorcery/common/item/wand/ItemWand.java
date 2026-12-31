@@ -8,6 +8,7 @@ import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -173,6 +174,10 @@ public class ItemWand extends ItemAS implements IItemLinkingTool {
         BlockPos pos = hit.getBlockPos();
         if (level.getBlockEntity(pos) instanceof BlockEntityAltar altar) {
             altar.onWandInteract(player);
+            return InteractionResult.SUCCESS;
+        }
+        if (level.getBlockEntity(pos) instanceof BlockEntityInfuser infuser && !infuser.getItemInput().isEmpty()) {
+            infuser.onWandInteract(player);
             return InteractionResult.SUCCESS;
         }
 

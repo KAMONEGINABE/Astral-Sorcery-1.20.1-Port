@@ -26,11 +26,11 @@ public class RecipeSerializersAS {
             DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, AstralSorcery.MODID);
 
     public static final RegistryObject<RecipeSerializer<WellLiquefaction>> WELL_LIQUEFACTION =
-            RECIPE_SERIALIZERS.register("well_liquefaction",
+            RECIPE_SERIALIZERS.register("lightwell",
                     WellLiquefaction.Serializer::new);
 
     public static final RegistryObject<RecipeSerializer<LiquidInfusion>> LIQUID_INFUSION =
-            RECIPE_SERIALIZERS.register("liquid_infusion",
+            RECIPE_SERIALIZERS.register("infuser",
                     LiquidInfusion.Serializer::new);
 
     public static final RegistryObject<RecipeSerializer<BlockTransmutation>> BLOCK_TRANSMUTATION =
