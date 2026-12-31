@@ -78,8 +78,7 @@ public class ItemMantle extends ArmorItem {
     @Override
     public String getArmorTexture(ItemStack stack, Entity entity,
                                    EquipmentSlot slot, @Nullable String type) {
-        return AstralSorcery.MODID + ":textures/models/armor/mantle_" +
-                constellation.getPath() + ".png";
+        return AstralSorcery.MODID + ":textures/model/armor/mantle.png";
     }
 
     /**
