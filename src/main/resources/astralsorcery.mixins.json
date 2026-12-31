@@ -8,6 +8,7 @@
         "MixinCooldownTracker",
         "MixinEnchantmentHelper",
         "MixinEntity",
+        "MixinItemPredicate",
         "MixinItemStack",
         "MixinLivingEntity",
         "MixinWorld",

@@ -9,12 +9,12 @@ import hellfirepvp.astralsorcery.common.enchantment.dynamic.DynamicEnchantmentTy
 import hellfirepvp.astralsorcery.common.item.ItemEnchantmentAmulet;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.player.Player;
@@ -22,6 +22,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -73,13 +75,7 @@ public class EquipmentEffectGameTests {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         sword.enchant(Enchantments.SHARPNESS, 1);
 
-        PlayerList players = helper.getLevel().getServer().getPlayerList();
-        ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
-                new GameProfile(UUID.randomUUID(), "amulet-test"));
-        // Tools look up their wearer in the player list
-        Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        players.placeNewPlayer(connection, player);
+        ServerPlayer player = joinPlayer(helper);
         try {
             player.setItemSlot(EquipmentSlot.OFFHAND, amulet);
             player.setItemSlot(EquipmentSlot.MAINHAND, sword);
@@ -91,8 +87,42 @@ public class EquipmentEffectGameTests {
             float bonus = EnchantmentHelper.getDamageBonus(sword, MobType.UNDEFINED);
             helper.assertTrue(bonus == 2.0F, "Damage bonus should be that of sharpness 3, was " + bonus);
         } finally {
-            players.remove(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
         }
         helper.succeed();
+    }
+
+    /** Loot tables have to see enchantments that only the amulet provides. */
+    @GameTest(template = PLATFORM)
+    public void testAmuletSilkTouchAffectsDrops(GameTestHelper helper) {
+        ItemStack amulet = new ItemStack(ItemsAS.ENCHANTMENT_AMULET.get());
+        ItemEnchantmentAmulet.setAmuletEnchantments(amulet, List.of(
+                new AmuletEnchantment(DynamicEnchantmentType.ADD_TO_SPECIFIC, Enchantments.SILK_TOUCH, 1)));
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+
+        ServerPlayer player = joinPlayer(helper);
+        try {
+            player.setItemSlot(EquipmentSlot.OFFHAND, amulet);
+            player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
+            AmuletEnchantmentHelper.applyAmuletOwner(pickaxe, player);
+
+            List<ItemStack> drops = Block.getDrops(Blocks.STONE.defaultBlockState(), helper.getLevel(),
+                    helper.absolutePos(BlockPos.ZERO), null, player, pickaxe);
+            helper.assertTrue(drops.size() == 1 && drops.get(0).is(Items.STONE),
+                    "Silk touch should drop stone, was " + drops);
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** Tools look up their wearer in the player list, so a plain mock player is not enough. */
+    private static ServerPlayer joinPlayer(GameTestHelper helper) {
+        ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+                new GameProfile(UUID.randomUUID(), "amulet-test"));
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player);
+        return player;
     }
 }

@@ -28,7 +28,6 @@ import hellfirepvp.astralsorcery.common.perk.node.key.KeyProjectileProximity;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyRampage;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyStoneEnrichment;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyTreeConnector;
-import hellfirepvp.astralsorcery.common.perk.node.key.KeyVoidTrash;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -208,18 +207,6 @@ public class EventHandlerPerkEffects {
         }
         event.getDrops().clear();
         event.getDrops().addAll(unabsorbed);
-    }
-
-    // -----------------------------------------------------------------------
-    // KeyVoidTrash — remove trash items from mob loot
-    // -----------------------------------------------------------------------
-
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public void onVoidTrash(@Nonnull LivingDropsEvent event) {
-        if (!(event.getSource().getEntity() instanceof Player player)) return;
-        if (!hasPerk(player, AstralSorcery.key("key_void_trash"))) return;
-
-        event.getDrops().removeIf(drop -> KeyVoidTrash.TRASH_ITEMS.contains(drop.getItem().getItem()));
     }
 
     // -----------------------------------------------------------------------
