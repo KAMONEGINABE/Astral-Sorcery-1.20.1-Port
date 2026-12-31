@@ -1,31 +1,47 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "constellation",
-  "craft_duration": 400,
-  "starlight_required": 3500,
-  "output": {
-    "item": "astralsorcery:enchantment_amulet",
-    "count": 1
+  "altar_type": 2,
+  "duration": 400,
+  "starlight": 2800,
+  "pattern": [
+    "_____",
+    "__C__",
+    "__D__",
+    "AABAA",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "tag": "astralsorcery:stardust"
+    },
+    "B": {
+      "type": "astralsorcery:fluid",
+      "fluid": [
+        {
+          "fluid": "astralsorcery:liquid_starlight",
+          "amount": 1000
+        }
+      ]
+    },
+    "C": {
+      "item": "astralsorcery:resonating_gem"
+    },
+    "D": {
+      "item": "astralsorcery:enchantment_amulet"
+    }
   },
-  "inputs": [
-    {},
-    {},
-    {},
-    {},
-    {},
-    {"item": "astralsorcery:resonating_gem"},
-    {},
-    {"item": "astralsorcery:enchantment_amulet"},
-    {},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:stardust"},
-    {},
-    {"item": "astralsorcery:stardust"},
-    {},
-    {},
-    {},
-    {}, {}, {}
+  "output": [
+    {
+      "item": "astralsorcery:enchantment_amulet",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_constellation_finish",
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:altar_default_sparkle",
+    "astralsorcery:built_in_effect_constellation_lines",
+    "astralsorcery:large_dust_swirl",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

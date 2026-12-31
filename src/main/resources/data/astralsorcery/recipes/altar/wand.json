@@ -1,21 +1,33 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "discovery",
-  "craft_duration": 200,
-  "starlight_required": 100,
-  "output": {
-    "item": "astralsorcery:wand",
-    "count": 1
+  "altar_type": 0,
+  "duration": 100,
+  "starlight": 100,
+  "pattern": [
+    "_____",
+    "__BC_",
+    "__AB_",
+    "_A___",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:marble_raw"
+    },
+    "B": {
+      "item": "astralsorcery:aquamarine"
+    },
+    "C": {
+      "tag": "forge:ender_pearls"
+    }
   },
-  "inputs": [
-    {},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "minecraft:ender_pearl"},
-    {},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:marble_raw"},
-    {},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:wand",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam"
   ]
 }

@@ -14,6 +14,7 @@ import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.lib.EnchantmentsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.perk.node.key.KeyVoidTrash;
 import hellfirepvp.astralsorcery.common.util.RecipeHelper;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -72,6 +73,9 @@ public final class GlobalLootModifierAS {
 
     public static final RegistryObject<Codec<MagnetDropsLootModifier>> MAGNET_DROPS_LOOT =
             LOOT_MODIFIERS.register("magnet_drops_loot", () -> MagnetDropsLootModifier.CODEC);
+
+    public static final RegistryObject<Codec<VoidTrashLootModifier>> VOID_TRASH_LOOT =
+            LOOT_MODIFIERS.register("void_trash_loot", () -> VoidTrashLootModifier.CODEC);
 
     /**
      * Global loot modifier that smelts all block drops when the breaking tool
@@ -187,6 +191,50 @@ public final class GlobalLootModifierAS {
         @Override
         @Nonnull
         public Codec<MagnetDropsLootModifier> codec() {
+            return CODEC;
+        }
+    }
+
+    /**
+     * Loot modifier that voids trash like cobblestone from the blocks a player with the
+     * {@code key_void_trash} perk mines. Rarely, a voided drop turns into a random ore.
+     */
+    public static class VoidTrashLootModifier extends LootModifier {
+
+        public static final Codec<VoidTrashLootModifier> CODEC =
+                RecordCodecBuilder.create(instance ->
+                        codecStart(instance).apply(instance, VoidTrashLootModifier::new));
+
+        protected VoidTrashLootModifier(@Nonnull LootItemCondition[] conditions) {
+            super(conditions);
+        }
+
+        @Override
+        @Nonnull
+        protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot,
+                                                     LootContext context) {
+            if (!context.hasParam(LootContextParams.BLOCK_STATE)
+                    || !(context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player player)) {
+                return generatedLoot;
+            }
+            PlayerProgress progress = PlayerProgressHelper.getProgress(player);
+            if (progress == null || !progress.hasPerkAllocated(AstralSorcery.key("key_void_trash"))) {
+                return generatedLoot;
+            }
+            ObjectArrayList<ItemStack> remaining = new ObjectArrayList<>();
+            for (ItemStack stack : generatedLoot) {
+                if (!KeyVoidTrash.TRASH_ITEMS.contains(stack.getItem())) {
+                    remaining.add(stack);
+                } else if (context.getRandom().nextFloat() < KeyVoidTrash.ORE_CHANCE) {
+                    KeyVoidTrash.getRandomOre(context.getRandom()).ifPresent(ore -> remaining.add(new ItemStack(ore)));
+                }
+            }
+            return remaining;
+        }
+
+        @Override
+        @Nonnull
+        public Codec<VoidTrashLootModifier> codec() {
             return CODEC;
         }
     }

@@ -142,6 +142,7 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.SHIFTING_STAR_VICIO.get());
 
         // === Mantles (Armor) ===
+        output.accept(ItemsAS.MANTLE.get());
         output.accept(ItemsAS.MANTLE_DISCIDIA.get());
         output.accept(ItemsAS.MANTLE_ARMARA.get());
         output.accept(ItemsAS.MANTLE_VICIO.get());

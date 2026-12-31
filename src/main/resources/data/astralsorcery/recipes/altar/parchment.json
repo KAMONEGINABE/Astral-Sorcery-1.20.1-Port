@@ -1,21 +1,30 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "discovery",
-  "craft_duration": 200,
-  "starlight_required": 100,
-  "output": {
-    "item": "astralsorcery:parchment",
-    "count": 1
+  "altar_type": 0,
+  "duration": 100,
+  "starlight": 100,
+  "pattern": [
+    "_____",
+    "__A__",
+    "_ABA_",
+    "__A__",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:paper"
+    },
+    "B": {
+      "item": "astralsorcery:aquamarine"
+    }
   },
-  "inputs": [
-    {},
-    {"item": "minecraft:paper"},
-    {},
-    {"item": "minecraft:paper"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "minecraft:paper"},
-    {},
-    {"item": "minecraft:paper"},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:parchment",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam"
   ]
 }

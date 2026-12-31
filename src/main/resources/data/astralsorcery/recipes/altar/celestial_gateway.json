@@ -1,34 +1,48 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "constellation",
-  "craft_duration": 300,
-  "starlight_required": 3000,
-  "output": {
-    "item": "astralsorcery:gateway",
-    "count": 1
-  },
-  "inputs": [
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:celestial_crystal"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:marble_raw"},
-    {},
-    {"item": "minecraft:ender_pearl"},
-    {},
-    {"item": "minecraft:ender_pearl"},
-    {},
-    {"item": "minecraft:ender_pearl"},
-    {},
-    {"item": "minecraft:ender_pearl"}
+  "altar_type": 1,
+  "duration": 200,
+  "starlight": 1400,
+  "pattern": [
+    "A___A",
+    "__D__",
+    "_EFE_",
+    "_BAB_",
+    "C___C"
   ],
-  "focus_constellation": "astralsorcery:vicio"
+  "key": {
+    "A": {
+      "tag": "astralsorcery:stardust"
+    },
+    "B": {
+      "item": "astralsorcery:marble_runed"
+    },
+    "C": {
+      "tag": "forge:ingots/gold"
+    },
+    "D": {
+      "item": "astralsorcery:nocturnal_powder"
+    },
+    "E": {
+      "item": "astralsorcery:glass_lens"
+    },
+    "F": {
+      "type": "astralsorcery:crystal",
+      "hasToBeAttuned": false,
+      "hasToBeCelestial": false,
+      "canBeAttuned": true,
+      "canBeCelestialCrystal": true
+    }
+  },
+  "output": [
+    {
+      "item": "astralsorcery:gateway",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:gateway_edge",
+    "astralsorcery:built_in_effect_attunement_sparkle"
+  ]
 }

@@ -163,7 +163,8 @@ public class DynamicEnchantmentHelper {
             if (stack.isEmpty()) return false;
             if (stack.getItem() == Items.BOOK || stack.getItem() == Items.ENCHANTED_BOOK) return false;
             try {
-                return stack.isEnchantable();
+                // ItemStack#isEnchantable is false for items that are already enchanted
+                return stack.getItem().isEnchantable(stack);
             } catch (NullPointerException ignored) {
                 // Some items throw NPE when capabilities are not yet initialized.
                 return false;

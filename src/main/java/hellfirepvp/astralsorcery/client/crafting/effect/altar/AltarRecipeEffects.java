@@ -1,10 +1,16 @@
 package hellfirepvp.astralsorcery.client.crafting.effect.altar;
 
-import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
+import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
-import javax.annotation.Nullable;
+
+import javax.annotation.Nonnull;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Registry of the built-in {@link AltarRecipeEffect} singletons.
@@ -42,17 +48,32 @@ public final class AltarRecipeEffects {
     public static final BuiltInEffectTraitFocusCircle      TRAIT_FOCUS_CIRCLE     = new BuiltInEffectTraitFocusCircle();
     public static final BuiltInEffectTraitRelayHighlight   TRAIT_RELAY_HIGHLIGHT  = new BuiltInEffectTraitRelayHighlight();
 
-    /**
-     * Returns the default composite effect for a given altar tier.
-     * Used when a recipe does not specify a custom effect.
-     */
-    @Nullable
-    public static AltarRecipeEffect getDefaultEffect(BlockAltar.AltarType tier) {
-        return switch (tier) {
-            case DISCOVERY    -> DISCOVERY_BEAM;
-            case ATTUNEMENT   -> ATTUNEMENT_SPARKLE;
-            case CONSTELLATION -> CONSTELLATION_LINES;
-            case RADIANCE     -> TRAIT_FOCUS_CIRCLE;
-        };
+    /** The effects by the names recipes use for them. */
+    private static final Map<ResourceLocation, AltarRecipeEffect> EFFECTS = Map.ofEntries(
+            Map.entry(AstralSorcery.key("altar_default_sparkle"), DEFAULT_SPARKLE),
+            Map.entry(AstralSorcery.key("altar_random_sparkle"), RANDOM_SPARKLE),
+            Map.entry(AstralSorcery.key("altar_default_lightbeams"), DEFAULT_LIGHTBEAMS),
+            Map.entry(AstralSorcery.key("altar_focus_sparkle"), FOCUS_SPARKLE),
+            Map.entry(AstralSorcery.key("pillar_sparkle"), PILLAR_SPARKLE),
+            Map.entry(AstralSorcery.key("pillar_lightbeams"), PILLAR_LIGHTBEAMS),
+            Map.entry(AstralSorcery.key("focus_dust_swirl"), FOCUS_DUST_SWIRL),
+            Map.entry(AstralSorcery.key("large_dust_swirl"), LARGE_DUST_SWIRL),
+            Map.entry(AstralSorcery.key("focus_edge"), FOCUS_EDGE),
+            Map.entry(AstralSorcery.key("gateway_edge"), GATEWAY_EDGE),
+            Map.entry(AstralSorcery.key("liquid_burst"), LIQUID_BURST),
+            Map.entry(AstralSorcery.key("luminescence_flare"), LUMINESCENCE_FLARE),
+            Map.entry(AstralSorcery.key("vortex_plane"), VORTEX_PLANE),
+            Map.entry(AstralSorcery.key("upgrade_altar"), UPGRADE_ALTAR),
+            Map.entry(AstralSorcery.key("built_in_effect_discovery_central_beam"), DISCOVERY_BEAM),
+            Map.entry(AstralSorcery.key("built_in_effect_attunement_sparkle"), ATTUNEMENT_SPARKLE),
+            Map.entry(AstralSorcery.key("built_in_effect_constellation_lines"), CONSTELLATION_LINES),
+            Map.entry(AstralSorcery.key("built_in_effect_constellation_finish"), CONSTELLATION_FINISH),
+            Map.entry(AstralSorcery.key("built_in_effect_trait_focus_circle"), TRAIT_FOCUS_CIRCLE),
+            Map.entry(AstralSorcery.key("built_in_effect_trait_relay_highlight"), TRAIT_RELAY_HIGHLIGHT));
+
+    /** The effects the recipe asks for, without unknown ones. */
+    @Nonnull
+    public static List<AltarRecipeEffect> getEffects(@Nonnull SimpleAltarRecipe recipe) {
+        return recipe.getCraftingEffects().stream().map(EFFECTS::get).filter(Objects::nonNull).toList();
     }
 }

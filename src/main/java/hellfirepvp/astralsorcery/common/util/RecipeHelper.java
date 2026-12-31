@@ -24,6 +24,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -47,9 +48,9 @@ public class RecipeHelper {
     public static SimpleAltarRecipe findAltarRecipeResult(java.util.function.Predicate<ItemStack> match) {
         RecipeManager mgr = getRecipeManager();
         if (mgr == null) return null;
-        java.util.List<SimpleAltarRecipe> recipes = mgr.getAllRecipesFor(RecipeTypesAS.ALTAR.get());
+        List<SimpleAltarRecipe> recipes = mgr.getAllRecipesFor(RecipeTypesAS.ALTAR.get());
         for (SimpleAltarRecipe recipe : recipes) {
-            if (match.test(recipe.getOutput())) {
+            if (match.test(recipe.getOutputForRender(List.of()))) {
                 return recipe;
             }
         }

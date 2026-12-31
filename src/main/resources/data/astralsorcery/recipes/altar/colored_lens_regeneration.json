@@ -1,25 +1,43 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "attunement",
-  "craft_duration": 200,
-  "starlight_required": 400,
-  "output": {
-    "item": "astralsorcery:colored_lens_regeneration",
-    "count": 1
+  "altar_type": 2,
+  "duration": 400,
+  "starlight": 2000,
+  "pattern": [
+    "A___A",
+    "__D__",
+    "__E__",
+    "C_B_C",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:aquamarine"
+    },
+    "B": {
+      "tag": "forge:gems/diamond"
+    },
+    "C": {
+      "tag": "astralsorcery:stardust"
+    },
+    "D": {
+      "item": "minecraft:ghast_tear"
+    },
+    "E": {
+      "item": "astralsorcery:glass_lens"
+    }
   },
-  "inputs": [
-    {},
-    {"item": "minecraft:ghast_tear"},
-    {},
-    {"item": "minecraft:golden_apple"},
-    {"item": "astralsorcery:glass_lens"},
-    {"item": "minecraft:golden_apple"},
-    {},
-    {"item": "astralsorcery:aquamarine"},
-    {},
-    {},
-    {},
-    {},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:colored_lens_regeneration",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_constellation_finish",
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:altar_default_sparkle",
+    "astralsorcery:built_in_effect_constellation_lines",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

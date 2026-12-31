@@ -1,11 +1,14 @@
 package hellfirepvp.astralsorcery.common.container;
 
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
+import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -13,105 +16,69 @@ import net.minecraftforge.items.SlotItemHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Objects;
 
 /**
- * Base container (menu) for all altar tiers.
- * Provides the crafting grid slots and player inventory binding.
- *
- * <p>1.16 -> 1.20 changes:
- * Container -> AbstractContainerMenu,
- * ContainerType -> MenuType,
- * PlayerInventory -> Inventory,
- * PlayerEntity -> Player,
- * transferStackInSlot -> quickMoveStack,
- * canInteractWith -> stillValid</p>
+ * Menu of the altars: the player inventory in the slots 0 to 35, followed by those slots of the 5x5 grid
+ * the altar tier offers.
  */
-public class ContainerAltarBase extends AbstractContainerMenu {
+public abstract class ContainerAltarBase extends AbstractContainerMenu {
 
-    // ContainerData slot indices — must match BlockEntityAltar.syncFromContainerData()
-    static final int DATA_STARLIGHT   = 0;
-    static final int DATA_CAPACITY    = 1;
-    static final int DATA_IS_CRAFTING = 2;
-    static final int DATA_RECIPE_TICK = 3;
-    private static final int DATA_COUNT = 4;
+    protected static final int PLAYER_SLOTS = 36;
+    private static final int HOTBAR_START = 27;
 
     @Nonnull
     private final BlockEntityAltar altar;
-    @Nonnull
-    private final ContainerLevelAccess access;
 
-    // Syncs dynamic display values server→client while the GUI is open.
-    // get() is called server-side each tick; set() is called client-side on receive.
-    private final ContainerData altarData = new ContainerData() {
-        @Override
-        public int get(int i) {
-            return switch (i) {
-                case DATA_STARLIGHT   -> (int) altar.getStarlightStored();
-                case DATA_CAPACITY    -> (int) altar.getStarlightCapacity();
-                case DATA_IS_CRAFTING -> altar.isCrafting() ? 1 : 0;
-                case DATA_RECIPE_TICK -> altar.getRecipeTick();
-                default               -> 0;
-            };
-        }
-
-        @Override
-        public void set(int i, int value) {
-            altar.syncFromContainerData(i, value);
-        }
-
-        @Override
-        public int getCount() { return DATA_COUNT; }
-    };
-
-    protected ContainerAltarBase(@Nullable MenuType<?> type, int containerId,
-                                 @Nonnull Inventory playerInv,
+    protected ContainerAltarBase(@Nullable MenuType<?> type, int containerId, @Nonnull Inventory playerInv,
                                  @Nonnull BlockEntityAltar altar) {
         super(type, containerId);
         this.altar = altar;
-        net.minecraft.world.level.Level altarLevel = altar.getLevel();
-        this.access = altarLevel != null
-                ? ContainerLevelAccess.create(altarLevel, altar.getBlockPos())
-                : ContainerLevelAccess.NULL;
 
-        // Register ContainerData for live server→client sync while menu is open
-        this.addDataSlots(altarData);
+        boolean isSmall = altar.getAltarType() == BlockAltar.AltarType.DISCOVERY;
+        addPlayerSlots(playerInv, isSmall ? 8 : 48, isSmall ? 84 : 120);
+        addAltarSlots(isSmall ? 44 : 84, isSmall ? -7 : 11);
 
-        // Add altar crafting slots
-        addAltarSlots();
+        this.addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return altar.getStoredStarlight();
+            }
 
-        // Add player inventory (3 rows of 9)
+            @Override
+            public void set(int value) {
+                altar.setStoredStarlight(value);
+            }
+        });
+    }
+
+    private void addPlayerSlots(@Nonnull Inventory playerInv, int left, int top) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col + row * 9 + 9,
-                        8 + col * 18, 84 + row * 18));
+                this.addSlot(new Slot(playerInv, col + row * 9 + 9, left + col * 18, top + row * 18));
             }
         }
-
-        // Add player hotbar (1 row of 9)
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 142));
+            this.addSlot(new Slot(playerInv, col, left + col * 18, top + 58));
         }
     }
 
-    /**
-     * Add altar-specific crafting grid slots. Override in tier subclasses
-     * for different slot counts / layouts.
-     *
-     * <p>Uses Forge's {@link SlotItemHandler} instead of vanilla {@link Slot}
-     * because TileInventory extends ItemStackHandler (IItemHandler), not Container.</p>
-     */
-    protected void addAltarSlots() {
-        int activeSlots = altar.getActiveSlotCount();
-        // Default 3x3 grid (Discovery tier) — subclasses override for larger grids
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                int slotIndex = col + row * 3;
-                if (slotIndex < activeSlots) {
-                    this.addSlot(new SlotItemHandler(altar.getInventory(), slotIndex,
-                            30 + col * 18, 17 + row * 18));
-                }
+    private void addAltarSlots(int left, int top) {
+        for (int slot = 0; slot < SimpleAltarRecipe.GRID_SLOTS; slot++) {
+            if (altar.getAltarType().hasSlot(slot)) {
+                this.addSlot(new SlotItemHandler(altar.getInventory(), slot,
+                        left + slot % SimpleAltarRecipe.GRID_SIZE * 18,
+                        top + slot / SimpleAltarRecipe.GRID_SIZE * 18));
             }
         }
+    }
+
+    @Nonnull
+    protected static BlockEntityAltar readAltar(@Nonnull Inventory playerInv, @Nonnull FriendlyByteBuf buf) {
+        if (playerInv.player.level().getBlockEntity(buf.readBlockPos()) instanceof BlockEntityAltar altar) {
+            return altar;
+        }
+        throw new IllegalStateException("Expected BlockEntityAltar at position from buffer");
     }
 
     @Nonnull
@@ -119,58 +86,38 @@ public class ContainerAltarBase extends AbstractContainerMenu {
         return altar;
     }
 
-    /**
-     * Get the current starlight stored in the altar.
-     * Used by the screen to render the starlight meter.
-     */
-    public float getStarlightStored() {
-        return altar.getStarlightStored();
-    }
-
-    /**
-     * Get the altar's maximum starlight capacity.
-     * Used by the screen to render the starlight meter.
-     */
-    public float getStarlightCapacity() {
-        return altar.getStarlightCapacity();
-    }
-
+    /** Moves between the hotbar and the other slots, and from the altar into the player inventory. */
     @Override
     @Nonnull
     public ItemStack quickMoveStack(@Nonnull Player player, int index) {
-        ItemStack remainder = ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
-
-        if (slot.hasItem()) {
-            ItemStack stackInSlot = slot.getItem();
-            remainder = stackInSlot.copy();
-
-            int altarSlotCount = altar.getActiveSlotCount();
-
-            if (index < altarSlotCount) {
-                // Moving FROM altar TO player inventory
-                if (!this.moveItemStackTo(stackInSlot, altarSlotCount, this.slots.size(), true)) {
-                    return ItemStack.EMPTY;
-                }
-            } else {
-                // Moving FROM player TO altar
-                if (!this.moveItemStackTo(stackInSlot, 0, altarSlotCount, false)) {
-                    return ItemStack.EMPTY;
-                }
-            }
-
-            if (stackInSlot.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
-            }
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
         }
-
-        return remainder;
+        ItemStack stack = slot.getItem();
+        ItemStack previous = stack.copy();
+        boolean moved;
+        if (index < HOTBAR_START) {
+            moved = this.moveItemStackTo(stack, HOTBAR_START, PLAYER_SLOTS, false);
+        } else if (index < PLAYER_SLOTS) {
+            moved = this.moveItemStackTo(stack, 0, HOTBAR_START, false);
+        } else {
+            moved = this.moveItemStackTo(stack, 0, PLAYER_SLOTS, false);
+        }
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return previous;
     }
 
     @Override
     public boolean stillValid(@Nonnull Player player) {
-        return stillValid(this.access, player, altar.getBlockState().getBlock());
+        return stillValid(ContainerLevelAccess.create(Objects.requireNonNull(altar.getLevel()), altar.getBlockPos()),
+                player, altar.getBlockState().getBlock());
     }
 }

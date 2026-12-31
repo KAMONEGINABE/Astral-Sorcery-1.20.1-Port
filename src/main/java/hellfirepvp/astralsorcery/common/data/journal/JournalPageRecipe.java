@@ -17,6 +17,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -55,7 +56,7 @@ public class JournalPageRecipe implements JournalPage {
 
             SimpleAltarRecipe altar = mgr.getAllRecipesFor(RecipeTypesAS.ALTAR.get())
                     .stream()
-                    .filter(r -> outputTest.test(r.getOutput()))
+                    .filter(r -> outputTest.test(r.getOutputForRender(List.of())))
                     .findFirst()
                     .orElse(null);
             if (altar != null) return altar;
@@ -74,7 +75,7 @@ public class JournalPageRecipe implements JournalPage {
 
             return mgr.getAllRecipesFor(RecipeTypesAS.ALTAR.get())
                     .stream()
-                    .filter(r -> outputTest.test(r.getOutput()))
+                    .filter(r -> outputTest.test(r.getOutputForRender(List.of())))
                     .findFirst()
                     .orElse(null);
         });

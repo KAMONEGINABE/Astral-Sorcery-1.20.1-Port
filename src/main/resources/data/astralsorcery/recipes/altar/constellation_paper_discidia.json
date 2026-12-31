@@ -1,37 +1,63 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "radiance",
-  "craft_duration": 300,
-  "starlight_required": 3840,
-  "output": {
-    "item": "astralsorcery:constellation_paper",
-    "count": 1
+  "altar_type": 3,
+  "duration": 420,
+  "starlight": 3200,
+  "pattern": [
+    "__B__",
+    "__C__",
+    "BDEDB",
+    "__A__",
+    "__B__"
+  ],
+  "key": {
+    "A": {
+      "tag": "forge:dyes/black"
+    },
+    "B": {
+      "item": "minecraft:flint"
+    },
+    "C": {
+      "tag": "forge:feathers"
+    },
+    "D": {
+      "tag": "astralsorcery:stardust"
+    },
+    "E": {
+      "item": "astralsorcery:parchment"
+    }
   },
-  "inputs": [
-    {},
-    {},
-    {"item": "minecraft:flint"},
-    {},
-    {},
-    {},
-    {"item": "minecraft:feather"},
-    {},
-    {},
-    {"item": "minecraft:flint"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:parchment"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "minecraft:flint"},
-    {},
-    {"item": "minecraft:black_dye"},
-    {},
-    {},
-    {},
-    {"item": "minecraft:flint"},
-    {},
-    {},
-    {},
-    {},
-    {}
+  "recipe_class": "astralsorcery:constellation_base",
+  "output": [
+    {
+      "item": "astralsorcery:constellation_paper",
+      "count": 1
+    }
+  ],
+  "options": {
+    "constellation": "astralsorcery:discidia"
+  },
+  "relay_inputs": [
+    {
+      "item": "minecraft:flint"
+    },
+    {
+      "tag": "forge:ingots/iron"
+    },
+    {
+      "tag": "minecraft:arrows"
+    },
+    {
+      "tag": "forge:dusts/redstone"
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_constellation_finish",
+    "astralsorcery:built_in_effect_trait_relay_highlight",
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:built_in_effect_trait_focus_circle",
+    "astralsorcery:altar_default_sparkle",
+    "astralsorcery:built_in_effect_constellation_lines",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

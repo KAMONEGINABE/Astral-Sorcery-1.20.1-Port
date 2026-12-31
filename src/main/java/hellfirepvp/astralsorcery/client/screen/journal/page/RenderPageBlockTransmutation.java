@@ -4,7 +4,6 @@ import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.common.crafting.recipe.BlockTransmutation;
 import hellfirepvp.astralsorcery.common.data.research.ResearchNode;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -16,8 +15,7 @@ import javax.annotation.Nullable;
  * Shows the input block, output block, and any required constellation.
  *
  * <p>1.16 → 1.20: Light-beam VFX and SpritesAS.SPR_LIGHTBEAM omitted —
- * SpritesAS is not yet ported. Input is taken from getInputState().getBlock()
- * rather than the 1.16 BlockMatchInformation list.</p>
+ * SpritesAS is not yet ported.</p>
  */
 @OnlyIn(Dist.CLIENT)
 public class RenderPageBlockTransmutation extends RenderPageRecipeTemplate {
@@ -36,14 +34,8 @@ public class RenderPageBlockTransmutation extends RenderPageRecipeTemplate {
 
         renderOutput(graphics, ox + 78, oy + 25, 1.4f, recipe.getOutputDisplay());
 
-        // Input block as item stack
-        ItemStack inputStack = new ItemStack(recipe.getInputState().getBlock());
-        if (!inputStack.isEmpty()) {
-            renderItemAt(graphics, ox + 80, oy + 128, 1.2f, inputStack);
-            thisFrameInputStacks.put(
-                    new java.awt.Rectangle(ox + 80, oy + 128, 20, 20),
-                    new net.minecraft.util.Tuple<>(inputStack, Ingredient.EMPTY));
-        }
+        renderIngredientAt(graphics, ox + 80, oy + 128, 1.2f, 0L,
+                Ingredient.of(recipe.getInputDisplay().stream()));
     }
 
     @Override

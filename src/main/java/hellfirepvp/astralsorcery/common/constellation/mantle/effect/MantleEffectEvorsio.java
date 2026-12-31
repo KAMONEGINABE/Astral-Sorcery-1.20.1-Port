@@ -66,13 +66,12 @@ public class MantleEffectEvorsio extends MantleEffect {
 
         public EvorsioConfig() {
             super("evorsio");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.evorsio");
             chargeCostPerBreak = b
                     .comment("Alignment charge consumed per block broken while wearing the Evorsio mantle.")
                     .defineInRange("chargeCostPerBreak", 2, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

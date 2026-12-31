@@ -1,55 +1,63 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "radiance",
-  "craft_duration": 600,
-  "starlight_required": 6400,
-  "output": {
-    "item": "astralsorcery:mantle_bootes",
-    "count": 1
+  "altar_type": 3,
+  "duration": 720,
+  "starlight": 6400,
+  "pattern": [
+    "__B__",
+    "__A__",
+    "BACAB",
+    "__A__",
+    "__B__"
+  ],
+  "key": {
+    "A": {
+      "tag": "forge:crops/wheat"
+    },
+    "B": {
+      "tag": "astralsorcery:stardust"
+    },
+    "C": {
+      "tag": "astralsorcery:mantles"
+    }
   },
-  "inputs": [
-    {},
-    {},
+  "recipe_class": "astralsorcery:constellation_base_nbt_copy",
+  "output": [
     {
-      "item": "astralsorcery:stardust"
-    },
-    {},
-    {},
-    {},
+      "item": "astralsorcery:mantle_bootes",
+      "count": 1
+    }
+  ],
+  "options": {
+    "copy_nbt_from_items_matching": [
+      {
+        "tag": "astralsorcery:mantles"
+      }
+    ],
+    "constellation": "astralsorcery:bootes"
+  },
+  "focus_constellation": "astralsorcery:bootes",
+  "relay_inputs": [
     {
-      "item": "minecraft:wheat"
-    },
-    {},
-    {},
-    {
-      "item": "astralsorcery:resonating_gem"
-    },
-    {
-      "item": "minecraft:wheat"
-    },
-    {
-      "item": "minecraft:leather_chestplate"
+      "tag": "forge:crops/wheat"
     },
     {
-      "item": "minecraft:wheat"
+      "tag": "forge:bones"
     },
     {
-      "item": "astralsorcery:resonating_gem"
+      "item": "minecraft:apple"
     },
-    {},
-    {},
     {
-      "item": "minecraft:wheat"
-    },
-    {},
-    {},
-    {
-      "item": "astralsorcery:stardust"
-    },
-    {},
-    {},
-    {},
-    {},
-    {}
+      "tag": "forge:leather"
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_constellation_finish",
+    "astralsorcery:built_in_effect_trait_relay_highlight",
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:built_in_effect_trait_focus_circle",
+    "astralsorcery:altar_default_sparkle",
+    "astralsorcery:built_in_effect_constellation_lines",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

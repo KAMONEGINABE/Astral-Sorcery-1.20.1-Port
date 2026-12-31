@@ -103,7 +103,7 @@ public final class ConstellationsAS {
     // =========================================================================
 
     private static Constellation.Major buildDiscidia() {
-        Constellation.Major c = new Constellation.Major("discidia");
+        Constellation.Major c = new Constellation.Major("discidia", ColorsAS.CONSTELLATION_DISCIDIA);
         StarLocation s1 = c.addStar(15, 4);
         StarLocation s2 = c.addStar(8, 10);
         StarLocation s3 = c.addStar(22, 10);
@@ -120,7 +120,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Major buildArmara() {
-        Constellation.Major c = new Constellation.Major("armara");
+        Constellation.Major c = new Constellation.Major("armara", ColorsAS.CONSTELLATION_ARMARA);
         StarLocation s1 = c.addStar(15, 5);
         StarLocation s2 = c.addStar(8, 12);
         StarLocation s3 = c.addStar(22, 12);
@@ -137,7 +137,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Major buildVicio() {
-        Constellation.Major c = new Constellation.Major("vicio");
+        Constellation.Major c = new Constellation.Major("vicio", ColorsAS.CONSTELLATION_VICIO);
         StarLocation s1 = c.addStar(6, 15);
         StarLocation s2 = c.addStar(12, 8);
         StarLocation s3 = c.addStar(20, 8);
@@ -154,7 +154,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Major buildAevitas() {
-        Constellation.Major c = new Constellation.Major("aevitas");
+        Constellation.Major c = new Constellation.Major("aevitas", ColorsAS.CONSTELLATION_AEVITAS);
         StarLocation s1 = c.addStar(15, 4);
         StarLocation s2 = c.addStar(10, 12);
         StarLocation s3 = c.addStar(20, 12);
@@ -174,7 +174,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Major buildEvorsio() {
-        Constellation.Major c = new Constellation.Major("evorsio");
+        Constellation.Major c = new Constellation.Major("evorsio", ColorsAS.CONSTELLATION_EVORSIO);
         StarLocation s1 = c.addStar(15, 6);
         StarLocation s2 = c.addStar(8, 14);
         StarLocation s3 = c.addStar(22, 14);
@@ -195,7 +195,7 @@ public final class ConstellationsAS {
     // =========================================================================
 
     private static Constellation.Weak buildLucerna() {
-        Constellation.Weak c = new Constellation.Weak("lucerna");
+        Constellation.Weak c = new Constellation.Weak("lucerna", ColorsAS.CONSTELLATION_LUCERNA);
         StarLocation s1 = c.addStar(15, 5);
         StarLocation s2 = c.addStar(10, 15);
         StarLocation s3 = c.addStar(20, 15);
@@ -208,7 +208,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Weak buildMineralis() {
-        Constellation.Weak c = new Constellation.Weak("mineralis");
+        Constellation.Weak c = new Constellation.Weak("mineralis", ColorsAS.CONSTELLATION_MINERALIS);
         StarLocation s1 = c.addStar(10, 8);
         StarLocation s2 = c.addStar(22, 8);
         StarLocation s3 = c.addStar(15, 16);
@@ -222,7 +222,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Weak buildHorologium() {
-        Constellation.Weak c = new Constellation.Weak("horologium");
+        Constellation.Weak c = new Constellation.Weak("horologium", ColorsAS.CONSTELLATION_HOROLOGIUM);
         StarLocation s1 = c.addStar(15, 6);
         StarLocation s2 = c.addStar(8, 15);
         StarLocation s3 = c.addStar(22, 15);
@@ -236,7 +236,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Weak buildOctans() {
-        Constellation.Weak c = new Constellation.Weak("octans");
+        Constellation.Weak c = new Constellation.Weak("octans", ColorsAS.CONSTELLATION_OCTANS);
         StarLocation s1 = c.addStar(15, 6);
         StarLocation s2 = c.addStar(6, 20);
         StarLocation s3 = c.addStar(24, 20);
@@ -247,7 +247,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Weak buildBootes() {
-        Constellation.Weak c = new Constellation.Weak("bootes");
+        Constellation.Weak c = new Constellation.Weak("bootes", ColorsAS.CONSTELLATION_BOOTES);
         StarLocation s1 = c.addStar(15, 4);
         StarLocation s2 = c.addStar(12, 12);
         StarLocation s3 = c.addStar(18, 12);
@@ -262,7 +262,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Weak buildFornax() {
-        Constellation.Weak c = new Constellation.Weak("fornax");
+        Constellation.Weak c = new Constellation.Weak("fornax", ColorsAS.CONSTELLATION_FORNAX);
         StarLocation s1 = c.addStar(8, 8);
         StarLocation s2 = c.addStar(22, 8);
         StarLocation s3 = c.addStar(15, 16);
@@ -277,7 +277,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Weak buildPelotrio() {
-        Constellation.Weak c = new Constellation.Weak("pelotrio");
+        Constellation.Weak c = new Constellation.Weak("pelotrio", ColorsAS.CONSTELLATION_PELOTRIO);
         StarLocation s1 = c.addStar(15, 4);
         StarLocation s2 = c.addStar(6, 12);
         StarLocation s3 = c.addStar(24, 12);
@@ -298,7 +298,7 @@ public final class ConstellationsAS {
     // =========================================================================
 
     private static Constellation.Minor buildGelu() {
-        Constellation.Minor c = new Constellation.Minor("gelu");
+        Constellation.Minor c = new Constellation.Minor("gelu", ColorsAS.CONSTELLATION_GELU);
         StarLocation s1 = c.addStar(15, 8);
         StarLocation s2 = c.addStar(10, 16);
         StarLocation s3 = c.addStar(20, 16);
@@ -311,7 +311,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Minor buildUlteria() {
-        Constellation.Minor c = new Constellation.Minor("ulteria");
+        Constellation.Minor c = new Constellation.Minor("ulteria", ColorsAS.CONSTELLATION_ULTERIA);
         StarLocation s1 = c.addStar(15, 6);
         StarLocation s2 = c.addStar(8, 18);
         StarLocation s3 = c.addStar(22, 18);
@@ -324,7 +324,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Minor buildAlcara() {
-        Constellation.Minor c = new Constellation.Minor("alcara");
+        Constellation.Minor c = new Constellation.Minor("alcara", ColorsAS.CONSTELLATION_ALCARA);
         StarLocation s1 = c.addStar(15, 5);
         StarLocation s2 = c.addStar(15, 15);
         StarLocation s3 = c.addStar(8, 25);
@@ -336,7 +336,7 @@ public final class ConstellationsAS {
     }
 
     private static Constellation.Minor buildVorux() {
-        Constellation.Minor c = new Constellation.Minor("vorux");
+        Constellation.Minor c = new Constellation.Minor("vorux", ColorsAS.CONSTELLATION_VORUX);
         StarLocation s1 = c.addStar(15, 8);
         StarLocation s2 = c.addStar(6, 14);
         StarLocation s3 = c.addStar(24, 14);

@@ -148,7 +148,7 @@ public class MantleEffectAevitas extends MantleEffect {
 
         public AevitasConfig() {
             super("aevitas");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.aevitas");
             healChance = b
                     .comment("'1 in N' chance per tick to heal. 0 = disabled.")
@@ -172,7 +172,6 @@ public class MantleEffectAevitas extends MantleEffect {
                     .comment("Charge consumed per feed cycle.")
                     .defineInRange("chargeCostPerFood", 100, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

@@ -10,9 +10,9 @@ package hellfirepvp.astralsorcery.common.item.crystal;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.item.base.IConstellationFocus;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -33,7 +33,7 @@ import javax.annotation.Nullable;
  * Implements {@link ConstellationItem} so it can hold a primary (major) and
  * optional trait (minor) constellation.
  */
-public class ItemAttunedCelestialCrystal extends ItemCelestialCrystal implements ConstellationItem {
+public class ItemAttunedCelestialCrystal extends ItemCelestialCrystal implements ConstellationItem, IConstellationFocus {
 
     private static final String TAG_CONSTELLATION = "constellation";
     private static final String TAG_TRAIT = "trait";
@@ -42,6 +42,12 @@ public class ItemAttunedCelestialCrystal extends ItemCelestialCrystal implements
     @Override
     public Rarity getRarity(@Nonnull ItemStack stack) {
         return Rarity.EPIC;
+    }
+
+    @Override
+    @Nullable
+    public IConstellation getFocusConstellation(ItemStack stack) {
+        return getAttunedConstellation(stack);
     }
 
     @Override
@@ -62,7 +68,6 @@ public class ItemAttunedCelestialCrystal extends ItemCelestialCrystal implements
             if (tag != null) tag.remove(TAG_CONSTELLATION);
             return true;
         }
-        if (!(cst instanceof IMajorConstellation)) return false;
         stack.getOrCreateTag().putString(TAG_CONSTELLATION, cst.getRegistryName().toString());
         return true;
     }

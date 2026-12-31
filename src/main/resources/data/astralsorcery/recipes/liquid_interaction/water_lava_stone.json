@@ -1,16 +1,19 @@
 {
   "type": "astralsorcery:liquid_interaction",
-  "fluid1": {
-    "fluid": "minecraft:water",
-    "amount": 30
-  },
-  "fluid2": {
-    "fluid": "minecraft:lava",
-    "amount": 30
-  },
-  "weight": 3.0,
-  "output": {
-    "item": "minecraft:stone",
-    "count": 1
+  "reactant1": "minecraft:water",
+  "reactant1Amount": 10,
+  "reactant2": "minecraft:lava",
+  "reactant2Amount": 10,
+  "chanceConsumeReactant1": 0.1,
+  "chanceConsumeReactant2": 0.1,
+  "weight": 3,
+  "result": {
+    "id": "astralsorcery:drop_item",
+    "data": {
+      "output": {
+        "item": "minecraft:stone",
+        "count": 1
+      }
+    }
   }
 }

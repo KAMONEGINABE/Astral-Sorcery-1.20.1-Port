@@ -10,9 +10,9 @@ package hellfirepvp.astralsorcery.common.item.crystal;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.item.base.IConstellationFocus;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -31,13 +31,19 @@ import javax.annotation.Nullable;
  * the attunement altar. Implements {@link ConstellationItem} so it can hold
  * a primary constellation (major) and an optional trait constellation (minor).
  */
-public class ItemAttunedRockCrystal extends ItemRockCrystalSimple implements ConstellationItem {
+public class ItemAttunedRockCrystal extends ItemRockCrystalSimple implements ConstellationItem, IConstellationFocus {
 
     private static final String TAG_CONSTELLATION = "constellation";
     private static final String TAG_TRAIT = "trait";
 
     // CompoundTag.getString() has no @Nonnull annotation in Minecraft's mappings;
     // getString() provably never returns null.
+
+    @Override
+    @Nullable
+    public IConstellation getFocusConstellation(ItemStack stack) {
+        return getAttunedConstellation(stack);
+    }
 
     @Override
     @Nullable
@@ -57,7 +63,6 @@ public class ItemAttunedRockCrystal extends ItemRockCrystalSimple implements Con
             if (tag != null) tag.remove(TAG_CONSTELLATION);
             return true;
         }
-        if (!(cst instanceof IMajorConstellation)) return false;
         stack.getOrCreateTag().putString(TAG_CONSTELLATION, cst.getRegistryName().toString());
         return true;
     }

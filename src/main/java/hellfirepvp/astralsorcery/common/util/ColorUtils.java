@@ -114,7 +114,24 @@ public class ColorUtils {
 
     @Nonnull
     public static Color flareColorFromDye(@Nonnull DyeColor color) {
-        return new Color(color.getFireworkColor());
+        return new Color(switch (color) {
+            case WHITE -> 0xFFFFFF;
+            case ORANGE -> 0xFF8C1D;
+            case MAGENTA -> 0xEF0EFF;
+            case LIGHT_BLUE -> 0x06E5FF;
+            case YELLOW -> 0xFFEB00;
+            case LIME -> 0x93FF10;
+            case PINK -> 0xFF18D9;
+            case GRAY -> 0x5E5E5E;
+            case LIGHT_GRAY -> 0xBDBDBD;
+            case CYAN -> 0x5498B4;
+            case PURPLE -> 0xB721F7;
+            case BLUE -> 0x3C00FF;
+            case BROWN -> 0xB77109;
+            case GREEN -> 0x00AA00;
+            case RED -> 0xFF0000;
+            case BLACK -> 0x000000;
+        });
     }
 
     @Nonnull

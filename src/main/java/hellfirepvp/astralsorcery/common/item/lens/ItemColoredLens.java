@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -90,19 +91,10 @@ public class ItemColoredLens extends ItemAS {
         }
 
         ResourceLocation newOverlay = AstralSorcery.key(lensColor.getSerializedName());
-        ResourceLocation oldOverlay = lens.getColorOverlay();
-
-        if (oldOverlay != null) {
-            // overlay path is the color name (e.g. "fire"); item name is "colored_lens_fire"
-            Item oldItem = ForgeRegistries.ITEMS.getValue(new ResourceLocation(
-                    "astralsorcery", "colored_lens_" + oldOverlay.getPath()));
-            if (oldItem != null) {
-                ItemStack ret = new ItemStack(oldItem);
-                if (!player.getInventory().add(ret)) {
-                    ItemUtils.dropItemNaturally(level,
-                            player.getX(), player.getY(), player.getZ(), ret);
-                }
-            }
+        ItemStack oldLens = getStack(lens.getColorOverlay());
+        if (!oldLens.isEmpty() && !player.getInventory().add(oldLens)) {
+            ItemUtils.dropItemNaturally(level,
+                    player.getX(), player.getY(), player.getZ(), oldLens);
         }
 
         lens.setColorOverlay(newOverlay);
@@ -112,11 +104,36 @@ public class ItemColoredLens extends ItemAS {
             held.shrink(1);
         }
 
-        level.playSound(null, ctx.getClickedPos(),
-                SoundsAS.BLOCK_COLOREDLENS_ATTACH.get(),
-                net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.5F);
+        playAttachSound(level, ctx.getClickedPos());
 
         return InteractionResult.SUCCESS;
+    }
+
+    /** Gets the colored lens for the color overlay of a lens block, or an empty stack without one. */
+    @Nonnull
+    public static ItemStack getStack(@Nullable ResourceLocation overlay) {
+        if (overlay == null) return ItemStack.EMPTY;
+        // overlay path is the color name (e.g. "fire"); item name is "colored_lens_fire"
+        Item item = ForgeRegistries.ITEMS.getValue(AstralSorcery.key("colored_lens_" + overlay.getPath()));
+        return item != null ? new ItemStack(item) : ItemStack.EMPTY;
+    }
+
+    /** Gives a lens that was taken off a block to the player, into the used hand if possible. */
+    public static void detach(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull Player player,
+                              @Nonnull InteractionHand hand, @Nonnull ItemStack lens) {
+        if (!lens.isEmpty()) {
+            if (player.getItemInHand(hand).isEmpty()) {
+                player.setItemInHand(hand, lens);
+            } else if (!player.getInventory().add(lens)) {
+                ItemUtils.dropItemNaturally(level, player.getX(), player.getY(), player.getZ(), lens);
+            }
+        }
+        playAttachSound(level, pos);
+    }
+
+    public static void playAttachSound(@Nonnull Level level, @Nonnull BlockPos pos) {
+        level.playSound(null, pos, SoundsAS.BLOCK_COLOREDLENS_ATTACH.get(),
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.5F);
     }
 
     @Nullable
@@ -139,7 +156,7 @@ public class ItemColoredLens extends ItemAS {
 
     public enum LensColor implements StringRepresentable {
 
-        FIRE(new Color(255, 90, 0), TargetType.ANY) {
+        FIRE(new Color(0xFF7F00), TargetType.ANY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -205,7 +222,7 @@ public class ItemColoredLens extends ItemAS {
             }
         },
 
-        BREAK(new Color(160, 160, 160), TargetType.BLOCK) {
+        BREAK(new Color(0xFFDF00), TargetType.BLOCK) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
@@ -220,7 +237,7 @@ public class ItemColoredLens extends ItemAS {
             }
         },
 
-        GROWTH(new Color(60, 200, 80), TargetType.BLOCK) {
+        GROWTH(new Color(0x00DF00), TargetType.BLOCK) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
@@ -237,7 +254,7 @@ public class ItemColoredLens extends ItemAS {
             }
         },
 
-        DAMAGE(new Color(200, 30, 30), TargetType.ENTITY) {
+        DAMAGE(new Color(0xDF0000), TargetType.ENTITY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -252,7 +269,7 @@ public class ItemColoredLens extends ItemAS {
                                     @Nonnull PartialEffectExecutor exec) {}
         },
 
-        REGENERATION(new Color(100, 220, 60), TargetType.ENTITY) {
+        REGENERATION(new Color(0xFF7FBF), TargetType.ENTITY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -276,7 +293,7 @@ public class ItemColoredLens extends ItemAS {
                                     @Nonnull PartialEffectExecutor exec) {}
         },
 
-        PUSH(new Color(30, 200, 200), TargetType.ENTITY) {
+        PUSH(new Color(0x00DFFF), TargetType.ENTITY) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
@@ -297,7 +314,7 @@ public class ItemColoredLens extends ItemAS {
                                     @Nonnull PartialEffectExecutor exec) {}
         },
 
-        SPECTRAL(new Color(180, 80, 255), TargetType.NONE) {
+        SPECTRAL(new Color(0x7F00BF), TargetType.NONE) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
                                      @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}

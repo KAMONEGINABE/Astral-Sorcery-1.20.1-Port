@@ -1,97 +1,63 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin;
 
-import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
-import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
-import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
-import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
-import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Altar recipe that copies crystal attributes from the first crystal input
- * to the output item as CrystalProperties (size/purity/cutting).
- *
- * <p>Enabled by adding {@code "copy_crystal_properties": true} to the recipe JSON.</p>
+ * Copies the data of matching ingredients, such as enchantments, onto the result.
  */
 public class NBTCopyRecipe extends SimpleAltarRecipe {
 
-    public NBTCopyRecipe(@Nonnull ResourceLocation id,
-                         @Nonnull BlockAltar.AltarType altarType,
-                         int craftDuration, double starlightRequired,
-                         @Nonnull ItemStack output,
-                         @Nonnull NonNullList<Ingredient> inputs,
-                         @Nullable ResourceLocation focusConstellation) {
-        super(id, altarType, craftDuration, starlightRequired, output, inputs, focusConstellation);
+    private final List<Ingredient> searchIngredients = new ArrayList<>();
+
+    public NBTCopyRecipe(@Nonnull SimpleAltarRecipe other) {
+        super(other);
     }
 
-    public static NBTCopyRecipe convertToThis(@Nonnull SimpleAltarRecipe other) {
-        return new NBTCopyRecipe(
-                other.getId(), other.getAltarType(), other.getCraftDuration(),
-                other.getStarlightRequired(), other.getOutput(),
-                other.getIngredients(), other.getFocusConstellation());
-    }
-
-    @Nonnull
     @Override
+    @Nonnull
     public List<ItemStack> getOutputs(@Nonnull BlockEntityAltar altar) {
-        ItemStack output = getOutput();
-
-        TileInventory inv = altar.getInventory();
-        ItemStack crystalStack = ItemStack.EMPTY;
-        for (int i = 0; i < inv.getSlots(); i++) {
-            ItemStack slot = inv.getStackInSlot(i);
-            if (!slot.isEmpty() && slot.getItem() instanceof ItemCrystalBase) {
-                crystalStack = slot;
-                break;
+        List<ItemStack> outputs = super.getOutputs(altar);
+        for (ItemStack existing : altar.getInventory()) {
+            if (existing.getTag() == null || searchIngredients.stream().noneMatch(match -> match.test(existing))) {
+                continue;
+            }
+            for (ItemStack output : outputs) {
+                NBTHelper.deepMerge(output.getOrCreateTag(), existing.getTag().copy(), true);
             }
         }
+        return outputs;
+    }
 
-        if (!crystalStack.isEmpty()) {
-            CrystalAttributes attr = CrystalAttributes.getCrystalAttributes(crystalStack);
-            if (attr != null && !attr.isEmpty()) {
-                CrystalProperties props = attributesToProperties(attr);
-                CrystalProperties.setOnStack(output, props);
-            }
+    @Override
+    public void deserializeAdditionalJson(@Nonnull JsonObject options) {
+        super.deserializeAdditionalJson(options);
+        for (JsonElement element : GsonHelper.getAsJsonArray(options, "copy_nbt_from_items_matching", new JsonArray())) {
+            searchIngredients.add(Ingredient.fromJson(element));
         }
-
-        return Collections.singletonList(output);
     }
 
-    private static CrystalProperties attributesToProperties(@Nonnull CrystalAttributes attr) {
-        int size = tierToRange(attr, CrystalPropertiesAS.Properties.PROPERTY_SIZE, CrystalProperties.MAX_SIZE);
-        int purity = tierToRange(attr, CrystalPropertiesAS.Properties.PROPERTY_PURITY, CrystalProperties.MAX_PURITY);
-        int cutting = tierToRange(attr, CrystalPropertiesAS.Properties.PROPERTY_SHAPE, CrystalProperties.MAX_CUTTING);
-        return new CrystalProperties(size, purity, cutting);
+    @Override
+    public void writeRecipeSync(@Nonnull FriendlyByteBuf buf) {
+        super.writeRecipeSync(buf);
+        buf.writeCollection(searchIngredients, (b, ingredient) -> ingredient.toNetwork(b));
     }
 
-    private static int tierToRange(@Nonnull CrystalAttributes attr,
-                                   @Nullable CrystalProperty property,
-                                   int max) {
-        if (property == null) return 0;
-        CrystalAttributes.Attribute found = attr.getAttribute(property);
-        if (found == null) return 0;
-        int tier = found.getTier();
-        int maxTier = property.getMaxTier();
-        return Mth.clamp(Math.round((float) tier / maxTier * max), 0, max);
+    @Override
+    public void readRecipeSync(@Nonnull FriendlyByteBuf buf) {
+        super.readRecipeSync(buf);
+        searchIngredients.addAll(buf.readList(Ingredient::fromNetwork));
     }
 }

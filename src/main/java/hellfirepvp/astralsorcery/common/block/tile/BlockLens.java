@@ -2,6 +2,7 @@ package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
+import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
 import hellfirepvp.astralsorcery.common.util.VoxelUtils;
@@ -110,6 +111,12 @@ public class BlockLens extends BlockEntityBlock {
                 }
                 return InteractionResult.CONSUME;
             }
+            ItemStack coloredLens = ItemColoredLens.getStack(lens.getColorOverlay());
+            if (!coloredLens.isEmpty()) {
+                lens.setColorOverlay(null);
+                ItemColoredLens.detach(level, pos, player, hand, coloredLens);
+                return InteractionResult.CONSUME;
+            }
         } else if (inHand.getItem() instanceof ItemCrystalBase && onLens.isEmpty()) {
             lens.setHeldCrystal(inHand.copyWithCount(1));
             if (!player.isCreative()) inHand.shrink(1);
@@ -132,6 +139,10 @@ public class BlockLens extends BlockEntityBlock {
                 ItemStack crystal = lens.getHeldCrystal();
                 if (!crystal.isEmpty()) {
                     Block.popResource(level, pos, crystal);
+                }
+                ItemStack coloredLens = ItemColoredLens.getStack(lens.getColorOverlay());
+                if (!coloredLens.isEmpty()) {
+                    Block.popResource(level, pos, coloredLens);
                 }
             }
         }

@@ -1,73 +1,50 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin;
 
-import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
-import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
-import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Altar recipe that averages the CrystalAttributes of all input crystal items
- * and applies the result to the output.
+ * Gives the result the average of the attributes of all used crystals.
  */
 public class ConstellationBaseAverageStatsRecipe extends ConstellationBaseItemRecipe {
 
-    public ConstellationBaseAverageStatsRecipe(@Nonnull ResourceLocation id,
-                                               @Nonnull BlockAltar.AltarType altarType,
-                                               int craftDuration, double starlightRequired,
-                                               @Nonnull ItemStack output,
-                                               @Nonnull NonNullList<Ingredient> inputs,
-                                               @Nullable ResourceLocation focusConstellation) {
-        super(id, altarType, craftDuration, starlightRequired, output, inputs, focusConstellation);
+    public ConstellationBaseAverageStatsRecipe(@Nonnull SimpleAltarRecipe other) {
+        super(other);
     }
 
-    public static ConstellationBaseAverageStatsRecipe convertToThis(@Nonnull SimpleAltarRecipe other) {
-        return new ConstellationBaseAverageStatsRecipe(
-                other.getId(), other.getAltarType(), other.getCraftDuration(),
-                other.getStarlightRequired(), other.getOutput(),
-                other.getIngredients(), other.getFocusConstellation());
-    }
-
-    @Nonnull
     @Override
-    public List<ItemStack> getOutputs(@Nonnull BlockEntityAltar altar) {
-        List<ItemStack> out = new ArrayList<>(super.getOutputs(altar));
-        TileInventory inv = altar.getInventory();
-        out.forEach(stack -> applyAverageProps(stack, inv));
+    @Nonnull
+    public ItemStack getOutputForRender(@Nonnull Iterable<ItemStack> inventoryContents) {
+        ItemStack out = super.getOutputForRender(inventoryContents);
+        setStats(out, inventoryContents);
         return out;
     }
 
-    private void applyAverageProps(@Nonnull ItemStack out, @Nonnull TileInventory inv) {
+    @Override
+    @Nonnull
+    public List<ItemStack> getOutputs(@Nonnull BlockEntityAltar altar) {
+        List<ItemStack> out = super.getOutputs(altar);
+        out.forEach(stack -> setStats(stack, altar.getInventory()));
+        return out;
+    }
+
+    private static void setStats(@Nonnull ItemStack out, @Nonnull Iterable<ItemStack> inventoryContents) {
+        CrystalAttributes.Builder builder = CrystalAttributes.Builder.newBuilder(true);
         int count = 0;
-        int totalSize = 0, totalPurity = 0, totalCutting = 0;
-        for (int i = 0; i < getExpectedSlotCount(); i++) {
-            CrystalProperties props = CrystalProperties.getFromStack(inv.getStackInSlot(i));
-            if (props != null) {
-                totalSize += props.getSize();
-                totalPurity += props.getPurity();
-                totalCutting += props.getCutting();
+        for (ItemStack stack : inventoryContents) {
+            CrystalAttributes attributes = CrystalAttributes.getCrystalAttributes(stack);
+            if (attributes != null) {
+                builder.addAll(attributes);
                 count++;
             }
         }
         if (count > 0) {
-            CrystalProperties.setOnStack(out,
-                    new CrystalProperties(totalSize / count, totalPurity / count, totalCutting / count));
+            builder.buildAverage(count).storeWithProperties(out);
         }
     }
 }

@@ -17,6 +17,24 @@ public class ColorsAS {
     public static final Color CONSTELLATION_TYPE_WEAK = new Color(67, 44, 176);
     public static final Color CONSTELLATION_TYPE_MINOR = new Color(204, 145, 52);
 
+    // Constellation colors (used by IConstellation.getConstellationColor)
+    public static final Color CONSTELLATION_DISCIDIA = new Color(0xE01903);
+    public static final Color CONSTELLATION_ARMARA = new Color(0xB7BBB8);
+    public static final Color CONSTELLATION_VICIO = new Color(0x00BDAD);
+    public static final Color CONSTELLATION_AEVITAS = new Color(0x2EE400);
+    public static final Color CONSTELLATION_EVORSIO = new Color(0xA00100);
+    public static final Color CONSTELLATION_LUCERNA = new Color(0xFFE709);
+    public static final Color CONSTELLATION_MINERALIS = new Color(0xCB7D0A);
+    public static final Color CONSTELLATION_HOROLOGIUM = new Color(0x7D16B4);
+    public static final Color CONSTELLATION_OCTANS = new Color(0x706EFF);
+    public static final Color CONSTELLATION_BOOTES = new Color(0xD41CD6);
+    public static final Color CONSTELLATION_FORNAX = new Color(0xFF4E1B);
+    public static final Color CONSTELLATION_PELOTRIO = new Color(0xEC006B);
+    public static final Color CONSTELLATION_GELU = new Color(0x758BA8);
+    public static final Color CONSTELLATION_ULTERIA = new Color(0x347463);
+    public static final Color CONSTELLATION_ALCARA = new Color(0x802952);
+    public static final Color CONSTELLATION_VORUX = new Color(0xA8881E);
+
     // General colors (populated as systems are ported)
     public static final Color CONSTELLATION_STAR = new Color(0xCCCCFF);
     public static final Color CONSTELLATION_CONNECTION = new Color(0x0033CC);
@@ -37,8 +55,6 @@ public class ColorsAS {
     // Mantle effect highlight colors
     public static final Color MANTLE_LUCERNA_SPAWNER   = new Color(0x9C0100);
     public static final Color MANTLE_LUCERNA_INVENTORY = new Color(0x00A903);
-    public static final Color CONSTELLATION_LUCERNA    = new Color(0xFFE709);
-    public static final Color CONSTELLATION_MINERALIS  = new Color(0xCB7D0A);
 
     // Alignment charge bar overlay
     public static final Color OVERLAY_CHARGE_MISSING = new Color(0xA20900);

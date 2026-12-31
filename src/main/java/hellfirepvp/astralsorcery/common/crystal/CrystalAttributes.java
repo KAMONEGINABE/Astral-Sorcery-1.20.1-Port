@@ -181,6 +181,12 @@ public final class CrystalAttributes {
         return deserialize(serialize());
     }
 
+    /** Stores the attributes together with the simplified values tools and lenses read. */
+    public void storeWithProperties(@Nonnull ItemStack stack) {
+        store(stack);
+        CrystalProperties.setOnStack(stack, CrystalProperties.deriveFrom(this));
+    }
+
     public void store(@Nonnull ItemStack stack) {
         if (!stack.isEmpty()) {
             this.store(NBTHelper.getPersistentData(stack));

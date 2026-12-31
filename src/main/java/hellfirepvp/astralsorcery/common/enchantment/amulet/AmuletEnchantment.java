@@ -35,7 +35,7 @@ public class AmuletEnchantment extends DynamicEnchantment {
                 return Component.translatable(typeStr,
                         String.valueOf(this.getLevelAddition()),
                         Component.translatable(levelsStr),
-                        ench.getFullname(this.getLevelAddition()));
+                        Component.translatable(ench.getDescriptionId()));
             }
         }
         return Component.translatable(typeStr,
