@@ -134,4 +134,18 @@ public final class DayTimeHelper {
         long day = getCurrentDay(level);
         return day * 31L + 7L;
     }
+
+    /**
+     * How much starlight altars and relays collect: nothing during the day, everything at night
+     * and a transition of a seventh of a day at dusk and dawn.
+     */
+    public static float getCurrentDaytimeDistribution(@Nonnull Level level) {
+        float halfDay = TICKS_PER_DAY / 2F;
+        float transition = TICKS_PER_DAY / 7F;
+        float time = Math.floorMod(level.getDayTime(), TICKS_PER_DAY);
+        if (time < halfDay) {
+            return 0F;
+        }
+        return Math.min(1F, Math.min(time - halfDay, TICKS_PER_DAY - time) / transition);
+    }
 }

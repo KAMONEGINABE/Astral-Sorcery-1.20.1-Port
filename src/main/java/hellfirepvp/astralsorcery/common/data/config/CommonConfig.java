@@ -58,18 +58,6 @@ public final class CommonConfig {
     // Altar Crafting
     // ========================================================================
 
-    /** Starlight required to craft at the Discovery tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightDiscovery;
-
-    /** Starlight required to craft at the Attunement tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightAttunement;
-
-    /** Starlight required to craft at the Constellation tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightConstellation;
-
-    /** Starlight required to craft at the Radiance tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightRadiance;
-
     /** Craft time multiplier (1.0 = normal, 2.0 = double time). */
     public final ForgeConfigSpec.DoubleValue altarCraftTimeMultiplier;
 
@@ -229,18 +217,6 @@ public final class CommonConfig {
 
         // --- Altar Crafting ---
         builder.push("altar");
-        altarStarlightDiscovery = builder
-                .comment("Starlight required for Discovery tier crafts")
-                .defineInRange("starlightDiscovery", 200, 10, 10000);
-        altarStarlightAttunement = builder
-                .comment("Starlight required for Attunement tier crafts")
-                .defineInRange("starlightAttunement", 800, 10, 50000);
-        altarStarlightConstellation = builder
-                .comment("Starlight required for Constellation tier crafts")
-                .defineInRange("starlightConstellation", 2000, 10, 100000);
-        altarStarlightRadiance = builder
-                .comment("Starlight required for Radiance tier crafts")
-                .defineInRange("starlightRadiance", 4000, 10, 200000);
         altarCraftTimeMultiplier = builder
                 .comment("Craft time multiplier (1.0 = normal)")
                 .defineInRange("craftTimeMultiplier", 1.0, 0.1, 10.0);

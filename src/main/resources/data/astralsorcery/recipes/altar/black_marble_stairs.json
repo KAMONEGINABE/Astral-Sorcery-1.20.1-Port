@@ -1,18 +1,27 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "discovery",
-  "craft_duration": 100,
-  "starlight_required": 100,
-  "output": {
-    "item": "astralsorcery:black_marble_stairs",
-    "count": 8
+  "altar_type": 0,
+  "duration": 40,
+  "starlight": 100,
+  "pattern": [
+    "_____",
+    "_A___",
+    "_AA__",
+    "_AAA_",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:black_marble_raw"
+    }
   },
-  "inputs": [
-    {"item": "astralsorcery:black_marble_raw"}, {}, {},
-    {"item": "astralsorcery:black_marble_raw"},
-    {"item": "astralsorcery:black_marble_raw"}, {},
-    {"item": "astralsorcery:black_marble_raw"},
-    {"item": "astralsorcery:black_marble_raw"},
-    {"item": "astralsorcery:black_marble_raw"}
+  "output": [
+    {
+      "item": "astralsorcery:black_marble_stairs",
+      "count": 8
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam"
   ]
 }

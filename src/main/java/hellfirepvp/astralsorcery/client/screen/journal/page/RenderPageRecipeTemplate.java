@@ -5,8 +5,12 @@ import hellfirepvp.astralsorcery.client.resource.AbstractRenderableTexture;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
 import hellfirepvp.astralsorcery.common.auxiliary.book.BookLookupInfo;
 import hellfirepvp.astralsorcery.common.auxiliary.book.BookLookupRegistry;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
+import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.AltarUpgradeRecipe;
 import hellfirepvp.astralsorcery.common.data.journal.RenderablePage;
+import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.data.research.ResearchNode;
 import hellfirepvp.astralsorcery.client.util.IngredientHelper;
 import net.minecraft.client.Minecraft;
@@ -24,6 +28,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import javax.annotation.Nullable;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -93,7 +98,7 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
             if (entry.getKey().contains(mouseX, mouseY)) {
                 ItemStack stack = entry.getValue().getA();
                 BookLookupInfo info = BookLookupRegistry.findPage(stack);
-                if (info != null && info.canSee(hellfirepvp.astralsorcery.common.data.research.ResearchHelper.getClientProgress())
+                if (info != null && info.canSee(ResearchHelper.getClientProgress())
                         && !info.getResearchNode().equals(currentNode)) {
                     info.openGui();
                     return true;
@@ -103,7 +108,7 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
         if (thisFrameOutputStack != null && thisFrameOutputStack.getA().contains(mouseX, mouseY)) {
             ItemStack stack = thisFrameOutputStack.getB();
             BookLookupInfo info = BookLookupRegistry.findPage(stack);
-            if (info != null && info.canSee(hellfirepvp.astralsorcery.common.data.research.ResearchHelper.getClientProgress())
+            if (info != null && info.canSee(ResearchHelper.getClientProgress())
                     && !info.getResearchNode().equals(currentNode)) {
                 info.openGui();
                 return true;
@@ -129,6 +134,12 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
     }
 
     protected void renderHoverTooltips(GuiGraphics graphics, int mouseX, int mouseY, ResourceLocation recipeName) {
+        renderHoverTooltips(graphics, mouseX, mouseY, recipeName, List.of());
+    }
+
+    /** @param outputInfo additional lines for the result of the recipe */
+    protected void renderHoverTooltips(GuiGraphics graphics, int mouseX, int mouseY, ResourceLocation recipeName,
+                                       List<Component> outputInfo) {
         List<Component> tooltip = new ArrayList<>();
 
         for (Map.Entry<Rectangle, Tuple<ItemStack, Ingredient>> entry : thisFrameInputStacks.entrySet()) {
@@ -140,6 +151,10 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
         if (tooltip.isEmpty() && thisFrameOutputStack != null
                 && thisFrameOutputStack.getA().contains(mouseX, mouseY)) {
             addItemTooltip(thisFrameOutputStack.getB(), tooltip);
+            if (!outputInfo.isEmpty()) {
+                tooltip.add(Component.empty());
+                tooltip.addAll(outputInfo);
+            }
             if (Minecraft.getInstance().options.renderDebug) {
                 tooltip.add(Component.empty());
                 tooltip.add(Component.translatable("astralsorcery.misc.recipename", recipeName.toString())
@@ -164,16 +179,30 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
 
     protected void addAltarRecipeTooltip(SimpleAltarRecipe recipe, List<Component> tooltip) {
         if (recipe.getStarlightRequired() > 0) {
-            String key = "astralsorcery.journal.recipe.altar.starlight.";
-            float perc = (float)(recipe.getStarlightRequired() / 1000.0);
-            if      (perc <= 0.1f)  { key += "lowest"; }
-            else if (perc <= 0.25f) { key += "low"; }
-            else if (perc <= 0.5f)  { key += "avg"; }
-            else if (perc <= 0.75f) { key += "more"; }
-            else if (perc <= 0.9f)  { key += "high"; }
-            else                    { key += "highest"; }
-            tooltip.add(Component.translatable("astralsorcery.journal.recipe.altar.starlight.desc"));
-            tooltip.add(Component.translatable(key));
+            // Cycles through all altars the player could craft this in.
+            ProgressionTier reached = ResearchHelper.getClientProgress().getTierReached();
+            List<BlockAltar.AltarType> altars = Arrays.stream(BlockAltar.AltarType.values())
+                    .filter(type -> reached.isThisLaterOrEqual(type.getRequiredProgression())).toList();
+            if (!altars.isEmpty()) {
+                BlockAltar.AltarType altar = altars.get((int) (ClientScheduler.getClientTick() / 30 % altars.size()));
+                float perc = recipe.getStarlightRequired() / (float) altar.getStarlightCapacity();
+                String amount;
+                if      (perc <= 0.1f)  { amount = "lowest"; }
+                else if (perc <= 0.25f) { amount = "low"; }
+                else if (perc <= 0.5f)  { amount = "avg"; }
+                else if (perc <= 0.75f) { amount = "more"; }
+                else if (perc <= 0.9f)  { amount = "high"; }
+                else if (perc <= 1f)    { amount = "highest"; }
+                else                    { amount = "toomuch"; }
+                String key = "astralsorcery.journal.recipe.altar.starlight.";
+                tooltip.add(Component.translatable(key + "desc"));
+                tooltip.add(Component.translatable(key + "format",
+                        Component.translatable("block.astralsorcery.altar_" + altar.getSerializedName()),
+                        Component.translatable(key + amount)));
+            }
+        }
+        if (recipe instanceof AltarUpgradeRecipe) {
+            tooltip.add(Component.translatable("astralsorcery.journal.recipe.altar.upgrade"));
         }
     }
 

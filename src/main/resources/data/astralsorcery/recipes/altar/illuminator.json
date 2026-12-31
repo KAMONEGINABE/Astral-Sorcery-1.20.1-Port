@@ -1,21 +1,33 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "discovery",
-  "craft_duration": 200,
-  "starlight_required": 600,
-  "output": {
-    "item": "astralsorcery:illuminator",
-    "count": 1
+  "altar_type": 0,
+  "duration": 100,
+  "starlight": 800,
+  "pattern": [
+    "_____",
+    "_ABA_",
+    "_C_C_",
+    "_ABA_",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:marble_runed"
+    },
+    "B": {
+      "item": "astralsorcery:illumination_powder"
+    },
+    "C": {
+      "item": "astralsorcery:aquamarine"
+    }
   },
-  "inputs": [
-    {"item": "astralsorcery:marble_runed"},
-    {"item": "astralsorcery:illumination_powder"},
-    {"item": "astralsorcery:marble_runed"},
-    {"item": "astralsorcery:aquamarine"},
-    {},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:marble_runed"},
-    {"item": "astralsorcery:illumination_powder"},
-    {"item": "astralsorcery:marble_runed"}
+  "output": [
+    {
+      "item": "astralsorcery:illuminator",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam"
   ]
 }

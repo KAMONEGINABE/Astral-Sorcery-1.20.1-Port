@@ -73,7 +73,7 @@ public final class MantleEffectRegistry {
      */
     @Nullable
     public static MantleEffect getEffectForItem(@Nullable ItemMantle mantle) {
-        if (mantle == null) return null;
+        if (mantle == null || mantle.getConstellation() == null) return null;
         return REGISTRY.get(mantle.getConstellation());
     }
 }

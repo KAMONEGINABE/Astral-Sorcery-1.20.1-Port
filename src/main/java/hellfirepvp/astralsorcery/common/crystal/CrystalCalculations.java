@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.crystal;
 
+import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
 import net.minecraft.util.Mth;
 
 import javax.annotation.Nonnull;
@@ -61,11 +62,9 @@ public class CrystalCalculations {
         return Math.max(1, Mth.floor(baseDurability * sizeMultiplier));
     }
 
-    /**
-     * Crystal count produced when using this crystal as a crafting input.
-     * Size 0-299 → 1, 300-599 → 2, 600-900 → 3.
-     */
-    public static int getSizeCraftingAmount(@Nonnull CrystalProperties properties) {
-        return Mth.clamp(properties.getSize() / 300 + 1, 1, 3);
+    /** Number of lenses one crystal yields, which grows with its size. */
+    public static int getSizeCraftingAmount(@Nonnull CrystalAttributes attributes) {
+        CrystalAttributes.Attribute size = attributes.getAttribute(CrystalPropertiesAS.Properties.PROPERTY_SIZE);
+        return size == null ? 1 : 1 + 2 * size.getTier();
     }
 }

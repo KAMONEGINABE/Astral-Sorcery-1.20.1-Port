@@ -1,6 +1,8 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
+import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
+import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.core.BlockPos;
@@ -86,9 +88,22 @@ public class BlockAltar extends BlockEntityBlock {
         }
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof BlockEntityAltar altar) {
-            NetworkHooks.openScreen((ServerPlayer) player, altar, pos);
+            ServerPlayer serverPlayer = (ServerPlayer) player;
+            if (altar.getAltarType() == AltarType.DISCOVERY) {
+                ResearchManager.informCraftedAltar(serverPlayer, AltarType.DISCOVERY);
+            }
+            NetworkHooks.openScreen(serverPlayer, altar, pos);
         }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void onRemove(@Nonnull BlockState state, @Nonnull Level level,
+                         @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BlockEntityAltar altar) {
+            altar.dropContents();
+        }
+        super.onRemove(state, level, pos, newState, isMoving);
     }
 
     @Nullable
@@ -109,10 +124,48 @@ public class BlockAltar extends BlockEntityBlock {
      * The 4 altar tier types. Ordered from lowest to highest progression.
      */
     public enum AltarType implements StringRepresentable {
-        DISCOVERY,
-        ATTUNEMENT,
-        CONSTELLATION,
-        RADIANCE;
+        DISCOVERY(ProgressionTier.BASIC_CRAFT, 1),
+        ATTUNEMENT(ProgressionTier.ATTUNEMENT, 2),
+        CONSTELLATION(ProgressionTier.CONSTELLATION_CRAFT, 2),
+        RADIANCE(ProgressionTier.TRAIT_CRAFT, 3);
+
+        private final ProgressionTier requiredProgression;
+        private final int minimumSources;
+
+        AltarType(@Nonnull ProgressionTier requiredProgression, int minimumSources) {
+            this.requiredProgression = requiredProgression;
+            this.minimumSources = minimumSources;
+        }
+
+        /** The progression a player needs to craft recipes of this tier. */
+        @Nonnull
+        public ProgressionTier getRequiredProgression() {
+            return requiredProgression;
+        }
+
+        /** How many kinds of starlight are needed to be able to fill the altar. */
+        public int getMinimumSources() {
+            return minimumSources;
+        }
+
+        public int getStarlightCapacity() {
+            return 1000 << ordinal();
+        }
+
+        /** Whether this tier offers the given slot of the 5x5 grid. */
+        public boolean hasSlot(int slot) {
+            int x = slot % 5;
+            int y = slot / 5;
+            boolean isInner = x >= 1 && x <= 3 && y >= 1 && y <= 3;
+            boolean isCorner = (x == 0 || x == 4) && (y == 0 || y == 4);
+            boolean isEdgeCenter = (x == 2) != (y == 2) && !isInner;
+            return switch (this) {
+                case DISCOVERY -> isInner;
+                case ATTUNEMENT -> isInner || isCorner;
+                case CONSTELLATION -> !isEdgeCenter;
+                case RADIANCE -> true;
+            };
+        }
 
         @Override
         @Nonnull

@@ -69,9 +69,8 @@ public class TransmutationRecipeCategory implements IRecipeCategory<BlockTransmu
                            @Nonnull BlockTransmutation recipe,
                            @Nonnull IFocusGroup focuses) {
         // Input block shown as its item form
-        ItemStack inputDisplay = new ItemStack(recipe.getInputState().getBlock().asItem());
         builder.addSlot(RecipeIngredientRole.INPUT, 1, 19)
-                .addItemStack(inputDisplay);
+                .addItemStacks(recipe.getInputDisplay());
 
         // Output block shown as display item
         builder.addSlot(RecipeIngredientRole.OUTPUT, 95, 19)

@@ -68,7 +68,8 @@ final class ItemColorsAS {
 
     private static int mantle(@Nonnull ItemStack stack, int tintIndex) {
         if (tintIndex != 1 || !(stack.getItem() instanceof ItemMantle mantle)) return NO_TINT;
-        IConstellation cst = ConstellationRegistry.getConstellation(mantle.getConstellation());
+        ResourceLocation key = mantle.getConstellation();
+        IConstellation cst = key == null ? null : ConstellationRegistry.getConstellation(key);
         return cst != null ? OPAQUE | cst.getConstellationColor().getRGB() : OPAQUE;
     }
 

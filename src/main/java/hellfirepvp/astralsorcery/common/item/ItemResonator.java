@@ -6,11 +6,16 @@ import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.util.world.SkyCollectionHelper;
+import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import org.joml.Vector3f;
+import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NumericTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -24,12 +29,14 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 
 /**
  * Resonator â€” reveals starlight sources and area of influence.
- * Upgradeable via altar: STARLIGHT (base) â†’ FLUID_FIELDS (domic) â†’ AREA_SIZE (ichosic).
+ * Upgradeable via altar: STARLIGHT (base) â†’ FLUID_FIELDS (ichosic) â†’ AREA_SIZE (domic).
  * Upgrades are stored as an int[] in NBT; shift-right-click cycles modes.
  *
  * <p>1.16 â†’ 1.20 changes: ActionResult â†’ InteractionResultHolder, World â†’ Level.</p>
@@ -48,39 +55,61 @@ public class ItemResonator extends ItemAS {
     // Upgrade storage helpers
     // -------------------------------------------------------------------------
 
+    /** Resonators upgraded before the original recipes were restored store their upgrades directly in the tag. */
+    @Nonnull
+    private static CompoundTag getUpgradeData(@Nonnull ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null) return new CompoundTag();
+        return NBTHelper.hasPersistentData(tag) ? NBTHelper.getPersistentData(tag) : tag;
+    }
+
+    @Nonnull
+    private static CompoundTag getOrCreateUpgradeData(@Nonnull ItemStack stack) {
+        CompoundTag tag = stack.getOrCreateTag();
+        CompoundTag data = NBTHelper.getPersistentData(tag);
+        if (tag.contains(TAG_UPGRADES)) {
+            data.put(TAG_UPGRADES, Objects.requireNonNull(tag.get(TAG_UPGRADES)));
+            data.putInt(TAG_SELECTED, tag.getInt(TAG_SELECTED));
+            tag.remove(TAG_UPGRADES);
+            tag.remove(TAG_SELECTED);
+        }
+        return data;
+    }
+
     /** Returns true if the given upgrade is stored in the stack's NBT. */
     public static boolean hasUpgrade(@Nonnull ItemStack stack, @Nonnull ResonatorUpgrade upgrade) {
         if (upgrade == ResonatorUpgrade.STARLIGHT) return true; // always available
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(TAG_UPGRADES)) return false;
-        int[] stored = tag.getIntArray(TAG_UPGRADES);
-        for (int v : stored) {
-            if (v == upgrade.ordinal()) return true;
+        return getUpgradeIds(getUpgradeData(stack)).contains(upgrade.ordinal());
+    }
+
+    /** The original recipes write a list, older versions of the port wrote an array. */
+    @Nonnull
+    private static List<Integer> getUpgradeIds(@Nonnull CompoundTag tag) {
+        List<Integer> ids = new ArrayList<>();
+        if (tag.get(TAG_UPGRADES) instanceof CollectionTag<?> stored) {
+            stored.forEach(id -> ids.add(((NumericTag) id).getAsInt()));
         }
-        return false;
+        return ids;
     }
 
     /** Adds the upgrade to the stack and sets it as the selected mode. */
     public static void applyUpgrade(@Nonnull ItemStack stack, @Nonnull ResonatorUpgrade upgrade) {
-        CompoundTag tag = stack.getOrCreateTag();
-        int[] existing = tag.contains(TAG_UPGRADES) ? tag.getIntArray(TAG_UPGRADES) : new int[0];
-        for (int v : existing) {
-            if (v == upgrade.ordinal()) {
-                tag.putInt(TAG_SELECTED, upgrade.ordinal());
-                return;
-            }
+        CompoundTag tag = getOrCreateUpgradeData(stack);
+        List<Integer> upgrades = getUpgradeIds(tag);
+        if (!upgrades.contains(upgrade.ordinal())) {
+            upgrades.add(upgrade.ordinal());
         }
-        int[] updated = Arrays.copyOf(existing, existing.length + 1);
-        updated[updated.length - 1] = upgrade.ordinal();
-        tag.putIntArray(TAG_UPGRADES, updated);
+        ListTag stored = new ListTag();
+        upgrades.forEach(id -> stored.add(IntTag.valueOf(id)));
+        tag.put(TAG_UPGRADES, stored);
         tag.putInt(TAG_SELECTED, upgrade.ordinal());
     }
 
     /** Returns the currently selected upgrade, defaulting to STARLIGHT. */
     @Nonnull
     public static ResonatorUpgrade getSelectedUpgrade(@Nonnull ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(TAG_SELECTED)) return ResonatorUpgrade.STARLIGHT;
+        CompoundTag tag = getUpgradeData(stack);
+        if (!tag.contains(TAG_SELECTED)) return ResonatorUpgrade.STARLIGHT;
         int idx = tag.getInt(TAG_SELECTED);
         ResonatorUpgrade[] values = ResonatorUpgrade.values();
         return (idx >= 0 && idx < values.length) ? values[idx] : ResonatorUpgrade.STARLIGHT;
@@ -96,7 +125,7 @@ public class ItemResonator extends ItemAS {
         for (int i = 1; i <= values.length; i++) {
             ResonatorUpgrade next = values[(current.ordinal() + i) % values.length];
             if (hasUpgrade(stack, next)) {
-                stack.getOrCreateTag().putInt(TAG_SELECTED, next.ordinal());
+                getOrCreateUpgradeData(stack).putInt(TAG_SELECTED, next.ordinal());
                 return true;
             }
         }
@@ -211,9 +240,9 @@ public class ItemResonator extends ItemAS {
     public enum ResonatorUpgrade {
         /** Base mode: shows starlight source locations and intensity. */
         STARLIGHT("starlight"),
-        /** Domic upgrade: visualizes liquid starlight field effects. */
+        /** Ichosic upgrade: visualizes liquid starlight field effects. */
         FLUID_FIELDS("liquid"),
-        /** Ichosic upgrade: previews area-of-influence for multiblock machines. */
+        /** Domic upgrade: previews area-of-influence for multiblock machines. */
         AREA_SIZE("structure");
 
         public final String appendix;

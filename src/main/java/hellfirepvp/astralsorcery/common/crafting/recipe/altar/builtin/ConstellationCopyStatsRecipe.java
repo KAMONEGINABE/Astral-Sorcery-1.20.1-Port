@@ -1,68 +1,80 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin;
 
-import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
+import com.google.common.collect.Iterables;
+import com.google.gson.JsonObject;
+import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
-import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Altar recipe that copies the attuned constellation tag from the first matching input crystal to the output.
+ * Copies the constellations of a used crystal onto the result, next to the averaged attributes.
  */
-public class ConstellationCopyStatsRecipe extends ConstellationBaseItemRecipe {
+public class ConstellationCopyStatsRecipe extends ConstellationBaseAverageStatsRecipe {
 
-    public ConstellationCopyStatsRecipe(@Nonnull ResourceLocation id,
-                                        @Nonnull BlockAltar.AltarType altarType,
-                                        int craftDuration, double starlightRequired,
-                                        @Nonnull ItemStack output,
-                                        @Nonnull NonNullList<Ingredient> inputs,
-                                        @Nullable ResourceLocation focusConstellation) {
-        super(id, altarType, craftDuration, starlightRequired, output, inputs, focusConstellation);
+    private int constellationSlot = -1;
+
+    public ConstellationCopyStatsRecipe(@Nonnull SimpleAltarRecipe other) {
+        super(other);
     }
 
-    public static ConstellationCopyStatsRecipe convertToThis(@Nonnull SimpleAltarRecipe other) {
-        return new ConstellationCopyStatsRecipe(
-                other.getId(), other.getAltarType(), other.getCraftDuration(),
-                other.getStarlightRequired(), other.getOutput(),
-                other.getIngredients(), other.getFocusConstellation());
-    }
-
-    @Nonnull
     @Override
-    public List<ItemStack> getOutputs(@Nonnull BlockEntityAltar altar) {
-        List<ItemStack> out = new ArrayList<>(super.getOutputs(altar));
-        TileInventory inv = altar.getInventory();
-        out.forEach(stack -> copyConstellation(stack, inv));
+    @Nonnull
+    public ItemStack getOutputForRender(@Nonnull Iterable<ItemStack> inventoryContents) {
+        ItemStack out = super.getOutputForRender(inventoryContents);
+        copyConstellation(out, inventoryContents);
         return out;
     }
 
-    private void copyConstellation(@Nonnull ItemStack out, @Nonnull TileInventory inv) {
-        CompoundTag outTag = out.getTag();
-        if (outTag != null && outTag.contains("attunedConstellation")) return;
-        for (int i = 0; i < getExpectedSlotCount(); i++) {
-            ItemStack stack = inv.getStackInSlot(i);
-            CompoundTag tag = stack.getTag();
-            if (tag != null && tag.contains("attunedConstellation")) {
-                out.getOrCreateTag().putString("attunedConstellation",
-                        tag.getString("attunedConstellation"));
-                return;
+    @Override
+    @Nonnull
+    public List<ItemStack> getOutputs(@Nonnull BlockEntityAltar altar) {
+        List<ItemStack> out = super.getOutputs(altar);
+        out.forEach(stack -> copyConstellation(stack, altar.getInventory()));
+        return out;
+    }
+
+    private void copyConstellation(@Nonnull ItemStack out, @Nonnull Iterable<ItemStack> inventoryContents) {
+        if (!(out.getItem() instanceof ConstellationItem target)) {
+            return;
+        }
+        Iterable<ItemStack> sources = inventoryContents;
+        if (constellationSlot >= 0) {
+            ItemStack preferred = Iterables.get(inventoryContents, constellationSlot, ItemStack.EMPTY);
+            sources = Iterables.concat(List.of(preferred), inventoryContents);
+        }
+        for (ItemStack stack : sources) {
+            if (stack.getItem() instanceof ConstellationItem source) {
+                if (target.getAttunedConstellation(out) == null) {
+                    target.setAttunedConstellation(out, source.getAttunedConstellation(stack));
+                }
+                if (target.getTraitConstellation(out) == null) {
+                    target.setTraitConstellation(out, source.getTraitConstellation(stack));
+                }
             }
         }
+    }
+
+    @Override
+    public void deserializeAdditionalJson(@Nonnull JsonObject options) {
+        super.deserializeAdditionalJson(options);
+        constellationSlot = GsonHelper.getAsInt(options, "constellationSlot", -1);
+    }
+
+    @Override
+    public void writeRecipeSync(@Nonnull FriendlyByteBuf buf) {
+        super.writeRecipeSync(buf);
+        buf.writeVarInt(constellationSlot);
+    }
+
+    @Override
+    public void readRecipeSync(@Nonnull FriendlyByteBuf buf) {
+        super.readRecipeSync(buf);
+        constellationSlot = buf.readVarInt();
     }
 }

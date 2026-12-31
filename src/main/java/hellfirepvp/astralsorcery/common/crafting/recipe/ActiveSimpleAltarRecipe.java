@@ -1,194 +1,68 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.crafting.recipe;
 
+import hellfirepvp.astralsorcery.common.crafting.helper.CraftingFocusStack;
+import hellfirepvp.astralsorcery.common.crafting.helper.WrappedIngredient;
+import hellfirepvp.astralsorcery.common.crafting.helper.ingredient.FluidIngredient;
+import hellfirepvp.astralsorcery.common.crafting.recipe.altar.AltarCraftingProgress;
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
+import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
+import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
+import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 
 /**
- * Tracks an in-progress altar crafting operation. Created when a player
- * initiates a craft at an altar and maintained by the BlockEntityAltar
- * until the craft completes or is interrupted.
+ * A craft an altar is working on.
  *
- * <p>Lifecycle:
- * <ol>
- *   <li>Player clicks altar with valid recipe → create ActiveSimpleAltarRecipe</li>
- *   <li>Each tick: accumulate starlight, advance progress</li>
- *   <li>If starlight starvation continues too long → abort craft</li>
- *   <li>If progress reaches completion → produce output, consume inputs</li>
- * </ol></p>
- *
- * <p>The state is serialized to NBT and stored in the altar's block entity
- * so it persists across chunk unloads/loads and server restarts.</p>
- *
- * <p>Key timing:
- * {@code totalTicks = recipe.getCraftDuration() * configMultiplier}
- * {@code starlightPerTick = recipe.getStarlightRequired() / totalTicks}
- * If the altar doesn't receive enough starlight per tick, the craft
- * stalls (ticksStalled increments) but doesn't progress. After 200 stalled
- * ticks without any starlight, the craft aborts.</p>
+ * <p>From the second third on, the relay inputs of the recipe are assigned to random spectral relays
+ * around the altar one after another. The craft waits while an assigned relay doesn't hold its item.</p>
  */
 public class ActiveSimpleAltarRecipe {
 
-    private static final String TAG_RECIPE_ID = "recipeId";
-    private static final String TAG_TICKS_CRAFTED = "ticksCrafted";
-    private static final String TAG_STARLIGHT_ACCUMULATED = "starlightAccumulated";
-    private static final String TAG_TICKS_STALLED = "ticksStalled";
-    private static final String TAG_STATE = "state";
-
-    /** Maximum ticks an altar can stall without any starlight before aborting. */
-    private static final int MAX_STALL_TICKS = 200;
-
-    @Nonnull
-    private final ResourceLocation recipeId;
-    @Nonnull
     private final SimpleAltarRecipe recipe;
+    private final UUID craftingPlayer;
+    private final int totalCraftingTime;
+    private final CompoundTag craftingData;
+    private final List<CraftingFocusStack> focusStacks = new ArrayList<>();
+    private int ticksCrafting = 0;
+    private CraftState state = CraftState.ACTIVE;
 
-    private int ticksCrafted;
-    private double starlightAccumulated;
-    private int ticksStalled;
-    @Nonnull
-    private CraftState state;
+    public ActiveSimpleAltarRecipe(@Nonnull SimpleAltarRecipe recipe, int durationDivisor,
+                                   @Nonnull UUID craftingPlayer) {
+        this(recipe, craftingPlayer, Math.max(1, (int) (recipe.getCraftDuration()
+                * CommonConfig.CONFIG.altarCraftTimeMultiplier.get() / durationDivisor)), new CompoundTag());
+    }
 
-    /**
-     * Creates a new active crafting session.
-     *
-     * @param recipe the recipe being crafted
-     */
-    public ActiveSimpleAltarRecipe(@Nonnull SimpleAltarRecipe recipe) {
-        this.recipeId = recipe.getId();
+    private ActiveSimpleAltarRecipe(@Nonnull SimpleAltarRecipe recipe, @Nonnull UUID craftingPlayer,
+                                    int totalCraftingTime, @Nonnull CompoundTag craftingData) {
         this.recipe = recipe;
-        this.ticksCrafted = 0;
-        this.starlightAccumulated = 0.0;
-        this.ticksStalled = 0;
-        this.state = CraftState.ACTIVE;
+        this.craftingPlayer = craftingPlayer;
+        this.totalCraftingTime = totalCraftingTime;
+        this.craftingData = craftingData;
     }
 
-    /**
-     * Deserialization constructor.
-     */
-    private ActiveSimpleAltarRecipe(@Nonnull SimpleAltarRecipe recipe,
-                                     int ticksCrafted,
-                                     double starlightAccumulated,
-                                     int ticksStalled,
-                                     @Nonnull CraftState state) {
-        this.recipeId = recipe.getId();
-        this.recipe = recipe;
-        this.ticksCrafted = ticksCrafted;
-        this.starlightAccumulated = starlightAccumulated;
-        this.ticksStalled = ticksStalled;
-        this.state = state;
-    }
-
-    // ========================================================================
-    // Tick processing
-    // ========================================================================
-
-    /**
-     * Called each tick by the altar block entity. Advances the craft
-     * based on available starlight.
-     *
-     * @param starlightAvailable starlight units available this tick
-     * @return the current craft state after this tick
-     */
     @Nonnull
-    public CraftState tick(double starlightAvailable) {
-        if (state != CraftState.ACTIVE) {
-            return state;
-        }
-
-        int totalTicks = getTotalCraftTicks();
-        double starlightNeeded = getStarlightPerTick();
-
-        if (starlightAvailable >= starlightNeeded * 0.5) {
-            // Enough starlight — advance craft
-            ticksCrafted++;
-            starlightAccumulated += Math.min(starlightAvailable, starlightNeeded);
-            ticksStalled = 0;
-
-            if (ticksCrafted >= totalTicks
-                    && starlightAccumulated >= recipe.getStarlightRequired() * 0.95) {
-                state = CraftState.COMPLETED;
-            }
-        } else {
-            // Insufficient starlight — stall
-            ticksStalled++;
-            if (ticksStalled >= MAX_STALL_TICKS) {
-                state = CraftState.ABORTED;
-            }
-        }
-
-        return state;
-    }
-
-    /**
-     * Immediately aborts the craft (e.g., structure broken, block removed).
-     */
-    public void abort() {
-        this.state = CraftState.ABORTED;
-    }
-
-    // ========================================================================
-    // Progress queries
-    // ========================================================================
-
-    /**
-     * Gets the crafting progress as a fraction [0.0, 1.0].
-     */
-    public float getProgress() {
-        int total = getTotalCraftTicks();
-        if (total <= 0) return 1.0f;
-        return Math.min(1.0f, (float) ticksCrafted / total);
-    }
-
-    /**
-     * Gets the starlight accumulation progress [0.0, 1.0].
-     */
-    public float getStarlightProgress() {
-        double required = recipe.getStarlightRequired();
-        if (required <= 0) return 1.0f;
-        return (float) Math.min(1.0, starlightAccumulated / required);
-    }
-
-    /**
-     * Gets the total number of ticks this craft takes (with config multiplier).
-     */
-    public int getTotalCraftTicks() {
-        double multiplier = CommonConfig.CONFIG.altarCraftTimeMultiplier.get();
-        return Math.max(1, (int) (recipe.getCraftDuration() * multiplier));
-    }
-
-    /**
-     * Gets the starlight required per tick for smooth progress.
-     */
-    public double getStarlightPerTick() {
-        int total = getTotalCraftTicks();
-        if (total <= 0) return recipe.getStarlightRequired();
-        return recipe.getStarlightRequired() / total;
-    }
-
-    /**
-     * Gets the number of ticks elapsed.
-     */
-    public int getTicksCrafted() {
-        return ticksCrafted;
-    }
-
-    /**
-     * Gets the number of stalled ticks (no starlight).
-     */
-    public int getTicksStalled() {
-        return ticksStalled;
+    public SimpleAltarRecipe getRecipe() {
+        return recipe;
     }
 
     @Nonnull
@@ -197,96 +71,184 @@ public class ActiveSimpleAltarRecipe {
     }
 
     @Nonnull
-    public ResourceLocation getRecipeId() {
-        return recipeId;
+    public List<CraftingFocusStack> getFocusStacks() {
+        return Collections.unmodifiableList(focusStacks);
     }
 
-    @Nonnull
-    public SimpleAltarRecipe getRecipe() {
-        return recipe;
+    public int getTicksCrafting() {
+        return ticksCrafting;
+    }
+
+    public int getTotalCraftingTime() {
+        return totalCraftingTime;
+    }
+
+    public boolean isFinished() {
+        return ticksCrafting >= totalCraftingTime;
+    }
+
+    @Nullable
+    public ServerPlayer getCraftingPlayer(@Nonnull BlockEntityAltar altar) {
+        Level level = altar.getLevel();
+        MinecraftServer server = level == null ? null : level.getServer();
+        return server == null ? null : server.getPlayerList().getPlayer(craftingPlayer);
     }
 
     /**
-     * Gets the output ItemStack (only valid after completion).
+     * @param testRelayInputs whether the assigned relays have to hold their items as well
      */
-    @Nonnull
-    public ItemStack getOutputItem() {
-        return recipe.getOutput();
+    public boolean matches(@Nonnull BlockEntityAltar altar, boolean testRelayInputs) {
+        if (!recipe.matches(getCraftingPlayer(altar), altar, false)) {
+            return false;
+        }
+        List<WrappedIngredient> relayInputs = recipe.getRelayInputs();
+        for (CraftingFocusStack stack : focusStacks) {
+            BlockEntitySpectralRelay relay = altar.getRelay(stack.getRealPosition());
+            if (relay == null || stack.getStackIndex() >= relayInputs.size()) {
+                return false;
+            }
+            if (testRelayInputs && !relayInputs.get(stack.getStackIndex()).getIngredient().test(relay.getHeldItem())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
-     * Whether this craft is still running (not completed or aborted).
+     * Advances the craft by one tick.
+     *
+     * @return true if something other than the progress changed, so clients have to be told
      */
-    public boolean isActive() {
-        return state == CraftState.ACTIVE;
+    public boolean tick(@Nonnull BlockEntityAltar altar) {
+        CraftState previousState = state;
+        int assignedRelays = focusStacks.size();
+        state = doTick(altar);
+        return state != previousState || focusStacks.size() != assignedRelays;
     }
 
-    // ========================================================================
-    // NBT serialization
-    // ========================================================================
+    /** Progresses without checking anything, for the client between two updates from the server. */
+    public void tickClient() {
+        if (state == CraftState.ACTIVE && !isFinished()) {
+            ticksCrafting++;
+        }
+    }
 
     @Nonnull
-    public CompoundTag writeToNBT() {
+    private CraftState doTick(@Nonnull BlockEntityAltar altar) {
+        if (recipe instanceof AltarCraftingProgress progress
+                && !progress.tryProcess(altar, this, craftingData, ticksCrafting, totalCraftingTime)) {
+            return CraftState.WAITING;
+        }
+        if (isMissingRelayInput(altar)) {
+            return CraftState.WAITING;
+        }
+        ticksCrafting++;
+        return CraftState.ACTIVE;
+    }
+
+    private boolean isMissingRelayInput(@Nonnull BlockEntityAltar altar) {
+        List<WrappedIngredient> inputs = recipe.getRelayInputs();
+        if (inputs.isEmpty()) {
+            return false;
+        }
+        int firstInput = totalCraftingTime / 3;
+        int ticksPerInput = firstInput / inputs.size() + 1;
+        boolean missing = false;
+        for (int i = 0; i < inputs.size() && ticksCrafting >= firstInput + i * ticksPerInput; i++) {
+            CraftingFocusStack assigned = findOrAssignRelay(altar, i, inputs.get(i));
+            BlockEntitySpectralRelay relay = assigned == null ? null : altar.getRelay(assigned.getRealPosition());
+            missing |= relay == null || !inputs.get(i).getIngredient().test(relay.getHeldItem());
+        }
+        return missing;
+    }
+
+    @Nullable
+    private CraftingFocusStack findOrAssignRelay(@Nonnull BlockEntityAltar altar, int index,
+                                                 @Nonnull WrappedIngredient input) {
+        for (CraftingFocusStack stack : focusStacks) {
+            if (stack.getStackIndex() == index) {
+                return stack;
+            }
+        }
+        List<BlockPos> relays = altar.findNearbyRelays();
+        focusStacks.forEach(stack -> relays.remove(stack.getRealPosition()));
+        Level level = altar.getLevel();
+        if (relays.isEmpty() || level == null) {
+            return null;
+        }
+        CraftingFocusStack assigned = new CraftingFocusStack(index, input,
+                relays.get(level.random.nextInt(relays.size())));
+        focusStacks.add(assigned);
+        return assigned;
+    }
+
+    public void consumeInputs(@Nonnull BlockEntityAltar altar) {
+        for (int slot = 0; slot < SimpleAltarRecipe.GRID_SLOTS; slot++) {
+            consume(altar, altar.getInventory(), slot, recipe.getIngredients().get(slot));
+        }
+        for (CraftingFocusStack stack : focusStacks) {
+            BlockEntitySpectralRelay relay = altar.getRelay(stack.getRealPosition());
+            if (relay != null) {
+                consume(altar, relay.getInventory(), 0,
+                        recipe.getRelayInputs().get(stack.getStackIndex()).getIngredient());
+            }
+        }
+    }
+
+    private static void consume(@Nonnull BlockEntityAltar altar, @Nonnull TileInventory inventory, int slot,
+                                @Nonnull Ingredient ingredient) {
+        ItemStack stack = inventory.getStackInSlot(slot);
+        if (stack.isEmpty()) {
+            return;
+        }
+        if (ingredient instanceof FluidIngredient) {
+            FluidUtil.getFluidHandler(stack.copyWithCount(1)).ifPresent(handler -> {
+                handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE);
+                inventory.setStackInSlot(slot, handler.getContainer());
+            });
+        } else {
+            ItemUtils.decrementItem(() -> stack, result -> inventory.setStackInSlot(slot, result),
+                    altar::dropItemOnTop);
+        }
+    }
+
+    @Nonnull
+    public CompoundTag serialize() {
         CompoundTag tag = new CompoundTag();
-        tag.putString(TAG_RECIPE_ID, recipeId.toString());
-        tag.putInt(TAG_TICKS_CRAFTED, ticksCrafted);
-        tag.putDouble(TAG_STARLIGHT_ACCUMULATED, starlightAccumulated);
-        tag.putInt(TAG_TICKS_STALLED, ticksStalled);
-        tag.putString(TAG_STATE, state.name());
+        tag.putString("recipeToCraft", recipe.getId().toString());
+        tag.putUUID("playerCraftingUUID", craftingPlayer);
+        tag.putInt("ticksCrafting", ticksCrafting);
+        tag.putInt("totalCraftingTime", totalCraftingTime);
+        tag.putBoolean("waiting", state == CraftState.WAITING);
+        tag.put("craftingData", craftingData.copy());
+        ListTag stacks = new ListTag();
+        focusStacks.forEach(stack -> stacks.add(stack.serialize()));
+        tag.put("focusStacks", stacks);
         return tag;
     }
 
-    /**
-     * Reads an ActiveSimpleAltarRecipe from NBT.
-     * Requires the recipe to still be registered (returns null if recipe is gone).
-     *
-     * @param tag the saved NBT
-     * @param recipe the resolved recipe (looked up by caller from RecipeManager)
-     * @return the restored active recipe, or null if data is invalid
-     */
+    /** @return the craft, or null if its recipe doesn't exist anymore */
     @Nullable
-    public static ActiveSimpleAltarRecipe readFromNBT(@Nonnull CompoundTag tag,
-                                                       @Nullable SimpleAltarRecipe recipe) {
-        if (recipe == null) {
-            return null; // Recipe was removed (datapack change)
+    public static ActiveSimpleAltarRecipe deserialize(@Nonnull Level level, @Nonnull CompoundTag tag) {
+        ResourceLocation id = ResourceLocation.tryParse(tag.getString("recipeToCraft"));
+        if (id == null || !tag.hasUUID("playerCraftingUUID")
+                || !(level.getRecipeManager().byKey(id).orElse(null) instanceof SimpleAltarRecipe recipe)) {
+            return null;
         }
-        int ticksCrafted = tag.getInt(TAG_TICKS_CRAFTED);
-        double starlight = tag.getDouble(TAG_STARLIGHT_ACCUMULATED);
-        int stalled = tag.getInt(TAG_TICKS_STALLED);
-
-        CraftState state;
-        try {
-            state = CraftState.valueOf(tag.getString(TAG_STATE));
-        } catch (IllegalArgumentException e) {
-            state = CraftState.ABORTED;
+        ActiveSimpleAltarRecipe craft = new ActiveSimpleAltarRecipe(recipe, tag.getUUID("playerCraftingUUID"),
+                tag.getInt("totalCraftingTime"), tag.getCompound("craftingData"));
+        craft.ticksCrafting = tag.getInt("ticksCrafting");
+        craft.state = tag.getBoolean("waiting") ? CraftState.WAITING : CraftState.ACTIVE;
+        ListTag stacks = tag.getList("focusStacks", Tag.TAG_COMPOUND);
+        for (int i = 0; i < stacks.size(); i++) {
+            craft.focusStacks.add(new CraftingFocusStack(stacks.getCompound(i)));
         }
-
-        return new ActiveSimpleAltarRecipe(recipe, ticksCrafted, starlight, stalled, state);
+        return craft;
     }
 
-    /**
-     * Gets the recipe ID from a saved NBT tag without constructing the full object.
-     * Useful for recipe lookup before full deserialization.
-     */
-    @Nullable
-    public static ResourceLocation getRecipeIdFromNBT(@Nonnull CompoundTag tag) {
-        if (!tag.contains(TAG_RECIPE_ID)) return null;
-        return ResourceLocation.tryParse(tag.getString(TAG_RECIPE_ID));
-    }
-
-    // ========================================================================
-    // Craft state
-    // ========================================================================
-
-    /**
-     * State of an in-progress altar craft.
-     */
     public enum CraftState {
-        /** Craft is actively progressing. */
         ACTIVE,
-        /** Craft completed successfully — output ready. */
-        COMPLETED,
-        /** Craft was aborted (starlight starvation or structure break). */
-        ABORTED
+        /** The craft doesn't progress until the asked for relay inputs are there. */
+        WAITING
     }
 }

@@ -1,25 +1,34 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "attunement",
-  "craft_duration": 200,
-  "starlight_required": 600,
-  "output": {
-    "item": "astralsorcery:perk_seal",
-    "count": 3
+  "altar_type": 1,
+  "duration": 200,
+  "starlight": 200,
+  "pattern": [
+    "A___A",
+    "_____",
+    "_BCB_",
+    "_____",
+    "A___A"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:nocturnal_powder"
+    },
+    "B": {
+      "tag": "astralsorcery:stardust"
+    },
+    "C": {
+      "item": "astralsorcery:glass_lens"
+    }
   },
-  "inputs": [
-    {"item": "minecraft:honeycomb"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "minecraft:honeycomb"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "minecraft:honeycomb"},
-    {"item": "astralsorcery:stardust"},
-    {"item": "minecraft:honeycomb"},
-    {},
-    {},
-    {},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:perk_seal",
+      "count": 4
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

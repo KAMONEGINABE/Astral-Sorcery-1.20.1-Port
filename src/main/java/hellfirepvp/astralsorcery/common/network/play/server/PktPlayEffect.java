@@ -4,10 +4,13 @@
 package hellfirepvp.astralsorcery.common.network.play.server;
 
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -90,9 +93,14 @@ public class PktPlayEffect {
 
         switch (pkt.effectType) {
             case ALTAR_CRAFT_COMPLETE -> {
-                EffectHelper.flareStarlight(center);
-                EffectHelper.burstStarlight(center);
-                EffectHelper.orbitalStarlight(center, 1.2f);
+                boolean isChaining = pkt.auxData != 0;
+                if (level.getBlockEntity(pkt.position) instanceof BlockEntityAltar altar) {
+                    altar.playCraftFinishEffects(isChaining);
+                }
+                if (!isChaining) {
+                    level.playLocalSound(pkt.position, SoundsAS.ALTAR_CRAFT_FINISH.get(), SoundSource.BLOCKS,
+                            0.6F, 1F, false);
+                }
             }
             case ATTUNEMENT_COMPLETE -> {
                 EffectHelper.flareStarlight(center);

@@ -7,6 +7,7 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -169,8 +170,13 @@ public class ItemWand extends ItemAS implements IItemLinkingTool {
         InteractionResult linkResult = LinkHandler.handleInteraction(level, player, hand, stack, hit);
         if (linkResult.consumesAction()) return linkResult;
 
-        // Try shrine conversion
         BlockPos pos = hit.getBlockPos();
+        if (level.getBlockEntity(pos) instanceof BlockEntityAltar altar) {
+            altar.onWandInteract(player);
+            return InteractionResult.SUCCESS;
+        }
+
+        // Try shrine conversion
         if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
             return tryConvertToAltar(level, player, pos);
         }

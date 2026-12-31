@@ -1,6 +1,0 @@
-{
-  "type": "astralsorcery:block_transmutation",
-  "input": "minecraft:grass_block",
-  "output": "minecraft:mycelium",
-  "starlightRequired": 120
-}

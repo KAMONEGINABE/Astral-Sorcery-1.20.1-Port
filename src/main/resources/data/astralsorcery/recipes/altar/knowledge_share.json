@@ -1,25 +1,40 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "attunement",
-  "craft_duration": 300,
-  "starlight_required": 1400,
-  "output": {
-    "item": "astralsorcery:knowledge_share",
-    "count": 1
+  "altar_type": 1,
+  "duration": 200,
+  "starlight": 1400,
+  "pattern": [
+    "A___A",
+    "__C__",
+    "_DED_",
+    "__B__",
+    "A___A"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:illumination_powder"
+    },
+    "B": {
+      "tag": "forge:dyes/black"
+    },
+    "C": {
+      "tag": "forge:feathers"
+    },
+    "D": {
+      "tag": "astralsorcery:stardust"
+    },
+    "E": {
+      "item": "astralsorcery:parchment"
+    }
   },
-  "inputs": [
-    {"item": "astralsorcery:illumination_powder"},
-    {},
-    {"item": "astralsorcery:illumination_powder"},
-    {},
-    {"item": "astralsorcery:stardust"},
-    {},
-    {"item": "astralsorcery:illumination_powder"},
-    {},
-    {"item": "astralsorcery:illumination_powder"},
-    {"item": "minecraft:feather"},
-    {"item": "astralsorcery:parchment"},
-    {"item": "minecraft:black_dye"},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:knowledge_share",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

@@ -1,73 +1,80 @@
 package hellfirepvp.astralsorcery.common.crafting.recipe;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonSyntaxException;
 import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
+import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.crafting.helper.WrappedIngredient;
+import hellfirepvp.astralsorcery.common.crafting.recipe.altar.AltarRecipeTypeHandler;
+import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.lib.RecipeSerializersAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.common.crafting.CraftingHelper;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Altar Crafting recipe — the primary crafting mechanism of Astral Sorcery.
- * Supports all four altar tiers with varying grid sizes:
- * <ul>
- *   <li>Discovery: 3x3 grid (9 slots)</li>
- *   <li>Attunement: 5x5 cross (13 slots)</li>
- *   <li>Constellation: 5x5 full (21 slots)</li>
- *   <li>Radiance: 5x5 + outer ring (25 slots)</li>
- * </ul>
+ * Recipe for the crafting altar, read from the same JSON format the 1.16 mod uses.
  *
- * <p>1.16 -> 1.20 changes:
- * IRecipe -> Recipe, IRecipeSerializer -> RecipeSerializer,
- * IRecipeType -> RecipeType, RegistryAccess on assemble/getResultItem,
- * NonNullList for ingredients, IStringSerializable -> StringRepresentable</p>
+ * <p>Inputs always form a 5x5 grid. Lower altar tiers only offer part of its slots, see
+ * {@link BlockAltar.AltarType#hasSlot(int)}. The starlight is the level the altar has to hold,
+ * it is not used up. Relay inputs are asked for on spectral relays around the altar while crafting.</p>
  */
-public class SimpleAltarRecipe implements Recipe<Container> {
+public class SimpleAltarRecipe implements Recipe<Container>, GatedRecipe.Progression {
 
-    @Nonnull
+    public static final int GRID_SIZE = 5;
+    public static final int GRID_SLOTS = GRID_SIZE * GRID_SIZE;
+
     private final ResourceLocation id;
-    @Nonnull
     private final BlockAltar.AltarType altarType;
-    private final int craftDuration;
-    private final double starlightRequired;
-    @Nonnull
-    private final ItemStack output;
-    @Nonnull
+    private final int duration;
+    private final int starlight;
     private final NonNullList<Ingredient> inputs;
-    @Nullable
-    private final ResourceLocation focusConstellation;
 
-    public SimpleAltarRecipe(@Nonnull ResourceLocation id,
-                             @Nonnull BlockAltar.AltarType altarType,
-                             int craftDuration, double starlightRequired,
-                             @Nonnull ItemStack output,
-                             @Nonnull NonNullList<Ingredient> inputs,
-                             @Nullable ResourceLocation focusConstellation) {
+    private final List<ItemStack> outputs = new ArrayList<>();
+    private final List<WrappedIngredient> relayInputs = new ArrayList<>();
+    private final List<ResourceLocation> effects = new ArrayList<>();
+    @Nullable
+    private ResourceLocation focusConstellation = null;
+    @Nullable
+    private ResourceLocation customRecipeType = null;
+
+    public SimpleAltarRecipe(@Nonnull ResourceLocation id, @Nonnull BlockAltar.AltarType altarType,
+                             int duration, int starlight, @Nonnull NonNullList<Ingredient> inputs) {
         this.id = id;
         this.altarType = altarType;
-        this.craftDuration = craftDuration;
-        this.starlightRequired = starlightRequired;
-        this.output = output;
+        this.duration = duration;
+        this.starlight = starlight;
         this.inputs = inputs;
-        this.focusConstellation = focusConstellation;
+    }
+
+    /** Creates a recipe with the same base values, for the subclasses that change the result. */
+    protected SimpleAltarRecipe(@Nonnull SimpleAltarRecipe other) {
+        this(other.id, other.altarType, other.duration, other.starlight, other.inputs);
     }
 
     @Nonnull
@@ -76,32 +83,21 @@ public class SimpleAltarRecipe implements Recipe<Container> {
     }
 
     public int getCraftDuration() {
-        return craftDuration;
+        return duration;
     }
 
-    public double getStarlightRequired() {
-        return starlightRequired;
-    }
-
-    @Nonnull
-    public ItemStack getOutput() {
-        return output.copy();
-    }
-
-    /**
-     * Returns the crafted output(s) given the altar's current inventory.
-     * Called <em>before</em> inputs are consumed so subclasses can read ingredient stacks.
-     * Override to implement crystal-attribute manipulation, constellation copying, etc.
-     */
-    @Nonnull
-    public List<ItemStack> getOutputs(@Nonnull hellfirepvp.astralsorcery.common.tile.BlockEntityAltar altar) {
-        return Collections.singletonList(output.copy());
+    public int getStarlightRequired() {
+        return starlight;
     }
 
     @Nonnull
-    @Override
-    public NonNullList<Ingredient> getIngredients() {
-        return inputs;
+    public List<WrappedIngredient> getRelayInputs() {
+        return Collections.unmodifiableList(relayInputs);
+    }
+
+    @Nonnull
+    public List<ResourceLocation> getCraftingEffects() {
+        return Collections.unmodifiableList(effects);
     }
 
     @Nullable
@@ -109,169 +105,260 @@ public class SimpleAltarRecipe implements Recipe<Container> {
         return focusConstellation;
     }
 
-    /**
-     * Get the expected slot count for this recipe's altar tier.
-     */
-    public int getExpectedSlotCount() {
-        return switch (altarType) {
-            case DISCOVERY -> 9;
-            case ATTUNEMENT -> 13;
-            case CONSTELLATION -> 21;
-            case RADIANCE -> 25;
-        };
+    /** The first result, without anything that depends on the used ingredients. */
+    @Nonnull
+    public ItemStack getOutput() {
+        return outputs.isEmpty() ? ItemStack.EMPTY : outputs.get(0).copy();
     }
 
+    /** The result to show for the given altar contents. */
+    @Nonnull
+    public ItemStack getOutputForRender(@Nonnull Iterable<ItemStack> inventoryContents) {
+        return getOutput();
+    }
+
+    @Nonnull
+    public List<ItemStack> getOutputs(@Nonnull BlockEntityAltar altar) {
+        List<ItemStack> copies = new ArrayList<>();
+        outputs.forEach(stack -> copies.add(stack.copy()));
+        return copies;
+    }
+
+    public void onRecipeCompletion(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe craft) {}
+
     @Override
-    public boolean matches(@Nonnull Container inv, @Nonnull Level level) {
-        int slotCount = getExpectedSlotCount();
-        if (inv.getContainerSize() < slotCount) {
+    @Nonnull
+    public ProgressionTier getRequiredProgression() {
+        return altarType.getRequiredProgression();
+    }
+
+    public boolean matches(@Nullable Player crafter, @Nonnull BlockEntityAltar altar,
+                           boolean ignoreStarlightRequirement) {
+        if (crafter == null) {
             return false;
         }
-        for (int i = 0; i < slotCount; i++) {
-            Ingredient required = i < inputs.size() ? inputs.get(i) : Ingredient.EMPTY;
-            if (!required.test(inv.getItem(i))) {
+        boolean hasProgress = crafter.level().isClientSide()
+                ? hasProgressionClient() : hasProgressionServer(crafter);
+        if (!hasProgress || !altar.getAltarType().isAtLeast(altarType)) {
+            return false;
+        }
+        if (focusConstellation != null) {
+            IConstellation focus = altar.getFocusedConstellation();
+            if (focus == null || !focus.getRegistryName().equals(focusConstellation)) {
+                return false;
+            }
+        }
+        if (!ignoreStarlightRequirement && altar.getStoredStarlight() < starlight) {
+            return false;
+        }
+        return matchesGrid(altar.getInventory().toContainer());
+    }
+
+    private boolean matchesGrid(@Nonnull Container inv) {
+        if (inv.getContainerSize() < GRID_SLOTS) {
+            return false;
+        }
+        for (int slot = 0; slot < GRID_SLOTS; slot++) {
+            Ingredient required = inputs.get(slot);
+            ItemStack contained = inv.getItem(slot);
+            if (required == Ingredient.EMPTY ? !contained.isEmpty() : !required.test(contained)) {
                 return false;
             }
         }
         return true;
     }
 
-    @Nonnull
+    // ---- Subclass data ----
+
+    public void deserializeAdditionalJson(@Nonnull JsonObject options) {}
+
+    public void writeRecipeSync(@Nonnull FriendlyByteBuf buf) {}
+
+    public void readRecipeSync(@Nonnull FriendlyByteBuf buf) {}
+
+    // ---- Recipe ----
+
     @Override
+    public boolean matches(@Nonnull Container inv, @Nonnull Level level) {
+        return matchesGrid(inv);
+    }
+
+    @Override
+    @Nonnull
     public ItemStack assemble(@Nonnull Container inv, @Nonnull RegistryAccess access) {
-        return output.copy();
+        return getOutput();
     }
 
     @Override
     public boolean canCraftInDimensions(int width, int height) {
-        return width * height >= getExpectedSlotCount();
+        return width >= GRID_SIZE && height >= GRID_SIZE;
     }
 
-    @Nonnull
     @Override
+    @Nonnull
     public ItemStack getResultItem(@Nonnull RegistryAccess access) {
-        return output.copy();
+        return getOutput();
     }
 
-    @Nonnull
+    /** The 5x5 grid, with {@link Ingredient#EMPTY} in unused slots. */
     @Override
+    @Nonnull
+    public NonNullList<Ingredient> getIngredients() {
+        return inputs;
+    }
+
+    @Override
+    public boolean isSpecial() {
+        return true;
+    }
+
+    @Override
+    @Nonnull
     public ResourceLocation getId() {
         return id;
     }
 
-    @Nonnull
     @Override
+    @Nonnull
     public RecipeSerializer<?> getSerializer() {
         return RecipeSerializersAS.ALTAR.get();
     }
 
-    @Nonnull
     @Override
+    @Nonnull
     public RecipeType<?> getType() {
         return RecipeTypesAS.ALTAR.get();
     }
 
     public static class Serializer implements RecipeSerializer<SimpleAltarRecipe> {
 
-        @Nonnull
         @Override
+        @Nonnull
         public SimpleAltarRecipe fromJson(@Nonnull ResourceLocation id, @Nonnull JsonObject json) {
-            String typeStr = GsonHelper.getAsString(json, "altar_type");
-            BlockAltar.AltarType altarType;
-            try {
-                altarType = BlockAltar.AltarType.valueOf(typeStr.toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                throw new com.google.gson.JsonSyntaxException(
-                        "Unknown altar_type '" + typeStr + "'. Valid values: "
-                        + java.util.Arrays.toString(BlockAltar.AltarType.values()), e);
+            int tier = GsonHelper.getAsInt(json, "altar_type");
+            BlockAltar.AltarType[] types = BlockAltar.AltarType.values();
+            if (tier < 0 || tier >= types.length) {
+                throw new JsonSyntaxException("Unknown altar_type " + tier);
             }
+            SimpleAltarRecipe recipe = convert(new SimpleAltarRecipe(id, types[tier],
+                    GsonHelper.getAsInt(json, "duration"), GsonHelper.getAsInt(json, "starlight"),
+                    readGrid(types[tier], json)),
+                    json.has("recipe_class") ? readKey(json, "recipe_class") : null);
 
-            int duration = GsonHelper.getAsInt(json, "craft_duration", 100);
-            double starlight = GsonHelper.getAsFloat(json, "starlight_required", 200.0F);
-
-            ItemStack output = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "output"));
-
-            JsonArray inputsArr = GsonHelper.getAsJsonArray(json, "inputs");
-            int expectedSlots = slotCountForType(altarType);
-            NonNullList<Ingredient> inputs = NonNullList.withSize(expectedSlots, Ingredient.EMPTY);
-            for (int i = 0; i < Math.min(inputsArr.size(), expectedSlots); i++) {
-                if (!inputsArr.get(i).isJsonObject()
-                        || inputsArr.get(i).getAsJsonObject().entrySet().isEmpty()) {
-                    inputs.set(i, Ingredient.EMPTY);
-                } else {
-                    inputs.set(i, Ingredient.fromJson(inputsArr.get(i)));
-                }
+            for (JsonElement output : GsonHelper.getAsJsonArray(json, "output")) {
+                recipe.outputs.add(CraftingHelper.getItemStack(
+                        GsonHelper.convertToJsonObject(output, "output"), true));
             }
-
-            ResourceLocation constellation = json.has("focus_constellation")
-                    && !json.get("focus_constellation").isJsonNull()
-                    ? new ResourceLocation(GsonHelper.getAsString(json, "focus_constellation"))
-                    : null;
-
-            SimpleAltarRecipe recipe = new SimpleAltarRecipe(id, altarType, duration, starlight,
-                    output, inputs, constellation);
-            if (GsonHelper.getAsBoolean(json, "copy_crystal_properties", false)) {
-                return hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.NBTCopyRecipe.convertToThis(recipe);
+            recipe.deserializeAdditionalJson(GsonHelper.getAsJsonObject(json, "options", new JsonObject()));
+            if (json.has("focus_constellation")) {
+                recipe.focusConstellation = readKey(json, "focus_constellation");
+            }
+            for (JsonElement input : GsonHelper.getAsJsonArray(json, "relay_inputs", new JsonArray())) {
+                recipe.relayInputs.add(new WrappedIngredient(Ingredient.fromJson(input)));
+            }
+            for (JsonElement effect : GsonHelper.getAsJsonArray(json, "effects", new JsonArray())) {
+                recipe.effects.add(new ResourceLocation(effect.getAsString()));
             }
             return recipe;
         }
 
-        @Nullable
+        @Nonnull
+        private static ResourceLocation readKey(@Nonnull JsonObject json, @Nonnull String name) {
+            return new ResourceLocation(GsonHelper.getAsString(json, name));
+        }
+
+        @Nonnull
+        private static SimpleAltarRecipe convert(@Nonnull SimpleAltarRecipe base, @Nullable ResourceLocation type) {
+            if (type == null) {
+                return base;
+            }
+            SimpleAltarRecipe recipe = AltarRecipeTypeHandler.convert(base, type);
+            recipe.customRecipeType = type;
+            return recipe;
+        }
+
+        @Nonnull
+        private static NonNullList<Ingredient> readGrid(@Nonnull BlockAltar.AltarType type,
+                                                        @Nonnull JsonObject json) {
+            Map<Character, Ingredient> key = new HashMap<>();
+            for (Map.Entry<String, JsonElement> entry : GsonHelper.getAsJsonObject(json, "key").entrySet()) {
+                if (entry.getKey().length() != 1) {
+                    throw new JsonSyntaxException("Invalid key '" + entry.getKey() + "', must be one character");
+                }
+                key.put(entry.getKey().charAt(0), Ingredient.fromJson(entry.getValue()));
+            }
+
+            Set<Character> unused = new HashSet<>(key.keySet());
+            NonNullList<Ingredient> grid = NonNullList.withSize(GRID_SLOTS, Ingredient.EMPTY);
+            JsonArray pattern = GsonHelper.getAsJsonArray(json, "pattern");
+            for (int row = 0; row < pattern.size(); row++) {
+                String line = GsonHelper.convertToString(pattern.get(row), "pattern[" + row + "]");
+                if (row >= GRID_SIZE || line.length() > GRID_SIZE) {
+                    throw new JsonSyntaxException("Invalid pattern, 5x5 is the maximum");
+                }
+                for (int column = 0; column < line.length(); column++) {
+                    char symbol = line.charAt(column);
+                    if (symbol == '_' || symbol == '#' || symbol == ' ') {
+                        continue;
+                    }
+                    int slot = row * GRID_SIZE + column;
+                    Ingredient ingredient = key.get(symbol);
+                    if (ingredient == null) {
+                        throw new JsonSyntaxException("Pattern uses undefined key '" + symbol + "'");
+                    }
+                    if (!type.hasSlot(slot)) {
+                        throw new JsonSyntaxException("Altar type " + type + " has no slot " + slot);
+                    }
+                    unused.remove(symbol);
+                    grid.set(slot, ingredient);
+                }
+            }
+            if (key.isEmpty() || !unused.isEmpty()) {
+                throw new JsonSyntaxException("Pattern is empty or does not use the keys " + unused);
+            }
+            return grid;
+        }
+
         @Override
+        @Nonnull
         public SimpleAltarRecipe fromNetwork(@Nonnull ResourceLocation id, @Nonnull FriendlyByteBuf buf) {
-            BlockAltar.AltarType altarType = buf.readEnum(BlockAltar.AltarType.class);
+            BlockAltar.AltarType type = buf.readEnum(BlockAltar.AltarType.class);
             int duration = buf.readVarInt();
-            double starlight = buf.readDouble();
-            ItemStack output = buf.readItem();
-
-            int inputCount = buf.readVarInt();
-            NonNullList<Ingredient> inputs = NonNullList.withSize(inputCount, Ingredient.EMPTY);
-            for (int i = 0; i < inputCount; i++) {
-                inputs.set(i, Ingredient.fromNetwork(buf));
+            int starlight = buf.readVarInt();
+            NonNullList<Ingredient> grid = NonNullList.withSize(GRID_SLOTS, Ingredient.EMPTY);
+            int filled = buf.readVarInt();
+            for (int i = 0; i < filled; i++) {
+                grid.set(buf.readVarInt(), Ingredient.fromNetwork(buf));
             }
-
-            ResourceLocation constellation = buf.readBoolean() ? buf.readResourceLocation() : null;
-            boolean copyProperties = buf.readBoolean();
-            SimpleAltarRecipe recipe = new SimpleAltarRecipe(id, altarType, duration, starlight,
-                    output, inputs, constellation);
-            if (copyProperties) {
-                return hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.NBTCopyRecipe
-                        .convertToThis(recipe);
-            }
+            SimpleAltarRecipe recipe = convert(new SimpleAltarRecipe(id, type, duration, starlight, grid),
+                    buf.readNullable(FriendlyByteBuf::readResourceLocation));
+            recipe.outputs.addAll(buf.readList(FriendlyByteBuf::readItem));
+            recipe.focusConstellation = buf.readNullable(FriendlyByteBuf::readResourceLocation);
+            recipe.relayInputs.addAll(buf.readList(b -> new WrappedIngredient(Ingredient.fromNetwork(b))));
+            recipe.effects.addAll(buf.readList(FriendlyByteBuf::readResourceLocation));
+            recipe.readRecipeSync(buf);
             return recipe;
         }
 
         @Override
         public void toNetwork(@Nonnull FriendlyByteBuf buf, @Nonnull SimpleAltarRecipe recipe) {
             buf.writeEnum(recipe.altarType);
-            buf.writeVarInt(recipe.craftDuration);
-            buf.writeDouble(recipe.starlightRequired);
-            buf.writeItem(recipe.output);
-
-            buf.writeVarInt(recipe.inputs.size());
-            for (Ingredient ingredient : recipe.inputs) {
-                ingredient.toNetwork(buf);
+            buf.writeVarInt(recipe.duration);
+            buf.writeVarInt(recipe.starlight);
+            buf.writeVarInt((int) recipe.inputs.stream().filter(input -> input != Ingredient.EMPTY).count());
+            for (int slot = 0; slot < GRID_SLOTS; slot++) {
+                Ingredient input = recipe.inputs.get(slot);
+                if (input != Ingredient.EMPTY) {
+                    buf.writeVarInt(slot);
+                    input.toNetwork(buf);
+                }
             }
-
-            ResourceLocation fc = recipe.focusConstellation;
-            if (fc != null) {
-                buf.writeBoolean(true);
-                buf.writeResourceLocation(fc);
-            } else {
-                buf.writeBoolean(false);
-            }
-            // Preserve NBTCopyRecipe subtype across the network
-            buf.writeBoolean(recipe instanceof
-                    hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.NBTCopyRecipe);
-        }
-
-        private static int slotCountForType(@Nonnull BlockAltar.AltarType type) {
-            return switch (type) {
-                case DISCOVERY -> 9;
-                case ATTUNEMENT -> 13;
-                case CONSTELLATION -> 21;
-                case RADIANCE -> 25;
-            };
+            buf.writeNullable(recipe.customRecipeType, FriendlyByteBuf::writeResourceLocation);
+            buf.writeCollection(recipe.outputs, FriendlyByteBuf::writeItem);
+            buf.writeNullable(recipe.focusConstellation, FriendlyByteBuf::writeResourceLocation);
+            buf.writeCollection(recipe.relayInputs, (b, input) -> input.getIngredient().toNetwork(b));
+            buf.writeCollection(recipe.effects, FriendlyByteBuf::writeResourceLocation);
+            recipe.writeRecipeSync(buf);
         }
     }
 }

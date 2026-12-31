@@ -1,25 +1,37 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "attunement",
-  "craft_duration": 200,
-  "starlight_required": 600,
-  "output": {
-    "item": "astralsorcery:infused_glass",
-    "count": 1
+  "altar_type": 2,
+  "duration": 400,
+  "starlight": 2400,
+  "pattern": [
+    "A___A",
+    "A___A",
+    "_BCB_",
+    "A___A",
+    "A___A"
+  ],
+  "key": {
+    "A": {
+      "tag": "astralsorcery:stardust"
+    },
+    "B": {
+      "item": "astralsorcery:glass_lens"
+    },
+    "C": {
+      "tag": "astralsorcery:colored_lens"
+    }
   },
-  "inputs": [
-    {},
-    {"item": "astralsorcery:glass_lens"},
-    {},
-    {"item": "astralsorcery:stardust"},
-    {"item": "astralsorcery:rock_crystal"},
-    {"item": "astralsorcery:stardust"},
-    {},
-    {"item": "astralsorcery:aquamarine"},
-    {},
-    {"item": "minecraft:glass_pane"},
-    {},
-    {"item": "minecraft:glass_pane"},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:infused_glass",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_constellation_finish",
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:altar_default_sparkle",
+    "astralsorcery:built_in_effect_constellation_lines",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

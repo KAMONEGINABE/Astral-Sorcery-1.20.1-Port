@@ -224,7 +224,7 @@ public class CommonProxy {
                     hellfirepvp.astralsorcery.AstralSorcery.key("crystal"),
                     IngredientSerializersAS.CRYSTAL_SERIALIZER);
             net.minecraftforge.common.crafting.CraftingHelper.register(
-                    hellfirepvp.astralsorcery.AstralSorcery.key("fluid_ingredient"),
+                    hellfirepvp.astralsorcery.AstralSorcery.key("fluid"),
                     IngredientSerializersAS.FLUID_SERIALIZER);
             PerkAttributeTypesAS.init();
             PerkCustomModifiersAS.init();

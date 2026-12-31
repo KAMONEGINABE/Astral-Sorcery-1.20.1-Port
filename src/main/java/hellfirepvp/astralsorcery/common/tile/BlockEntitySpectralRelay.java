@@ -7,7 +7,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.tile;
 
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.ItemGlassLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
@@ -50,7 +50,7 @@ import java.util.Set;
  * contribution scales down linearly with distance to the neighbour.</p>
  *
  * <p>1.16 â†’ 1.20: TileEntityTick â†’ BlockEntityTick, CompoundNBT â†’ CompoundTag,
- * TileAltar â†’ BlockEntityAltar, AltarCollectionCategory â†’ altar.receiveStarlight(),
+ * TileAltar â†’ BlockEntityAltar, AltarCollectionCategory â†’ altar.collectStarlight(),
  * DayTimeHelper.getCurrentDaytimeDistribution â†’ CelestialHandler.getStarlightDistributionFactor(),
  * observerlib PatternBlockArray multiblock â†’ inline block-position check.</p>
  */
@@ -147,14 +147,14 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
                 (float) Math.pow(getBlockPos().getY() / 7.0F, 1.5F) / 60.0F, 0.0F, 1.0F);
         heightAmount = 0.7F + heightAmount * 0.3F;
 
-        // Daytime factor â€” less starlight during day (matches CelestialHandler distribution)
-        heightAmount *= CelestialHandler.getStarlightDistributionFactor(level);
+        // Daytime factor â€” less starlight during day
+        heightAmount *= DayTimeHelper.getCurrentDaytimeDistribution(level);
 
         // Proximity penalty
         heightAmount *= proximityMultiplier;
 
         if (heightAmount > 1E-4F) {
-            altar.receiveStarlight(heightAmount * BASE_STARLIGHT_RATE, null);
+            altar.collectStarlight(heightAmount * BASE_STARLIGHT_RATE, AltarCollectionCategory.RELAY);
         }
     }
 
@@ -253,6 +253,18 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
     // ========================================================================
     // Public API
     // ========================================================================
+
+    @Nonnull
+    public ItemStack getHeldItem() {
+        return inventory.getStackInSlot(0);
+    }
+
+    /** Swaps the held item, so relays also hold the items an altar craft asks for. */
+    public void setHeldItem(@Nonnull ItemStack stack) {
+        inventory.setStackInSlot(0, stack);
+        updateAltarPos();
+        updateRelayProximity();
+    }
 
     public boolean hasGlassLens() {
         return inventory.getStackInSlot(0).getItem() instanceof ItemGlassLens;
