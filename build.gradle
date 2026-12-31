@@ -31,7 +31,8 @@ minecraft {
 
             // Mixin refmap configuration (required for 1.20.1)
             property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', 'astralsorcery.refmap.json'
+            property 'mixin.env.refMapRemappingFile', file("${buildDir}/createSrgToMcp/output.srg").absolutePath
+            args '-mixin.config=astralsorcery.mixins.json'
 
             mods {
                 astralsorcery { source sourceSets.main }
@@ -44,7 +45,8 @@ minecraft {
             property 'forge.enabledGameTestNamespaces', mod_id
 
             property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', 'astralsorcery.refmap.json'
+            property 'mixin.env.refMapRemappingFile', file("${buildDir}/createSrgToMcp/output.srg").absolutePath
+            args '-mixin.config=astralsorcery.mixins.json'
 
             mods {
                 astralsorcery { source sourceSets.main }
@@ -61,7 +63,8 @@ minecraft {
                  '--existing', sourceSets.main.resources.srcDirs[0]
 
             property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', 'astralsorcery.refmap.json'
+            property 'mixin.env.refMapRemappingFile', file("${buildDir}/createSrgToMcp/output.srg").absolutePath
+            args '-mixin.config=astralsorcery.mixins.json'
 
             mods {
                 astralsorcery { source sourceSets.main }
@@ -86,7 +89,8 @@ minecraft {
             property 'forge.enabledGameTestNamespaces', mod_id
 
             property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', 'astralsorcery.refmap.json'
+            property 'mixin.env.refMapRemappingFile', file("${buildDir}/createSrgToMcp/output.srg").absolutePath
+            args '-mixin.config=astralsorcery.mixins.json'
 
             mods {
                 astralsorcery { source sourceSets.main }
@@ -104,7 +108,7 @@ minecraft {
             property 'astralsorcery.harness', 'true'
             property 'astralsorcery.harness.scenario', file('run/harness-scenario.json').absolutePath
             property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', 'astralsorcery.refmap.json'
+            property 'mixin.env.refMapRemappingFile', file("${buildDir}/createSrgToMcp/output.srg").absolutePath
 
             // Auto-load straight into the 'Test' save so the scenario has a world immediately.
             args '--quickPlaySingleplayer', 'Test'
@@ -203,6 +207,11 @@ tasks.named('compileJava', JavaCompile).configure {
         "-AmappingTypes=tsrg",
         "-AoutRefMapFile=${project.buildDir.canonicalPath}/classes/java/main/astralsorcery.refmap.json"
     ])
+}
+
+// Dev runs use official names, the refmap maps to SRG names: Mixin needs the mapping between them
+tasks.matching { it.name.startsWith('prepareRun') }.configureEach {
+    dependsOn 'createSrgToMcp'
 }
 
 // ── Checkstyle ────────────────────────────────────────────────────────────────

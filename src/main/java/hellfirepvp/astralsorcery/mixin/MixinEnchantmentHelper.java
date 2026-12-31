@@ -7,8 +7,10 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Mixin(EnchantmentHelper.class)
@@ -23,6 +25,16 @@ public class MixinEnchantmentHelper {
     private static void getEnhancedEnchantmentLevel(Enchantment enchantment, ItemStack stack,
                                                      CallbackInfoReturnable<Integer> cir) {
         cir.setReturnValue(DynamicEnchantmentHelper.getNewEnchantmentLevel(cir.getReturnValue(), enchantment, stack, null));
+    }
+
+    // Hooks the lookup used for damage bonuses, protection and other iterated effects
+    @Redirect(
+        method = "runIterationOnItem",
+        at = @At(value = "INVOKE",
+                target = "Lnet/minecraft/world/item/ItemStack;getAllEnchantments()Ljava/util/Map;", remap = false)
+    )
+    private static Map<Enchantment, Integer> applyIteratedEnhancedEnchantments(ItemStack stack) {
+        return DynamicEnchantmentHelper.addNewLevels(new LinkedHashMap<>(stack.getAllEnchantments()), stack);
     }
 
     // Hooks the full enchantment map lookup
