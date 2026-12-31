@@ -9,10 +9,7 @@ package hellfirepvp.astralsorcery.common.crafting.nojson.starlight;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
-import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.crystal.CrystalGenerator;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
-import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.item.ItemStardust;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
@@ -78,19 +75,7 @@ public class FormCelestialCrystalClusterRecipe extends LiquidStarlightRecipe {
         List<Entity> others = getEntitiesInBlock(level, at);
         others.remove(trigger);
         if (others.size() != 1) return false;
-        int purityThreshold = CommonConfig.CONFIG.celestialPurityThreshold.get();
-        boolean hasCrystal = others.stream()
-                .filter(e -> e instanceof ItemEntity)
-                .anyMatch(e -> {
-                    ItemStack stack = ((ItemEntity) e).getItem();
-                    if (!(stack.getItem() instanceof CrystalAttributeItem crystalItem)) return false;
-                    if (!(stack.getItem() instanceof ItemCrystalBase)) return false;
-                    CrystalAttributes attrs = crystalItem.getAttributes(stack);
-                    if (attrs == null) return purityThreshold == 0;
-                    CrystalProperties props = CrystalProperties.deriveFrom(attrs);
-                    return props.getPurity() >= purityThreshold;
-                });
-        return hasCrystal;
+        return others.get(0) instanceof ItemEntity other && other.getItem().getItem() instanceof ItemCrystalBase;
     }
 
     @Override
@@ -107,12 +92,13 @@ public class FormCelestialCrystalClusterRecipe extends LiquidStarlightRecipe {
         if (crystal == null) return;
 
         level.setBlock(at, BlocksAS.CELESTIAL_CRYSTAL_CLUSTER.get().defaultBlockState(), 3);
-        if (crystal.getItem() instanceof CrystalAttributeItem) {
+        if (crystal.getItem() instanceof CrystalAttributeItem crystalItem) {
             BlockEntityCelestialCrystals cluster = TileUtils.getTileAt(level, at,
                     BlockEntityCelestialCrystals.class, true);
             if (cluster != null) {
-                CrystalAttributes attr = CrystalGenerator.upgradeProperties(crystal);
-                cluster.setAttributes(attr);
+                ItemStack celestial = new ItemStack(ItemsAS.CELESTIAL_CRYSTAL.get());
+                crystalItem.setAttributes(celestial, crystalItem.getAttributes(crystal));
+                cluster.setAttributes(CrystalGenerator.upgradeProperties(celestial));
             }
         }
     }

@@ -56,7 +56,7 @@ public class MantleEffectVicio extends MantleEffect {
         if (player.getAbilities().instabuild) return;
         // If the new chest item is NOT a Vicio mantle, revoke any flight we granted
         if (!(event.getTo().getItem() instanceof ItemMantle mantle)
-                || !mantle.getConstellation().equals(ConstellationsAS.VICIO.getRegistryName())) {
+                || !ConstellationsAS.VICIO.getRegistryName().equals(mantle.getConstellation())) {
             if (player.getAbilities().mayfly) {
                 player.getAbilities().mayfly = false;
                 player.getAbilities().flying = false;
@@ -122,13 +122,12 @@ public class MantleEffectVicio extends MantleEffect {
 
         public VicioConfig() {
             super("vicio");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.vicio");
             chargeCost = b
                     .comment("Alignment charge consumed per second of active flight.")
                     .defineInRange("chargeCost", 100, 1, 500);
             b.pop();
-            b.build();
         }
     }
 }

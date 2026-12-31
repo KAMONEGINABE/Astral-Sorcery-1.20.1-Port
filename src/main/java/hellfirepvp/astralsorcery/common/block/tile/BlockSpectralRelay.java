@@ -1,10 +1,11 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
-import hellfirepvp.astralsorcery.common.item.ItemGlassLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -94,23 +95,23 @@ public class BlockSpectralRelay extends BlockEntityBlock {
         if (!(be instanceof BlockEntitySpectralRelay relay)) return InteractionResult.PASS;
 
         ItemStack inHand = player.getItemInHand(hand);
-        ItemStack inSlot = relay.getInventory().getStackInSlot(0);
+        ItemStack inSlot = relay.getHeldItem();
 
-        if (player.isShiftKeyDown()) {
-            if (!inSlot.isEmpty()) {
-                relay.getInventory().setStackInSlot(0, ItemStack.EMPTY);
-                if (!player.addItem(inSlot)) Block.popResource(level, pos, inSlot);
-                return InteractionResult.CONSUME;
-            }
-        } else if (inHand.getItem() instanceof ItemGlassLens && inSlot.isEmpty()) {
-            relay.getInventory().setStackInSlot(0, inHand.copyWithCount(1));
-            if (!player.isCreative()) inHand.shrink(1);
-            return InteractionResult.CONSUME;
-        } else if (inHand.isEmpty() && !inSlot.isEmpty()) {
-            relay.getInventory().setStackInSlot(0, ItemStack.EMPTY);
-            player.setItemInHand(hand, inSlot);
-            return InteractionResult.CONSUME;
+        if (!inHand.isEmpty() && !level.isEmptyBlock(pos.above())) {
+            return InteractionResult.PASS;
         }
-        return InteractionResult.PASS;
+        if (!inSlot.isEmpty()) {
+            relay.setHeldItem(ItemStack.EMPTY);
+            player.getInventory().placeItemBackInInventory(inSlot);
+        }
+        if (!inHand.isEmpty()) {
+            relay.setHeldItem(inHand.copyWithCount(1));
+            level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.2F,
+                    ((level.random.nextFloat() - level.random.nextFloat()) * 0.7F + 1.0F) * 2.0F);
+            if (!player.isCreative()) {
+                inHand.shrink(1);
+            }
+        }
+        return InteractionResult.CONSUME;
     }
 }

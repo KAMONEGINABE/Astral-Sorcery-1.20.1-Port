@@ -1,17 +1,12 @@
 package hellfirepvp.astralsorcery.common.data.research;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.advancement.AstralAdvancementTriggers;
 import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
-import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInfusionRecipe;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -123,23 +118,10 @@ public final class ResearchManager {
         sync(player);
     }
 
-    /**
-     * Called when the infuser finishes a recipe. Grants BASIC_CRAFT tier to the
-     * player that initiated the infusion and syncs in one packet.
-     */
-    public static void informCraftedInfuser(@Nonnull BlockEntityInfuser infuser,
-                                            @Nonnull ActiveLiquidInfusionRecipe recipe,
-                                            @Nonnull ItemStack crafted) {
-        Player player = recipe.tryGetCraftingPlayerServer();
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            net.minecraft.world.level.Level infuserLevel = infuser.getLevel();
-            AstralSorcery.log.warn("Infusion finished but initiating player not found. Tile: {} in {}",
-                    infuser.getBlockPos(), infuserLevel != null
-                            ? infuserLevel.dimension().location() : "unknown");
-            return;
-        }
-        grantTier(serverPlayer, ProgressionTier.BASIC_CRAFT);
-        sync(serverPlayer);
+    /** Called when the infuser finishes a recipe that the player started. */
+    public static void informCraftedInfuser(@Nonnull ServerPlayer player) {
+        grantTier(player, ProgressionTier.BASIC_CRAFT);
+        sync(player);
     }
 
     /**

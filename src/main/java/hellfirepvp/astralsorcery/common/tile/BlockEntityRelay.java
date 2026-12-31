@@ -113,7 +113,7 @@ public class BlockEntityRelay extends BlockEntityTick {
         double y = getBlockPos().getY();
         float heightFactor = Mth.clamp((float) Math.pow(y / 7.0, 1.5) / 60.0F, 0.0F, 1.0F);
         float daytimeFactor = CelestialHandler.getStarlightDistributionFactor(level);
-        altar.receiveStarlight((0.7F + heightFactor * 0.3F) * daytimeFactor * 45.0, null);
+        altar.collectStarlight((0.7F + heightFactor * 0.3F) * daytimeFactor * 45.0F, AltarCollectionCategory.RELAY);
 
         if (getTicksExisted() % 20 == 0) {
             PacketChannel.sendToAllTracking(

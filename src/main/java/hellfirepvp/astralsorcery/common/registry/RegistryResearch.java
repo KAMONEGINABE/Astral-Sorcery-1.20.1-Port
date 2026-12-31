@@ -87,11 +87,10 @@ public class RegistryResearch {
                 .addPage(text("CRAFTING_FOCUS_HINT.3"))
                 .register(ResearchProgression.RADIANCE);
 
-        // In the port mantles are split per-constellation; use MANTLE_AEVITAS as representative icon.
-        ResearchNode resMantle = new ResearchNode(ItemsAS.MANTLE_AEVITAS.get(), "ATT_CAPE", 1.25F, 2.5F)
+        ResearchNode resMantle = new ResearchNode(ItemsAS.MANTLE.get(), "ATT_CAPE", 1.25F, 2.5F)
                 .addPage(text("ATT_CAPE.1"))
-                .addPage(recipe(stack -> !stack.isEmpty() && stack.is(ItemsAS.MANTLE_AEVITAS.get().asItem())))
-                .addTomeLookup(ItemsAS.MANTLE_AEVITAS.get(), 1, ResearchProgression.RADIANCE)
+                .addPage(recipe(stack -> !stack.isEmpty() && stack.is(ItemsAS.MANTLE.get().asItem())))
+                .addTomeLookup(ItemsAS.MANTLE.get(), 1, ResearchProgression.RADIANCE)
                 .addPage(text("ATT_CAPE.3"))
                 .addPage(text("ATT_CAPE.4"))
                 .register(ResearchProgression.RADIANCE);

@@ -1,6 +1,0 @@
-{
-  "type": "astralsorcery:block_transmutation",
-  "input": "minecraft:stone",
-  "output": "minecraft:iron_ore",
-  "starlightRequired": 200
-}

@@ -1,19 +1,27 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "discovery",
-  "craft_duration": 100,
-  "starlight_required": 100,
-  "output": {
-    "item": "astralsorcery:marble_slab",
-    "count": 6
+  "altar_type": 0,
+  "duration": 40,
+  "starlight": 100,
+  "pattern": [
+    "_____",
+    "_____",
+    "_AAA_",
+    "_____",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:marble_raw"
+    }
   },
-  "inputs": [
-    {},
-    {},
-    {},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:marble_raw"},
-    {"item": "astralsorcery:marble_raw"},
-    {}, {}, {}
+  "output": [
+    {
+      "item": "astralsorcery:marble_slab",
+      "count": 6
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam"
   ]
 }

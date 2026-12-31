@@ -110,7 +110,7 @@ public class MantleEffectOctans extends MantleEffect {
 
         public OctansConfig() {
             super("octans");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.octans");
             healPerTick = b
                     .comment("Health healed per tick while the wearer's eyes are in water.")
@@ -119,7 +119,6 @@ public class MantleEffectOctans extends MantleEffect {
                     .comment("Alignment charge consumed per underwater block break speed boost.")
                     .defineInRange("chargeCostPerBreakSpeed", 30, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

@@ -30,8 +30,8 @@ import javax.annotation.Nullable;
  *   <li>Enhanced effect at night or under open sky</li>
  * </ul>
  *
- * <p>Mantles are created via liquid infusion of a diamond chestplate
- * with a specific constellation focus.</p>
+ * <p>An unattuned mantle is crafted first, and then attuned to a constellation
+ * at an altar focused on it.</p>
  *
  * <p>1.16 → 1.20: ArmorItem constructor signature changed. ArmorMaterial
  * is now an interface that must be implemented inline or as a class.
@@ -39,19 +39,19 @@ import javax.annotation.Nullable;
  */
 public class ItemMantle extends ArmorItem {
 
-    @Nonnull
+    @Nullable
     private final ResourceLocation constellation;
 
-    public ItemMantle(@Nonnull ResourceLocation constellation) {
+    public ItemMantle(@Nullable ResourceLocation constellation) {
         super(MantleArmorMaterial.INSTANCE, Type.CHESTPLATE,
                 new Properties().stacksTo(1).durability(528));
         this.constellation = constellation;
     }
 
     /**
-     * Returns the constellation this mantle is attuned to.
+     * Returns the constellation this mantle is attuned to, or null for a mantle that isn't attuned yet.
      */
-    @Nonnull
+    @Nullable
     public ResourceLocation getConstellation() {
         return constellation;
     }
@@ -70,7 +70,7 @@ public class ItemMantle extends ArmorItem {
         net.minecraft.world.item.ItemStack chest =
                 entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
         if (chest.isEmpty() || !(chest.getItem() instanceof ItemMantle mantle)) return null;
-        if (!mantle.constellation.equals(constellation.getRegistryName())) return null;
+        if (!constellation.getRegistryName().equals(mantle.constellation)) return null;
         return (T) MantleEffectRegistry.getEffect(constellation);
     }
 
@@ -78,8 +78,7 @@ public class ItemMantle extends ArmorItem {
     @Override
     public String getArmorTexture(ItemStack stack, Entity entity,
                                    EquipmentSlot slot, @Nullable String type) {
-        return AstralSorcery.MODID + ":textures/models/armor/mantle_" +
-                constellation.getPath() + ".png";
+        return AstralSorcery.MODID + ":textures/model/armor/mantle.png";
     }
 
     /**

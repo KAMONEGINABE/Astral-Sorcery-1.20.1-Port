@@ -1,81 +1,128 @@
 package hellfirepvp.astralsorcery.common.crafting.recipe;
 
 import com.google.gson.JsonObject;
-import hellfirepvp.astralsorcery.common.crafting.helper.RecipeHelper;
+import com.google.gson.JsonSyntaxException;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import hellfirepvp.astralsorcery.common.crafting.recipe.interaction.InteractionResult;
+import hellfirepvp.astralsorcery.common.crafting.recipe.interaction.InteractionResultRegistry;
+import hellfirepvp.astralsorcery.common.crafting.recipe.interaction.ResultDropItem;
 import hellfirepvp.astralsorcery.common.lib.RecipeSerializersAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
+import hellfirepvp.astralsorcery.common.crafting.helper.RecipeHelper;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.IFluidTank;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
- * Liquid Interaction recipe: two fluids meeting produce an item or block change.
- * Checked programmatically when fluids touch, not via recipe manager matching.
- *
- * <p>1.16 -> 1.20 changes: same as other recipes.</p>
+ * What happens when the liquids of two chalices meet. If several recipes match, one is picked by weight.
  */
 public class LiquidInteraction implements Recipe<Container> {
 
     @Nonnull
     private final ResourceLocation id;
     @Nonnull
-    private final FluidStack inputFluid1;
+    private final FluidStack reactant1;
     @Nonnull
-    private final FluidStack inputFluid2;
-    private final float weight;
+    private final FluidStack reactant2;
+    private final float chanceConsumeReactant1;
+    private final float chanceConsumeReactant2;
+    private final int weight;
     @Nonnull
-    private final ItemStack outputItem;
+    private final InteractionResult result;
 
-    public LiquidInteraction(@Nonnull ResourceLocation id, @Nonnull FluidStack inputFluid1,
-                             @Nonnull FluidStack inputFluid2, float weight,
-                             @Nonnull ItemStack outputItem) {
+    public LiquidInteraction(@Nonnull ResourceLocation id, @Nonnull FluidStack reactant1, float chanceConsumeReactant1,
+                             @Nonnull FluidStack reactant2, float chanceConsumeReactant2, int weight,
+                             @Nonnull InteractionResult result) {
         this.id = id;
-        this.inputFluid1 = inputFluid1;
-        this.inputFluid2 = inputFluid2;
+        this.reactant1 = reactant1;
+        this.chanceConsumeReactant1 = chanceConsumeReactant1;
+        this.reactant2 = reactant2;
+        this.chanceConsumeReactant2 = chanceConsumeReactant2;
         this.weight = weight;
-        this.outputItem = outputItem;
+        this.result = result;
     }
 
     @Nonnull
-    public FluidStack getInputFluid1() {
-        return inputFluid1.copy();
+    public FluidStack getReactant1() {
+        return reactant1.copy();
     }
 
     @Nonnull
-    public FluidStack getInputFluid2() {
-        return inputFluid2.copy();
+    public FluidStack getReactant2() {
+        return reactant2.copy();
     }
 
-    public float getWeight() {
+    public int getWeight() {
         return weight;
     }
 
     @Nonnull
-    public ItemStack getOutputItem() {
-        return outputItem.copy();
+    public InteractionResult getResult() {
+        return result;
     }
 
-    /**
-     * Check if the given fluid pair matches this interaction (order-independent).
-     */
-    public boolean matchesFluids(@Nonnull FluidStack fluid1, @Nonnull FluidStack fluid2) {
-        boolean direct = fluid1.getFluid() == inputFluid1.getFluid()
-                && fluid2.getFluid() == inputFluid2.getFluid();
-        boolean reverse = fluid1.getFluid() == inputFluid2.getFluid()
-                && fluid2.getFluid() == inputFluid1.getFluid();
-        return direct || reverse;
+    /** The item this drops, or nothing if it does something else. */
+    @Nonnull
+    public ItemStack getOutputItem() {
+        return result instanceof ResultDropItem drop ? drop.getOutput() : ItemStack.EMPTY;
+    }
+
+    public boolean matches(@Nonnull FluidStack fluid1, @Nonnull FluidStack fluid2) {
+        return matchesInOrder(fluid1, fluid2) || matchesInOrder(fluid2, fluid1);
+    }
+
+    /** Whether this uses the same liquids, no matter how much of them. */
+    public boolean hasSameReactants(@Nonnull LiquidInteraction other) {
+        return reactant1.isFluidEqual(other.reactant1) && reactant2.isFluidEqual(other.reactant2)
+                || reactant1.isFluidEqual(other.reactant2) && reactant2.isFluidEqual(other.reactant1);
+    }
+
+    private boolean matchesInOrder(@Nonnull FluidStack first, @Nonnull FluidStack second) {
+        return first.containsFluid(reactant1) && second.containsFluid(reactant2);
+    }
+
+    /** Uses up the liquids, each by its chance. The tanks have to match. */
+    public void consumeInputs(@Nonnull IFluidTank tank1, @Nonnull IFluidTank tank2, @Nonnull RandomSource random) {
+        boolean inOrder = matchesInOrder(tank1.getFluid(), tank2.getFluid());
+        if (random.nextFloat() < chanceConsumeReactant1) {
+            (inOrder ? tank1 : tank2).drain(reactant1, IFluidHandler.FluidAction.EXECUTE);
+        }
+        if (random.nextFloat() < chanceConsumeReactant2) {
+            (inOrder ? tank2 : tank1).drain(reactant2, IFluidHandler.FluidAction.EXECUTE);
+        }
+    }
+
+    @Nullable
+    public static LiquidInteraction pickRecipe(@Nonnull List<LiquidInteraction> recipes, @Nonnull RandomSource random) {
+        int total = recipes.stream().mapToInt(LiquidInteraction::getWeight).sum();
+        if (total <= 0) {
+            return null;
+        }
+        int roll = random.nextInt(total);
+        for (LiquidInteraction recipe : recipes) {
+            roll -= recipe.getWeight();
+            if (roll < 0) {
+                return recipe;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -86,7 +133,7 @@ public class LiquidInteraction implements Recipe<Container> {
     @Nonnull
     @Override
     public ItemStack assemble(@Nonnull Container inv, @Nonnull RegistryAccess access) {
-        return outputItem.copy();
+        return getOutputItem();
     }
 
     @Override
@@ -97,7 +144,7 @@ public class LiquidInteraction implements Recipe<Container> {
     @Nonnull
     @Override
     public ItemStack getResultItem(@Nonnull RegistryAccess access) {
-        return outputItem.copy();
+        return getOutputItem();
     }
 
     @Nonnull
@@ -118,36 +165,65 @@ public class LiquidInteraction implements Recipe<Container> {
         return RecipeTypesAS.LIQUID_INTERACTION.get();
     }
 
+    /** Reads and syncs the recipes. */
     public static class Serializer implements RecipeSerializer<LiquidInteraction> {
 
         @Nonnull
         @Override
         public LiquidInteraction fromJson(@Nonnull ResourceLocation id, @Nonnull JsonObject json) {
-            FluidStack fluid1 = RecipeHelper.readFluidStack(GsonHelper.getAsJsonObject(json, "fluid1"));
-            FluidStack fluid2 = RecipeHelper.readFluidStack(GsonHelper.getAsJsonObject(json, "fluid2"));
-            float weight = GsonHelper.getAsFloat(json, "weight", 1.0F);
-            ItemStack output = json.has("output")
-                    ? ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "output"))
-                    : ItemStack.EMPTY;
-            return new LiquidInteraction(id, fluid1, fluid2, weight, output);
+            JsonObject resultJson = GsonHelper.getAsJsonObject(json, "result");
+            ResourceLocation resultKey = new ResourceLocation(GsonHelper.getAsString(resultJson, "id"));
+            InteractionResult result = InteractionResultRegistry.create(resultKey);
+            if (result == null) {
+                throw new JsonSyntaxException("Unknown result type: " + resultKey + "; expected one of "
+                        + String.join(", ", InteractionResultRegistry.getKeysAsStrings()));
+            }
+            result.read(GsonHelper.getAsJsonObject(resultJson, "data"));
+            return new LiquidInteraction(id,
+                    readReactant(json, "reactant1"), GsonHelper.getAsFloat(json, "chanceConsumeReactant1"),
+                    readReactant(json, "reactant2"), GsonHelper.getAsFloat(json, "chanceConsumeReactant2"),
+                    GsonHelper.getAsInt(json, "weight"), result);
+        }
+
+        @Nonnull
+        private static FluidStack readReactant(@Nonnull JsonObject json, @Nonnull String key) {
+            CompoundTag tag = null;
+            if (json.has(key + "Tag")) {
+                String tagString = GsonHelper.getAsString(json, key + "Tag");
+                try {
+                    tag = TagParser.parseTag(tagString);
+                } catch (CommandSyntaxException e) {
+                    throw new JsonSyntaxException("Invalid tag: " + tagString, e);
+                }
+            }
+            return new FluidStack(RecipeHelper.readFluid(json, key), GsonHelper.getAsInt(json, key + "Amount"), tag);
         }
 
         @Nullable
         @Override
         public LiquidInteraction fromNetwork(@Nonnull ResourceLocation id, @Nonnull FriendlyByteBuf buf) {
-            FluidStack fluid1 = RecipeHelper.readFluidStackFromNetwork(buf);
-            FluidStack fluid2 = RecipeHelper.readFluidStackFromNetwork(buf);
-            float weight = buf.readFloat();
-            ItemStack output = buf.readItem();
-            return new LiquidInteraction(id, fluid1, fluid2, weight, output);
+            FluidStack reactant1 = buf.readFluidStack();
+            FluidStack reactant2 = buf.readFluidStack();
+            float chance1 = buf.readFloat();
+            float chance2 = buf.readFloat();
+            int weight = buf.readVarInt();
+            InteractionResult result = InteractionResultRegistry.create(buf.readResourceLocation());
+            if (result == null) {
+                return null;
+            }
+            result.read(buf);
+            return new LiquidInteraction(id, reactant1, chance1, reactant2, chance2, weight, result);
         }
 
         @Override
         public void toNetwork(@Nonnull FriendlyByteBuf buf, @Nonnull LiquidInteraction recipe) {
-            RecipeHelper.writeFluidStack(buf, recipe.inputFluid1);
-            RecipeHelper.writeFluidStack(buf, recipe.inputFluid2);
-            buf.writeFloat(recipe.weight);
-            buf.writeItem(recipe.outputItem);
+            buf.writeFluidStack(recipe.reactant1);
+            buf.writeFluidStack(recipe.reactant2);
+            buf.writeFloat(recipe.chanceConsumeReactant1);
+            buf.writeFloat(recipe.chanceConsumeReactant2);
+            buf.writeVarInt(recipe.weight);
+            buf.writeResourceLocation(recipe.result.getId());
+            recipe.result.write(buf);
         }
     }
 }

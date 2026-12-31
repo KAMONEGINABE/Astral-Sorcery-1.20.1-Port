@@ -1,160 +1,95 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.client.render.tile;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
-import hellfirepvp.astralsorcery.client.util.RenderingUtils;
-import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
-import hellfirepvp.astralsorcery.client.crafting.effect.altar.AltarRecipeEffect;
+import com.mojang.math.Axis;
 import hellfirepvp.astralsorcery.client.crafting.effect.altar.AltarRecipeEffects;
+import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
+import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
+import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
+import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 
 /**
- * Block entity renderer for all altar tiers (discovery, attunement,
- * constellation, radiance).
- *
- * <p>Renders:
- * <ul>
- *   <li>Floating item above the altar (current recipe output preview)</li>
- *   <li>Starlight collection beam (vertical pillar when active)</li>
- *   <li>Halo/glow effect at the altar surface</li>
- *   <li>Particle orbits during crafting</li>
- *   <li>Constellation focus overlay (constellation tier+)</li>
- * </ul>
- *
- * <p>1.16 → 1.20:
- * {@code TileEntityRenderer<T>} → {@code BlockEntityRenderer<T>}.
- * Constructor takes {@code BlockEntityRendererProvider.Context}.
- * {@code MatrixStack} → {@code PoseStack}.</p>
+ * Renders the effects of the running craft. The radiance altar also shows its focused constellation
+ * on the ground and has a star floating above it.
  */
 @OnlyIn(Dist.CLIENT)
 public class RenderAltar implements BlockEntityRenderer<BlockEntityAltar> {
+
+    private static final Color STAR_COLOR = new Color(0x00, 0xDD, 0xFF);
+    private static final int RELAY_INPUT_RAYS = 60;
+    private static final int GROUND_PULSE_TICKS = 3000;
 
     public RenderAltar(@Nonnull BlockEntityRendererProvider.Context context) {
     }
 
     @Override
-    public void render(@Nonnull BlockEntityAltar altar,
-                        float partialTick,
-                        @Nonnull PoseStack poseStack,
-                        @Nonnull MultiBufferSource bufferSource,
-                        int packedLight,
-                        int packedOverlay) {
-        poseStack.pushPose();
-
-        // Center on block
-        poseStack.translate(0.5, 0.0, 0.5);
-
-        renderStarlightBeam(altar, partialTick, poseStack, bufferSource);
-        renderHaloGlow(altar, partialTick, poseStack, bufferSource);
-
-        poseStack.popPose();
-
-        if (altar.isCrafting()) {
-            AltarRecipeEffect effect = AltarRecipeEffects.getDefaultEffect(altar.getAltarType());
-            if (effect != null) {
-                effect.onRender(altar, ActiveSimpleAltarRecipe.CraftState.ACTIVE,
-                        poseStack, bufferSource, partialTick, packedLight);
-            }
+    public void render(@Nonnull BlockEntityAltar altar, float partialTick, @Nonnull PoseStack poseStack,
+                       @Nonnull MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        ActiveSimpleAltarRecipe craft = altar.getActiveRecipe();
+        if (craft != null) {
+            AltarRecipeEffects.getEffects(craft.getRecipe()).forEach(effect ->
+                    effect.onRender(altar, craft.getState(), poseStack, bufferSource, partialTick, packedLight));
+        }
+        if (altar.getAltarType() == BlockAltar.AltarType.RADIANCE) {
+            renderFocusOnGround(altar, poseStack, bufferSource);
+            renderStar(altar, partialTick, poseStack, bufferSource);
         }
     }
 
-    /**
-     * Render the vertical starlight collection beam above the altar.
-     */
-    private void renderStarlightBeam(@Nonnull BlockEntityAltar altar,
-                                      float partialTick,
-                                      @Nonnull PoseStack poseStack,
-                                      @Nonnull MultiBufferSource bufferSource) {
-        float starlightStored = altar.getStarlightStored();
-        float starlightCapacity = altar.getStarlightCapacity();
-        if (starlightStored <= 0 || starlightCapacity <= 0) return;
+    private void renderFocusOnGround(@Nonnull BlockEntityAltar altar, @Nonnull PoseStack poseStack,
+                                     @Nonnull MultiBufferSource bufferSource) {
+        IConstellation focus = altar.getFocusedConstellation();
+        Level level = altar.getLevel();
+        if (focus == null || level == null) return;
 
-        float fillRatio = Math.min(1.0f, starlightStored / starlightCapacity);
-        float beamAlpha = 0.3f + fillRatio * 0.5f;
-        float beamHeight = 2.0f + fillRatio * 6.0f;
-
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_LIGHTBEAM);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float width = 0.15f;
-
-        // Front face
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f, -width, 0.6f, 0.7f, 1.0f, beamAlpha, 0, 0);
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f + beamHeight, -width, 0.6f, 0.7f, 1.0f, 0, 0, 1);
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f + beamHeight, -width, 0.6f, 0.7f, 1.0f, 0, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f, -width, 0.6f, 0.7f, 1.0f, beamAlpha, 1, 0);
-
-        // Back face
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f, width, 0.6f, 0.7f, 1.0f, beamAlpha, 0, 0);
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f + beamHeight, width, 0.6f, 0.7f, 1.0f, 0, 0, 1);
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f + beamHeight, width, 0.6f, 0.7f, 1.0f, 0, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f, width, 0.6f, 0.7f, 1.0f, beamAlpha, 1, 0);
-
-        // Right face
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f, -width, 0.6f, 0.7f, 1.0f, beamAlpha, 0, 0);
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f + beamHeight, -width, 0.6f, 0.7f, 1.0f, 0, 0, 1);
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f + beamHeight, width, 0.6f, 0.7f, 1.0f, 0, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, width, 1.0f, width, 0.6f, 0.7f, 1.0f, beamAlpha, 1, 0);
-
-        // Left face
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f, width, 0.6f, 0.7f, 1.0f, beamAlpha, 0, 0);
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f + beamHeight, width, 0.6f, 0.7f, 1.0f, 0, 0, 1);
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f + beamHeight, -width, 0.6f, 0.7f, 1.0f, 0, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, -width, 1.0f, -width, 0.6f, 0.7f, 1.0f, beamAlpha, 1, 0);
+        float halfPulse = GROUND_PULSE_TICKS / 2F;
+        float pulse = 1F - Math.abs(halfPulse - altar.getTicksExisted() % GROUND_PULSE_TICKS) / halfPulse;
+        float size = 2F * (5.5F + pulse * 1.3F);
+        poseStack.pushPose();
+        poseStack.translate(0.5, 0.03, 0.5);
+        poseStack.mulPose(Axis.XP.rotationDegrees(90F));
+        RenderingConstellationUtils.renderConstellation(bufferSource, poseStack, focus, -size / 2F, -size / 2F,
+                size / IConstellation.STAR_GRID_WIDTH_HEIGHT,
+                0.1F + DayTimeHelper.getCurrentDaytimeDistribution(level) * 0.6F, focus.getConstellationColor());
+        poseStack.popPose();
     }
 
-    /**
-     * Render the halo glow effect on the altar surface.
-     */
-    private void renderHaloGlow(@Nonnull BlockEntityAltar altar,
-                                 float partialTick,
-                                 @Nonnull PoseStack poseStack,
-                                 @Nonnull MultiBufferSource bufferSource) {
-        float starlightStored = altar.getStarlightStored();
-        if (starlightStored <= 0) return;
-
-        float starlightCapacity = altar.getStarlightCapacity();
-        float fillRatio = starlightCapacity > 0
-                ? Math.min(1.0f, starlightStored / starlightCapacity)
-                : 0;
-        float haloAlpha = 0.15f + fillRatio * 0.3f;
-
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_HALO);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float size = 0.8f + fillRatio * 0.4f;
-
-        // Horizontal quad just above the altar surface
-        RenderingUtils.vertex(buffer, matrix, -size, 1.02f, -size, 0.5f, 0.6f, 1.0f, haloAlpha, 0, 0);
-        RenderingUtils.vertex(buffer, matrix, -size, 1.02f, size, 0.5f, 0.6f, 1.0f, haloAlpha, 0, 1);
-        RenderingUtils.vertex(buffer, matrix, size, 1.02f, size, 0.5f, 0.6f, 1.0f, haloAlpha, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, size, 1.02f, -size, 0.5f, 0.6f, 1.0f, haloAlpha, 1, 0);
+    private void renderStar(@Nonnull BlockEntityAltar altar, float partialTick, @Nonnull PoseStack poseStack,
+                            @Nonnull MultiBufferSource bufferSource) {
+        long seed = altar.getBlockPos().asLong();
+        poseStack.pushPose();
+        poseStack.translate(0.5, 4.5, 0.5);
+        ActiveSimpleAltarRecipe craft = altar.getActiveRecipe();
+        int relayInputs = craft == null ? 0 : craft.getRecipe().getRelayInputs().size();
+        if (relayInputs > 0) {
+            for (int i = 0; i < relayInputs; i++) {
+                RenderingDrawUtils.renderLightRayFan(poseStack, bufferSource, STAR_COLOR, seed + i * 20817L,
+                        partialTick, 20F, RELAY_INPUT_RAYS / relayInputs);
+            }
+        } else {
+            RenderingDrawUtils.renderLightRayFan(poseStack, bufferSource, Color.WHITE, seed * 31L, partialTick, 15F, 35);
+            RenderingDrawUtils.renderLightRayFan(poseStack, bufferSource, STAR_COLOR, seed * 16L, partialTick, 10F, 25);
+        }
+        if (craft != null) {
+            RenderingDrawUtils.renderLightRayFan(poseStack, bufferSource, Color.WHITE, seed * 17L, partialTick, 10F, 10);
+        }
+        poseStack.popPose();
     }
 
     @Override
     public boolean shouldRenderOffScreen(@Nonnull BlockEntityAltar altar) {
-        // Beam extends well above the block
         return true;
-    }
-
-    @Override
-    public int getViewDistance() {
-        return 128;
     }
 }

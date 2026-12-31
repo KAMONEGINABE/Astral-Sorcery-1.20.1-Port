@@ -111,7 +111,7 @@ public class MantleEffectDiscidia extends MantleEffect {
 
         public DiscidiaConfig() {
             super("discidia");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.discidia");
             damageMultiplier = b
                     .comment("Multiplier applied to the last damage received when echoing as a bonus attack.")
@@ -120,7 +120,6 @@ public class MantleEffectDiscidia extends MantleEffect {
                     .comment("Alignment charge consumed per echo attack.")
                     .defineInRange("chargeCostPerAttack", 100, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

@@ -133,7 +133,7 @@ public class MantleEffectLucerna extends MantleEffect {
 
         public LucernaConfig() {
             super("lucerna");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.lucerna");
             range = b
                     .comment("Maximum range in blocks for entity/block highlighting.")
@@ -145,7 +145,6 @@ public class MantleEffectLucerna extends MantleEffect {
                     .comment("Whether containers in range should be highlighted.")
                     .define("findChests", true);
             b.pop();
-            b.build();
         }
     }
 }

@@ -84,7 +84,7 @@ public class MantleEffectFornax extends MantleEffect {
 
         public FornaxConfig() {
             super("fornax");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.fornax");
             damageReductionInFire = b
                     .comment("Multiplier applied to fire damage taken (< 1 = reduction).")
@@ -96,7 +96,6 @@ public class MantleEffectFornax extends MantleEffect {
                     .comment("Fraction of incoming fire damage converted to healing.")
                     .defineInRange("healPercentFromFireDamage", 0.6, 0.0, 3.0);
             b.pop();
-            b.build();
         }
     }
 }

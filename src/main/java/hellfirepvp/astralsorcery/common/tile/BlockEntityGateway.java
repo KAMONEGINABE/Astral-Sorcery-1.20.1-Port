@@ -5,10 +5,8 @@ import hellfirepvp.astralsorcery.common.data.world.GatewayHandler;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.block.Block;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
+import hellfirepvp.astralsorcery.common.lib.TagsAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -129,9 +127,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         super.setRemoved();
     }
 
-    private static final TagKey<Block> MARBLE_BLOCKS =
-            BlockTags.create(new ResourceLocation(AstralSorcery.MODID, "marble_blocks"));
-
     /**
      * Validates the gateway multiblock structure.
      * Requires open sky and 4 AS marble blocks at cardinal positions.
@@ -154,7 +149,7 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         };
 
         for (BlockPos pillar : pillarPositions) {
-            if (!level.getBlockState(pillar).is(MARBLE_BLOCKS)) {
+            if (!level.getBlockState(pillar).is(TagsAS.Blocks.MARBLE)) {
                 return false;
             }
         }

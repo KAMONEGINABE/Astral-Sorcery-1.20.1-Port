@@ -16,8 +16,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
@@ -46,51 +44,17 @@ public final class RecipeHelper {
 
     private RecipeHelper() {}
 
-    // ---- FluidStack JSON ----
+    // ---- Fluid JSON ----
 
-    /**
-     * Reads a {@link FluidStack} from a JSON object containing "fluid" and optional "amount" keys.
-     *
-     * <p>Expected format: {@code {"fluid": "modid:fluid_name", "amount": 1000}}.
-     * If "amount" is absent, defaults to {@link FluidType#BUCKET_VOLUME} (1000 mB).</p>
-     *
-     * @param json the JSON object to read from
-     * @return the deserialized FluidStack, never null
-     * @throws JsonSyntaxException if the "fluid" key is missing or the fluid is unknown
-     */
     @Nonnull
-    public static FluidStack readFluidStack(@Nonnull JsonObject json) {
-        String fluidName = GsonHelper.getAsString(json, "fluid");
-        ResourceLocation fluidKey = new ResourceLocation(fluidName);
-        Fluid fluid = ForgeRegistries.FLUIDS.getValue(fluidKey);
+    public static Fluid readFluid(@Nonnull JsonObject json, @Nonnull String key) {
+        String fluidName = GsonHelper.getAsString(json, key);
+        ResourceLocation fluidKey = ResourceLocation.tryParse(fluidName);
+        Fluid fluid = fluidKey == null ? null : ForgeRegistries.FLUIDS.getValue(fluidKey);
         if (fluid == null || fluid == Fluids.EMPTY) {
             throw new JsonSyntaxException("Unknown fluid: " + fluidName);
         }
-        int amount = GsonHelper.getAsInt(json, "amount", FluidType.BUCKET_VOLUME);
-        return new FluidStack(fluid, amount);
-    }
-
-    // ---- FluidStack network ----
-
-    /**
-     * Writes a {@link FluidStack} to a network buffer using Forge's built-in serialization.
-     *
-     * @param buf   the buffer to write to
-     * @param stack the FluidStack to serialize
-     */
-    public static void writeFluidStack(@Nonnull FriendlyByteBuf buf, @Nonnull FluidStack stack) {
-        stack.writeToPacket(buf);
-    }
-
-    /**
-     * Reads a {@link FluidStack} from a network buffer using Forge's built-in deserialization.
-     *
-     * @param buf the buffer to read from
-     * @return the deserialized FluidStack
-     */
-    @Nonnull
-    public static FluidStack readFluidStackFromNetwork(@Nonnull FriendlyByteBuf buf) {
-        return FluidStack.readFromPacket(buf);
+        return fluid;
     }
 
     // ---- BlockState JSON ----

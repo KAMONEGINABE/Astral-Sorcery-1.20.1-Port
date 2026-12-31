@@ -7,17 +7,17 @@ import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.crafting.helper.WrappedIngredient;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.data.research.ResearchNode;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraft.core.NonNullList;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,7 +31,8 @@ import java.util.List;
 @OnlyIn(Dist.CLIENT)
 public class RenderPageAltarRecipe extends RenderPageRecipeTemplate {
 
-    private static final int GRID_SIZE = 3;
+    private static final int RELAY_CIRCLE_TICKS = 3000;
+    private static final int RELAY_CIRCLE_RADIUS = 75;
 
     private final SimpleAltarRecipe recipe;
     private final AbstractRenderableTexture gridTexture;
@@ -58,7 +59,7 @@ public class RenderPageAltarRecipe extends RenderPageRecipeTemplate {
         renderRecipeGrid(graphics, ox, oy, gridTexture);
 
         // Output item — centered above the grid
-        renderOutput(graphics, ox + 78, oy + 25, 1.4f, recipe.getOutput());
+        renderOutput(graphics, ox + 78, oy + 25, 1.4f, recipe.getOutputForRender(List.of()));
 
         // Required focus constellation overlay
         ResourceLocation focusKey = recipe.getFocusConstellation();
@@ -72,45 +73,41 @@ public class RenderPageAltarRecipe extends RenderPageRecipeTemplate {
             }
         }
 
-        // Input ingredients in 3×3 grid
-        NonNullList<Ingredient> inputs = recipe.getIngredients();
-        int expectedSlots = recipe.getExpectedSlotCount();
-        int cols = Math.min(GRID_SIZE, expectedSlots);
-        int rows = (expectedSlots + cols - 1) / cols;
-
-        float startX = ox + 30;
-        float startY = oy + 78;
-        for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < cols; col++) {
-                int idx = col + row * cols;
-                if (idx >= inputs.size()) break;
-                Ingredient ing = inputs.get(idx);
-                if (ing.isEmpty()) continue;
-                renderIngredientAt(graphics, startX + col * 25, startY + row * 25, 1.1f, idx * 20L, ing);
+        for (int slot = 0; slot < SimpleAltarRecipe.GRID_SLOTS; slot++) {
+            if (recipe.getAltarType().hasSlot(slot)) {
+                int column = slot % SimpleAltarRecipe.GRID_SIZE;
+                int row = slot / SimpleAltarRecipe.GRID_SIZE;
+                renderIngredientAt(graphics, ox + 30 + column * 25F,
+                        oy + 78 + row * 25F, 1.1f, slot * 20L,
+                        recipe.getIngredients().get(slot));
             }
+        }
+        renderRelayInputs(graphics, ox + 80, oy + 128);
+    }
+
+    /** The inputs for the spectral relays slowly circle around the grid. */
+    private void renderRelayInputs(GuiGraphics graphics, int centerX, int centerY) {
+        List<WrappedIngredient> inputs = recipe.getRelayInputs();
+        double turn = ClientScheduler.getClientTick() % RELAY_CIRCLE_TICKS / (double) RELAY_CIRCLE_TICKS;
+        for (int i = 0; i < inputs.size(); i++) {
+            double angle = (turn + i / (double) inputs.size()) * 2 * Math.PI + Math.PI;
+            renderIngredientAt(graphics, (float) (centerX + Math.sin(angle) * RELAY_CIRCLE_RADIUS),
+                    (float) (centerY + Math.cos(angle) * RELAY_CIRCLE_RADIUS), 1F, i * 20L,
+                    inputs.get(i).getIngredient());
         }
     }
 
     @Override
     public void postRender(GuiGraphics graphics, int ox, int oy, float partialTick, int mouseX, int mouseY) {
-        renderHoverTooltips(graphics, mouseX, mouseY, recipe.getId());
-
-        // Info-star tooltip showing starlight requirement
-        if (thisFrameOutputStack != null && thisFrameOutputStack.getA().contains(mouseX, mouseY)) {
-            List<Component> tip = new java.util.ArrayList<>();
-            addAltarRecipeTooltip(recipe, tip);
-            ResourceLocation focusKey = recipe.getFocusConstellation();
-            if (focusKey != null) {
-                IConstellation cst = ConstellationRegistry.getConstellation(focusKey);
-                if (cst != null) {
-                    tip.add(Component.translatable("astralsorcery.journal.recipe.constellation",
-                            cst.getConstellationName()));
-                }
-            }
-            if (!tip.isEmpty()) {
-                graphics.renderComponentTooltip(net.minecraft.client.Minecraft.getInstance().font, tip, mouseX, mouseY);
-            }
+        List<Component> info = new ArrayList<>();
+        addAltarRecipeTooltip(recipe, info);
+        ResourceLocation focusKey = recipe.getFocusConstellation();
+        IConstellation focus = focusKey == null ? null : ConstellationRegistry.getConstellation(focusKey);
+        if (focus != null) {
+            info.add(Component.translatable("astralsorcery.journal.recipe.constellation",
+                    focus.getConstellationName()));
         }
+        renderHoverTooltips(graphics, mouseX, mouseY, recipe.getId(), info);
     }
 
     @Override

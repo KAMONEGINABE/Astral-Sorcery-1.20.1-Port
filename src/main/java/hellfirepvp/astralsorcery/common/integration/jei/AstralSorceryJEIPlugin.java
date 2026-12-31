@@ -4,6 +4,7 @@
 package hellfirepvp.astralsorcery.common.integration.jei;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.crafting.recipe.BlockTransmutation;
 import hellfirepvp.astralsorcery.common.crafting.recipe.LiquidInfusion;
 import hellfirepvp.astralsorcery.common.crafting.recipe.LiquidInteraction;
@@ -57,7 +58,10 @@ public class AstralSorceryJEIPlugin implements IModPlugin {
     public void registerCategories(@Nonnull IRecipeCategoryRegistration registration) {
         var guiHelper = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
-                new AltarRecipeCategory(guiHelper),
+                new AltarRecipeCategory(guiHelper, BlockAltar.AltarType.DISCOVERY),
+                new AltarRecipeCategory(guiHelper, BlockAltar.AltarType.ATTUNEMENT),
+                new AltarRecipeCategory(guiHelper, BlockAltar.AltarType.CONSTELLATION),
+                new AltarRecipeCategory(guiHelper, BlockAltar.AltarType.RADIANCE),
                 new InfuserRecipeCategory(guiHelper),
                 new WellRecipeCategory(guiHelper),
                 new TransmutationRecipeCategory(guiHelper),
@@ -82,7 +86,10 @@ public class AstralSorceryJEIPlugin implements IModPlugin {
 
         List<SimpleAltarRecipe> altarRecipes =
                 recipeManager.getAllRecipesFor(RecipeTypesAS.ALTAR.get());
-        registration.addRecipes(AltarRecipeCategory.RECIPE_TYPE, altarRecipes);
+        for (BlockAltar.AltarType type : BlockAltar.AltarType.values()) {
+            registration.addRecipes(AltarRecipeCategory.getRecipeType(type),
+                    altarRecipes.stream().filter(recipe -> recipe.getAltarType() == type).toList());
+        }
 
         List<LiquidInfusion> infuserRecipes =
                 recipeManager.getAllRecipesFor(RecipeTypesAS.LIQUID_INFUSION.get());

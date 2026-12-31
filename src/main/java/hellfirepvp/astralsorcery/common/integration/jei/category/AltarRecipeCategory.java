@@ -1,21 +1,25 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.integration.jei.category;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar.AltarType;
+import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
+import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.crafting.helper.WrappedIngredient;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
-import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
@@ -23,42 +27,58 @@ import javax.annotation.Nonnull;
 import java.util.List;
 
 /**
- * JEI recipe category for Astral Sorcery altar crafting.
- * Supports all 4 altar tiers (Discovery, Attunement, Constellation, Radiance).
- *
- * <p>1.16 → 1.20: Uses {@link RecipeType} instead of string UID.
- * Layout built via {@link IRecipeLayoutBuilder} instead of the old
- * init/set pattern. {@code IRecipeCategoryRegistration} builder pattern.</p>
+ * JEI category for the recipes of one altar tier: the 5x5 grid with the relay inputs in a circle around it.
  */
 public class AltarRecipeCategory implements IRecipeCategory<SimpleAltarRecipe> {
 
-    public static final RecipeType<SimpleAltarRecipe> RECIPE_TYPE =
-            RecipeType.create(AstralSorcery.MODID, "altar", SimpleAltarRecipe.class);
+    private static final int WIDTH = 116;
+    private static final int HEIGHT = 162;
+    private static final int SLOT_STEP = 19;
+    private static final int RELAY_RADIUS = 60;
 
-    private static final ResourceLocation TEXTURE =
-            new ResourceLocation(AstralSorcery.MODID, "textures/gui/jei/altar_discovery.png");
-
-    private static final int BG_WIDTH = 116;
-    private static final int BG_HEIGHT = 54;
-
+    private final AltarType altarType;
+    private final RecipeType<SimpleAltarRecipe> recipeType;
     private final IDrawable background;
     private final IDrawable icon;
 
-    public AltarRecipeCategory(@Nonnull IGuiHelper guiHelper) {
-        this.background = guiHelper.createDrawable(TEXTURE, 0, 0, BG_WIDTH, BG_HEIGHT);
-        this.icon = guiHelper.createDrawableItemStack(new ItemStack(BlocksAS.ALTAR.get()));
+    public AltarRecipeCategory(@Nonnull IGuiHelper guiHelper, @Nonnull AltarType altarType) {
+        this.altarType = altarType;
+        this.recipeType = getRecipeType(altarType);
+        this.background = guiHelper.createDrawable(
+                AstralSorcery.key("textures/gui/jei/" + getName(altarType) + ".png"), 0, 0, WIDTH, HEIGHT);
+        this.icon = guiHelper.createDrawableItemStack(getAltarItem(altarType));
+    }
+
+    @Nonnull
+    public static RecipeType<SimpleAltarRecipe> getRecipeType(@Nonnull AltarType type) {
+        return RecipeType.create(AstralSorcery.MODID, getName(type), SimpleAltarRecipe.class);
+    }
+
+    @Nonnull
+    private static String getName(@Nonnull AltarType type) {
+        return type == AltarType.RADIANCE ? "altar_trait" : "altar_" + type.getSerializedName();
+    }
+
+    @Nonnull
+    private static ItemStack getAltarItem(@Nonnull AltarType type) {
+        return new ItemStack(switch (type) {
+            case DISCOVERY -> ItemsAS.ALTAR_DISCOVERY_ITEM.get();
+            case ATTUNEMENT -> ItemsAS.ALTAR_ATTUNEMENT_ITEM.get();
+            case CONSTELLATION -> ItemsAS.ALTAR_CONSTELLATION_ITEM.get();
+            case RADIANCE -> ItemsAS.ALTAR_RADIANCE_ITEM.get();
+        });
     }
 
     @Override
     @Nonnull
     public RecipeType<SimpleAltarRecipe> getRecipeType() {
-        return RECIPE_TYPE;
+        return recipeType;
     }
 
     @Override
     @Nonnull
     public Component getTitle() {
-        return Component.translatable("container.astralsorcery.altar_discovery");
+        return Component.translatable("jei.category.astralsorcery." + getName(altarType));
     }
 
     @Override
@@ -74,28 +94,45 @@ public class AltarRecipeCategory implements IRecipeCategory<SimpleAltarRecipe> {
     }
 
     @Override
-    public void setRecipe(@Nonnull IRecipeLayoutBuilder builder,
-                           @Nonnull SimpleAltarRecipe recipe,
-                           @Nonnull IFocusGroup focuses) {
-        List<Ingredient> inputs = recipe.getIngredients();
+    public void draw(@Nonnull SimpleAltarRecipe recipe, @Nonnull IRecipeSlotsView slots,
+                     @Nonnull GuiGraphics graphics, double mouseX, double mouseY) {
+        IConstellation focus = recipe.getFocusConstellation() == null ? null
+                : ConstellationRegistry.getConstellation(recipe.getFocusConstellation());
+        if (focus != null) {
+            RenderingConstellationUtils.renderConstellationSmall(graphics, focus, 0, 0, 50, 50, 0.9F);
+        }
+    }
 
-        // 3x3 grid layout
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                int index = col + row * 3;
-                if (index < inputs.size()) {
-                    builder.addSlot(RecipeIngredientRole.INPUT, 1 + col * 18, 1 + row * 18)
-                            .addIngredients(inputs.get(index));
-                }
+    @Override
+    public void setRecipe(@Nonnull IRecipeLayoutBuilder builder, @Nonnull SimpleAltarRecipe recipe,
+                          @Nonnull IFocusGroup focuses) {
+        List<Ingredient> inputs = recipe.getIngredients();
+        for (int slot = 0; slot < SimpleAltarRecipe.GRID_SLOTS; slot++) {
+            if (altarType.hasSlot(slot)) {
+                builder.addSlot(RecipeIngredientRole.INPUT,
+                        12 + slot % SimpleAltarRecipe.GRID_SIZE * SLOT_STEP,
+                        58 + slot / SimpleAltarRecipe.GRID_SIZE * SLOT_STEP).addIngredients(inputs.get(slot));
             }
         }
 
-        // Output slot
-        builder.addSlot(RecipeIngredientRole.OUTPUT, 95, 19)
-                .addItemStack(recipe.getOutput());
+        List<WrappedIngredient> relayInputs = recipe.getRelayInputs();
+        for (int i = 0; i < relayInputs.size(); i++) {
+            double angle = i * 2 * Math.PI / relayInputs.size() + Math.PI;
+            builder.addSlot(RecipeIngredientRole.INPUT, Mth.floor(50 + Math.sin(angle) * RELAY_RADIUS),
+                    Mth.floor(96 + Math.cos(angle) * RELAY_RADIUS)).addIngredients(relayInputs.get(i).getIngredient());
+        }
+
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 49, 19).addItemStack(recipe.getOutputForRender(List.of()));
     }
 
+    /** Higher altars can craft the recipes of all lower tiers as well. */
     public static void registerCatalysts(@Nonnull IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(new ItemStack(BlocksAS.ALTAR.get()), RECIPE_TYPE);
+        for (AltarType recipeTier : AltarType.values()) {
+            for (AltarType altar : AltarType.values()) {
+                if (altar.isAtLeast(recipeTier)) {
+                    registration.addRecipeCatalyst(getAltarItem(altar), getRecipeType(recipeTier));
+                }
+            }
+        }
     }
 }

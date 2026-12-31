@@ -1,32 +1,42 @@
 package hellfirepvp.astralsorcery.common.container;
 
+import hellfirepvp.astralsorcery.common.container.slot.SlotConstellationFocus;
 import hellfirepvp.astralsorcery.common.lib.MenuTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nonnull;
 
 /**
- * Container for the Radiance-tier altar (5x5 + outer relays, 25 slots).
- *
- * <p>1.16 -> 1.20 changes: Same as ContainerAltarDiscovery.</p>
+ * Menu of the radiance altar, which has an additional slot for a focus crystal.
  */
 public class ContainerAltarRadiance extends ContainerAltarBase {
 
-    public ContainerAltarRadiance(int containerId, @Nonnull Inventory playerInv,
-                                   @Nonnull BlockEntityAltar altar) {
+    private final Slot focusSlot;
+
+    public ContainerAltarRadiance(int containerId, @Nonnull Inventory playerInv, @Nonnull BlockEntityAltar altar) {
         super(MenuTypesAS.ALTAR_RADIANCE.get(), containerId, playerInv, altar);
+        this.focusSlot = this.addSlot(new SlotConstellationFocus(altar, 35, 11));
     }
 
-    public static ContainerAltarRadiance fromNetwork(int containerId,
-                                                      @Nonnull Inventory playerInv,
-                                                      @Nonnull FriendlyByteBuf buf) {
-        BlockEntity be = playerInv.player.level().getBlockEntity(buf.readBlockPos());
-        if (be instanceof BlockEntityAltar altar) {
-            return new ContainerAltarRadiance(containerId, playerInv, altar);
+    @Override
+    @Nonnull
+    public ItemStack quickMoveStack(@Nonnull Player player, int index) {
+        Slot slot = this.slots.get(index);
+        if (index < PLAYER_SLOTS && !focusSlot.hasItem() && focusSlot.mayPlace(slot.getItem())) {
+            focusSlot.set(slot.remove(1));
+            return ItemStack.EMPTY;
         }
-        throw new IllegalStateException("Expected BlockEntityAltar at position from buffer");
+        return super.quickMoveStack(player, index);
+    }
+
+    @Nonnull
+    public static ContainerAltarRadiance fromNetwork(int containerId, @Nonnull Inventory playerInv,
+                                                @Nonnull FriendlyByteBuf buf) {
+        return new ContainerAltarRadiance(containerId, playerInv, readAltar(playerInv, buf));
     }
 }

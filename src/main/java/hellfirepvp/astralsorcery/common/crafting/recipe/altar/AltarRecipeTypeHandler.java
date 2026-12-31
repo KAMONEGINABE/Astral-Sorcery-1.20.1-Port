@@ -13,12 +13,10 @@ import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.Attunement
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationBaseAverageStatsRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationBaseItemRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationBaseMergeStatsRecipe;
-import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationBaseNBTCopyRecipe;
+import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.NBTCopyRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationCopyStatsRecipe;
-import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationItemRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.ConstellationUpgradeRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.CrystalCountRecipe;
-import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.NBTCopyRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin.TraitUpgradeRecipe;
 import net.minecraft.resources.ResourceLocation;
 
@@ -50,11 +48,9 @@ public class AltarRecipeTypeHandler {
             new Type<>(AstralSorcery.key("constellation_base_merge"));
     public static final Type<ConstellationBaseItemRecipe> CONSTELLATION_ITEM_BASE =
             new Type<>(AstralSorcery.key("constellation_base"));
-    public static final Type<ConstellationItemRecipe> CONSTELLATION_ITEM =
-            new Type<>(AstralSorcery.key("constellation_item"));
     public static final Type<CrystalCountRecipe> CRYSTAL_SET_COUNT =
             new Type<>(AstralSorcery.key("crystal_count"));
-    public static final Type<ConstellationBaseNBTCopyRecipe> CONSTELLATION_BASE_NBT_COPY =
+    public static final Type<NBTCopyRecipe> CONSTELLATION_BASE_NBT_COPY =
             new Type<>(AstralSorcery.key("constellation_base_nbt_copy"));
     public static final Type<ConstellationCopyStatsRecipe> CONSTELLATION_COPY_CRYSTAL =
             new Type<>(AstralSorcery.key("constellation_copy_stats"));
@@ -85,18 +81,17 @@ public class AltarRecipeTypeHandler {
     }
 
     public static void init() {
-        registerInternal(ALTAR_UPGRADE_ATTUNEMENT,    AttunementUpgradeRecipe::convertToThis);
-        registerInternal(ALTAR_UPGRADE_CONSTELLATION, ConstellationUpgradeRecipe::convertToThis);
-        registerInternal(ALTAR_UPGRADE_TRAIT,         TraitUpgradeRecipe::convertToThis);
+        registerInternal(ALTAR_UPGRADE_ATTUNEMENT,    AttunementUpgradeRecipe::new);
+        registerInternal(ALTAR_UPGRADE_CONSTELLATION, ConstellationUpgradeRecipe::new);
+        registerInternal(ALTAR_UPGRADE_TRAIT,         TraitUpgradeRecipe::new);
 
-        registerInternal(CONSTELLATION_CRYSTAL_AVERAGE, ConstellationBaseAverageStatsRecipe::convertToThis);
-        registerInternal(CONSTELLATION_CRYSTAL_MERGE,   ConstellationBaseMergeStatsRecipe::convertToThis);
-        registerInternal(CONSTELLATION_ITEM_BASE,       ConstellationBaseItemRecipe::convertToThis);
-        registerInternal(CONSTELLATION_ITEM,            ConstellationItemRecipe::convertToThis);
-        registerInternal(CRYSTAL_SET_COUNT,             CrystalCountRecipe::convertToThis);
-        registerInternal(CONSTELLATION_BASE_NBT_COPY,   ConstellationBaseNBTCopyRecipe::convertToThis);
-        registerInternal(CONSTELLATION_COPY_CRYSTAL,    ConstellationCopyStatsRecipe::convertToThis);
-        registerInternal(NBT_COPY,                      NBTCopyRecipe::convertToThis);
+        registerInternal(CONSTELLATION_CRYSTAL_AVERAGE, ConstellationBaseAverageStatsRecipe::new);
+        registerInternal(CONSTELLATION_CRYSTAL_MERGE,   ConstellationBaseMergeStatsRecipe::new);
+        registerInternal(CONSTELLATION_ITEM_BASE,       ConstellationBaseItemRecipe::new);
+        registerInternal(CRYSTAL_SET_COUNT,             CrystalCountRecipe::new);
+        registerInternal(CONSTELLATION_BASE_NBT_COPY,   NBTCopyRecipe::new);
+        registerInternal(CONSTELLATION_COPY_CRYSTAL,    ConstellationCopyStatsRecipe::new);
+        registerInternal(NBT_COPY,                      NBTCopyRecipe::new);
         registerInternal(DEFAULT,                       Function.identity());
     }
 

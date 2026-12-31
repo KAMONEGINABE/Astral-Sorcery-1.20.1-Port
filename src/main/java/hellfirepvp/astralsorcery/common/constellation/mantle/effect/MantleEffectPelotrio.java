@@ -147,7 +147,7 @@ public class MantleEffectPelotrio extends MantleEffect {
 
         public PelotrioConfig() {
             super("pelotrio");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.pelotrio");
             chanceSpawnSword = b
                     .comment("Chance per attack to spawn a spectral sword.")
@@ -198,7 +198,6 @@ public class MantleEffectPelotrio extends MantleEffect {
                     .comment("Alignment charge consumed per spectral axe spawned.")
                     .defineInRange("chargeCostPerAxe", 250, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

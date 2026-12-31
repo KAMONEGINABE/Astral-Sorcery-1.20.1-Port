@@ -1,6 +1,0 @@
-{
-  "type": "astralsorcery:block_transmutation",
-  "input": "minecraft:cobblestone",
-  "output": "minecraft:mossy_cobblestone",
-  "starlightRequired": 50
-}

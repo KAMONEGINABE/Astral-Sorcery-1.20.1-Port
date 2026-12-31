@@ -118,7 +118,7 @@ public class MantleEffectMineralis extends MantleEffect {
 
         public MineralisConfig() {
             super("mineralis");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.mineralis");
             highlightRange = b
                     .comment("Radius in blocks for ore/block highlighting via client VFX.")
@@ -127,7 +127,6 @@ public class MantleEffectMineralis extends MantleEffect {
                     .comment("Alignment charge consumed per block broken while wearing the Mineralis mantle.")
                     .defineInRange("chargeCostPerBreak", 2, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

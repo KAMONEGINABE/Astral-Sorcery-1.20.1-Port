@@ -1,21 +1,30 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "discovery",
-  "craft_duration": 100,
-  "starlight_required": 100,
-  "output": {
-    "item": "astralsorcery:infused_wood_enriched",
-    "count": 4
+  "altar_type": 0,
+  "duration": 40,
+  "starlight": 100,
+  "pattern": [
+    "_____",
+    "__A__",
+    "_ABA_",
+    "__A__",
+    "_____"
+  ],
+  "key": {
+    "A": {
+      "item": "astralsorcery:infused_wood_planks"
+    },
+    "B": {
+      "item": "astralsorcery:aquamarine"
+    }
   },
-  "inputs": [
-    {},
-    {"item": "astralsorcery:infused_wood_planks"},
-    {},
-    {"item": "astralsorcery:infused_wood_planks"},
-    {"item": "astralsorcery:aquamarine"},
-    {"item": "astralsorcery:infused_wood_planks"},
-    {},
-    {"item": "astralsorcery:infused_wood_planks"},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:infused_wood_enriched",
+      "count": 4
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_discovery_central_beam"
   ]
 }

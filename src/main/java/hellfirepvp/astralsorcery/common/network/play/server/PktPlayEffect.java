@@ -4,10 +4,13 @@
 package hellfirepvp.astralsorcery.common.network.play.server;
 
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -90,9 +93,14 @@ public class PktPlayEffect {
 
         switch (pkt.effectType) {
             case ALTAR_CRAFT_COMPLETE -> {
-                EffectHelper.flareStarlight(center);
-                EffectHelper.burstStarlight(center);
-                EffectHelper.orbitalStarlight(center, 1.2f);
+                boolean isChaining = pkt.auxData != 0;
+                if (level.getBlockEntity(pkt.position) instanceof BlockEntityAltar altar) {
+                    altar.playCraftFinishEffects(isChaining);
+                }
+                if (!isChaining) {
+                    level.playLocalSound(pkt.position, SoundsAS.ALTAR_CRAFT_FINISH.get(), SoundSource.BLOCKS,
+                            0.6F, 1F, false);
+                }
             }
             case ATTUNEMENT_COMPLETE -> {
                 EffectHelper.flareStarlight(center);
@@ -123,15 +131,13 @@ public class PktPlayEffect {
                 EffectHelper.crystalGrowthCluster(center, new Color(180, 220, 255), 8, 0.3f);
                 EffectHelper.sparkleCloud(center, 0.5f, EffectHelper.randomStarlightColor(), 8, 0.1f, 40);
             }
-            case WELL_FILL_BURST ->
+            case WELL_CATALYST_BREAK ->
                 EffectHelper.sparkleCloud(center, 0.6f, new Color(100, 160, 240), 12, 0.1f, 25);
             case INFUSION_COMPLETE -> {
                 EffectHelper.flareStarlight(center);
                 EffectHelper.burstStarlight(center);
                 EffectHelper.orbitalStarlight(center, 0.8f);
             }
-            case LIQUID_INTERACTION ->
-                EffectHelper.sparkleCloud(center, 0.3f, new Color(80, 140, 220), 6, 0.08f, 20);
             case PERK_ACTIVATE -> {
                 EffectHelper.flareStarlight(center);
                 EffectHelper.orbitalStarlight(center, 1.0f);
@@ -170,14 +176,11 @@ public class PktPlayEffect {
         /** Celestial crystal descent â€” trail of constellation sparks. */
         CELESTIAL_CRYSTAL_DESCEND,
 
-        /** Well filled â€” fluid surface shimmer. */
-        WELL_FILL_BURST,
+        /** The catalyst of a lightwell breaks. */
+        WELL_CATALYST_BREAK,
 
         /** Infusion complete â€” liquid drain with item glow. */
         INFUSION_COMPLETE,
-
-        /** Liquid interaction â€” sparkle between fluid boundaries. */
-        LIQUID_INTERACTION,
 
         /** Perk activation â€” aura flash around player position. */
         PERK_ACTIVATE,

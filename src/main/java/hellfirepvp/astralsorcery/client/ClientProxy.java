@@ -56,9 +56,7 @@ import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
 import hellfirepvp.astralsorcery.client.sky.AstralSkyRenderer;
 import hellfirepvp.astralsorcery.common.CommonProxy;
 import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
-import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
-import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
@@ -136,7 +134,7 @@ public class ClientProxy extends CommonProxy {
         modBus.addListener(this::onClientSetup);
 
         // Block and item tint colors (constellation-dependent crystal coloring)
-        modBus.addListener(this::onRegisterItemColors);
+        modBus.addListener(ItemColorsAS::register);
         modBus.addListener(this::onRegisterBlockColors);
 
         // Texture reload listener — invalidates AssetLibrary on resource pack reload
@@ -293,16 +291,6 @@ public class ClientProxy extends CommonProxy {
      * Reads the attuned constellation from the item's NBT (set when the crystal was placed
      * or picked from a block entity via getCloneItemStack).
      */
-    private void onRegisterItemColors(@Nonnull RegisterColorHandlersEvent.Item event) {
-        event.register((stack, tintIndex) -> {
-            if (tintIndex != 0) return 0xFFFFFF;
-            if (!(stack.getItem() instanceof ItemBlockCollectorCrystal item)) return 0xFFFFFF;
-            IWeakConstellation cst = item.getAttunedConstellation(stack);
-            return cst != null ? cst.getConstellationColor().getRGB() : 0xFFFFFF;
-        }, BlocksAS.COLLECTOR_CRYSTAL.get().asItem(),
-           BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get().asItem());
-    }
-
     /** Tint the glass around a prism with the color of its inserted lens. */
     private void onRegisterBlockColors(@Nonnull RegisterColorHandlersEvent.Block event) {
         event.register((state, level, pos, tintIndex) -> {

@@ -1,25 +1,49 @@
 {
   "type": "astralsorcery:altar",
-  "altar_type": "attunement",
-  "craft_duration": 200,
-  "starlight_required": 800,
-  "output": {
-    "item": "astralsorcery:tree_beacon",
-    "count": 1
+  "altar_type": 2,
+  "duration": 400,
+  "starlight": 2400,
+  "pattern": [
+    "_____",
+    "_ABA_",
+    "_ACA_",
+    "_ADA_",
+    "EE_EE"
+  ],
+  "key": {
+    "A": {
+      "tag": "minecraft:leaves"
+    },
+    "B": {
+      "item": "astralsorcery:resonating_gem"
+    },
+    "C": {
+      "tag": "minecraft:saplings"
+    },
+    "D": {
+      "type": "astralsorcery:fluid",
+      "fluid": [
+        {
+          "fluid": "astralsorcery:liquid_starlight",
+          "amount": 1000
+        }
+      ]
+    },
+    "E": {
+      "item": "astralsorcery:marble_runed"
+    }
   },
-  "inputs": [
-    {"tag": "minecraft:leaves"},
-    {"item": "astralsorcery:rock_crystal"},
-    {"tag": "minecraft:leaves"},
-    {"item": "astralsorcery:aquamarine"},
-    {"tag": "minecraft:saplings"},
-    {"item": "astralsorcery:aquamarine"},
-    {"tag": "minecraft:logs"},
-    {"item": "astralsorcery:stardust"},
-    {"tag": "minecraft:logs"},
-    {},
-    {},
-    {},
-    {}
+  "output": [
+    {
+      "item": "astralsorcery:tree_beacon",
+      "count": 1
+    }
+  ],
+  "effects": [
+    "astralsorcery:built_in_effect_constellation_finish",
+    "astralsorcery:built_in_effect_discovery_central_beam",
+    "astralsorcery:altar_default_sparkle",
+    "astralsorcery:built_in_effect_constellation_lines",
+    "astralsorcery:built_in_effect_attunement_sparkle"
   ]
 }

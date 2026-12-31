@@ -8,15 +8,18 @@ import hellfirepvp.astralsorcery.common.crafting.recipe.WellLiquefaction;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fluids.FluidType;
 
 import javax.annotation.Nonnull;
 
@@ -68,13 +71,16 @@ public class WellRecipeCategory implements IRecipeCategory<WellLiquefaction> {
     public void setRecipe(@Nonnull IRecipeLayoutBuilder builder,
                            @Nonnull WellLiquefaction recipe,
                            @Nonnull IFocusGroup focuses) {
-        builder.addSlot(RecipeIngredientRole.INPUT, 1, 19)
+        builder.addSlot(RecipeIngredientRole.INPUT, 3, 19)
                 .addIngredients(recipe.getInputItem());
-
-        // Output is fluid — display as a fluid stack
-        // The well converts catalyst items to liquid starlight over time
         builder.addSlot(RecipeIngredientRole.OUTPUT, 95, 19)
-                .addFluidStack(recipe.getOutputFluid().getFluid(), recipe.getOutputFluid().getAmount());
+                .addFluidStack(recipe.getOutputFluid(), FluidType.BUCKET_VOLUME);
+    }
+
+    @Override
+    public void draw(@Nonnull WellLiquefaction recipe, @Nonnull IRecipeSlotsView slots, @Nonnull GuiGraphics graphics,
+                     double mouseX, double mouseY) {
+        graphics.renderItem(new ItemStack(BlocksAS.WELL.get()), 46, 20);
     }
 
     public static void registerCatalysts(@Nonnull IRecipeCatalystRegistration registration) {

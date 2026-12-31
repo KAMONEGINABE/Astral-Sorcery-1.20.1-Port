@@ -118,16 +118,21 @@ public class BlockPrism extends BlockEntityBlock {
             ItemStack lens = prism.getInsertedLens();
             if (lens != null && !lens.isEmpty()) {
                 prism.setInsertedLens(null);
-                if (!player.addItem(lens)) Block.popResource(level, pos, lens);
+                ItemColoredLens.detach(level, pos, player, hand, player.isCreative() ? ItemStack.EMPTY : lens);
                 return InteractionResult.CONSUME;
             }
         } else if (inHand.getItem() instanceof ItemCrystalBase && prism.getHeldCrystal().isEmpty()) {
             prism.setHeldCrystal(inHand.copyWithCount(1));
             if (!player.isCreative()) inHand.shrink(1);
             return InteractionResult.CONSUME;
-        } else if (inHand.getItem() instanceof ItemColoredLens && !prism.hasInsertedLens()) {
+        } else if (inHand.getItem() instanceof ItemColoredLens) {
+            ItemStack previous = prism.getInsertedLens();
             prism.setInsertedLens(inHand.copyWithCount(1));
             if (!player.isCreative()) inHand.shrink(1);
+            if (previous != null && !previous.isEmpty() && !player.addItem(previous)) {
+                Block.popResource(level, pos, previous);
+            }
+            ItemColoredLens.playAttachSound(level, pos);
             return InteractionResult.CONSUME;
         } else if (inHand.isEmpty()) {
             ItemStack crystal = prism.getHeldCrystal();

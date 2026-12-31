@@ -1,0 +1,85 @@
+package hellfirepvp.astralsorcery.client.effect;
+
+import hellfirepvp.astralsorcery.client.util.RenderingFluidUtils;
+import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInfusionRecipe;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityChalice;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
+
+import javax.annotation.Nonnull;
+import java.awt.Color;
+import java.util.Random;
+
+/**
+ * Particles of liquids that move around.
+ */
+@OnlyIn(Dist.CLIENT)
+public final class LiquidEffects {
+
+    private static final Random RAND = new Random();
+    private static final int INFUSION_PULL_TICKS = 20;
+    private static final int CHALICE_PULL_TICKS = 30;
+    private static final int ORBIT_ARMS = 4;
+    private static final double ORBIT_RADIUS = 2.0;
+
+    private LiquidEffects() {}
+
+    /** Draws the liquid out of the pools and chalices to the item on the infuser. */
+    public static void playInfusion(@Nonnull BlockEntityInfuser infuser, @Nonnull ActiveLiquidInfusionRecipe craft) {
+        Color color = RenderingFluidUtils.getParticleColor(
+                new FluidStack(craft.getRecipe().getLiquidInput(), FluidType.BUCKET_VOLUME));
+        BlockPos pos = infuser.getBlockPos();
+        Vec3 target = Vec3.atBottomCenterOf(pos).add(0, 1.1, 0);
+
+        for (int i = 0; i < 2; i++) {
+            float along = RAND.nextBoolean() ? 0.375F : -0.375F;
+            Vec3 edge = Vec3.atBottomCenterOf(pos).add(RAND.nextBoolean()
+                    ? new Vec3(along, 0.8, 0) : new Vec3(0, 0.8, along));
+            pull(edge.add(randomOffset(0.05)), target, color, 0.1F + RAND.nextFloat() * 0.05F, INFUSION_PULL_TICKS);
+        }
+        for (int i = 0; i < 7; i++) {
+            BlockPos pool = pos.offset(BlockEntityInfuser.LIQUID_OFFSETS.get(
+                    RAND.nextInt(BlockEntityInfuser.LIQUID_OFFSETS.size())));
+            EffectHelper.sparkle(Vec3.atLowerCornerOf(pool).add(RAND.nextFloat(), 1, RAND.nextFloat()), color,
+                    0.1F + RAND.nextFloat() * 0.15F, 30).setMotion(0, 0.03 + RAND.nextFloat() * 0.03, 0);
+        }
+        for (int arm = 0; arm < ORBIT_ARMS; arm++) {
+            double angle = infuser.getTicksExisted() * 0.1 + arm * Math.PI * 2 / ORBIT_ARMS;
+            EffectHelper.sparkle(Vec3.atBottomCenterOf(pos).add(Math.cos(angle) * ORBIT_RADIUS,
+                    0.3 + Mth.sin(infuser.getTicksExisted() / 15F) * 0.2, Math.sin(angle) * ORBIT_RADIUS),
+                    color, 0.2F, 15);
+        }
+        for (BlockPos chalice : craft.getSupportingChalices()) {
+            pull(BlockEntityChalice.getLiquidCenter(chalice).add(randomOffset(0.3)), target, color,
+                    0.1F + RAND.nextFloat() * 0.1F, CHALICE_PULL_TICKS);
+        }
+    }
+
+    /** Shows a trace of the liquid between two points. */
+    public static void playLine(@Nonnull Vec3 from, @Nonnull Vec3 to, @Nonnull FluidStack fluid) {
+        if (fluid.isEmpty()) return;
+        Color color = RenderingFluidUtils.getParticleColor(fluid);
+        double length = from.distanceTo(to);
+        for (double at = 0; at < length; at += 0.1 + RAND.nextFloat() * 0.1) {
+            EffectHelper.sparkleFloating(from.lerp(to, at / length).add(randomOffset(0.05)), color,
+                    0.15F + RAND.nextFloat() * 0.2F, 20 + RAND.nextInt(35));
+        }
+    }
+
+    private static void pull(@Nonnull Vec3 from, @Nonnull Vec3 to, @Nonnull Color color, float scale, int ticks) {
+        Vec3 motion = to.subtract(from).scale(1.0 / ticks);
+        EffectHelper.sparkle(from, color, scale, ticks).setMotion(motion.x, motion.y, motion.z);
+    }
+
+    @Nonnull
+    private static Vec3 randomOffset(double range) {
+        return new Vec3((RAND.nextDouble() - 0.5) * 2 * range, (RAND.nextDouble() - 0.5) * 2 * range,
+                (RAND.nextDouble() - 0.5) * 2 * range);
+    }
+}

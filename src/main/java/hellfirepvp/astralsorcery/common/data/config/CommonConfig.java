@@ -58,18 +58,6 @@ public final class CommonConfig {
     // Altar Crafting
     // ========================================================================
 
-    /** Starlight required to craft at the Discovery tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightDiscovery;
-
-    /** Starlight required to craft at the Attunement tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightAttunement;
-
-    /** Starlight required to craft at the Constellation tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightConstellation;
-
-    /** Starlight required to craft at the Radiance tier altar. */
-    public final ForgeConfigSpec.IntValue altarStarlightRadiance;
-
     /** Craft time multiplier (1.0 = normal, 2.0 = double time). */
     public final ForgeConfigSpec.DoubleValue altarCraftTimeMultiplier;
 
@@ -82,9 +70,6 @@ public final class CommonConfig {
 
     /** Chance per tick for crystal growth (0.0-1.0). */
     public final ForgeConfigSpec.DoubleValue crystalGrowthChance;
-
-    /** Purity threshold above which crystals produce celestial variants. */
-    public final ForgeConfigSpec.IntValue celestialPurityThreshold;
 
     // ========================================================================
     // Perk System
@@ -103,30 +88,11 @@ public final class CommonConfig {
     public final ForgeConfigSpec.BooleanValue perksWorkInAllDimensions;
 
     // ========================================================================
-    // Rituals & Infusion
+    // Rituals
     // ========================================================================
 
     /** Maximum range for ritual effects (blocks). */
     public final ForgeConfigSpec.IntValue ritualMaxRange;
-
-    /** Starlight cost multiplier for liquid infusion. */
-    public final ForgeConfigSpec.DoubleValue infusionCostMultiplier;
-
-    /** Whether liquid infusion consumes the liquid. */
-    public final ForgeConfigSpec.BooleanValue infusionConsumesLiquid;
-
-    // ========================================================================
-    // Lightwell
-    // ========================================================================
-
-    /** Base production rate for the lightwell (mB per tick). */
-    public final ForgeConfigSpec.DoubleValue wellBaseProduction;
-
-    /** Maximum fluid storage for the lightwell (mB). */
-    public final ForgeConfigSpec.IntValue wellMaxStorage;
-
-    /** Catalyst consumption chance per cycle (0.0-1.0). */
-    public final ForgeConfigSpec.DoubleValue wellCatalystConsumptionChance;
 
     // ========================================================================
     // World Generation
@@ -229,18 +195,6 @@ public final class CommonConfig {
 
         // --- Altar Crafting ---
         builder.push("altar");
-        altarStarlightDiscovery = builder
-                .comment("Starlight required for Discovery tier crafts")
-                .defineInRange("starlightDiscovery", 200, 10, 10000);
-        altarStarlightAttunement = builder
-                .comment("Starlight required for Attunement tier crafts")
-                .defineInRange("starlightAttunement", 800, 10, 50000);
-        altarStarlightConstellation = builder
-                .comment("Starlight required for Constellation tier crafts")
-                .defineInRange("starlightConstellation", 2000, 10, 100000);
-        altarStarlightRadiance = builder
-                .comment("Starlight required for Radiance tier crafts")
-                .defineInRange("starlightRadiance", 4000, 10, 200000);
         altarCraftTimeMultiplier = builder
                 .comment("Craft time multiplier (1.0 = normal)")
                 .defineInRange("craftTimeMultiplier", 1.0, 0.1, 10.0);
@@ -254,9 +208,6 @@ public final class CommonConfig {
         crystalGrowthChance = builder
                 .comment("Chance per tick for a crystal to grow (starlight permitting)")
                 .defineInRange("growthChance", 0.01, 0.001, 1.0);
-        celestialPurityThreshold = builder
-                .comment("Minimum purity for a crystal to become celestial quality")
-                .defineInRange("celestialPurityThreshold", 85, 50, 100);
         builder.pop();
 
         // --- Perk System ---
@@ -275,30 +226,11 @@ public final class CommonConfig {
                 .define("allDimensions", true);
         builder.pop();
 
-        // --- Rituals & Infusion ---
+        // --- Rituals ---
         builder.push("rituals");
         ritualMaxRange = builder
                 .comment("Maximum block range for ritual effects")
                 .defineInRange("maxRange", 16, 4, 64);
-        infusionCostMultiplier = builder
-                .comment("Starlight cost multiplier for infusion recipes")
-                .defineInRange("infusionCostMultiplier", 1.0, 0.1, 10.0);
-        infusionConsumesLiquid = builder
-                .comment("Whether liquid infusion consumes the liquid starlight")
-                .define("consumesLiquid", true);
-        builder.pop();
-
-        // --- Lightwell ---
-        builder.push("lightwell");
-        wellBaseProduction = builder
-                .comment("Base fluid production rate (mB per tick)")
-                .defineInRange("baseProduction", 0.5, 0.01, 10.0);
-        wellMaxStorage = builder
-                .comment("Maximum fluid storage capacity (mB)")
-                .defineInRange("maxStorage", 2000, 100, 100000);
-        wellCatalystConsumptionChance = builder
-                .comment("Chance per cycle for the catalyst item to be consumed")
-                .defineInRange("catalystConsumption", 0.002, 0.0, 1.0);
         builder.pop();
 
         // --- World Generation ---
