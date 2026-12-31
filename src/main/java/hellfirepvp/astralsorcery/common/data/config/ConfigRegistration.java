@@ -8,6 +8,7 @@
 package hellfirepvp.astralsorcery.common.data.config;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.constellation.mantle.MantleConfig;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
 
@@ -25,6 +26,7 @@ import net.minecraftforge.fml.config.ModConfig;
  * <p>Config files:
  * <ul>
  *   <li>{@code saves/<world>/serverconfig/astralsorcery-server.toml}</li>
+ *   <li>{@code saves/<world>/serverconfig/astralsorcery-mantles-server.toml}</li>
  *   <li>{@code config/astralsorcery-client.toml}</li>
  * </ul></p>
  */
@@ -33,7 +35,7 @@ public final class ConfigRegistration {
     private ConfigRegistration() {}
 
     /**
-     * Registers both config specs with Forge.
+     * Registers all config specs with Forge.
      * Must be called during mod construction (from {@code AstralSorcery} constructor).
      */
     public static void register() {
@@ -41,8 +43,9 @@ public final class ConfigRegistration {
 
         // SERVER type: config lives in world's serverconfig/ dir; Forge handles server→client sync
         ctx.registerConfig(ModConfig.Type.SERVER, CommonConfig.SPEC, AstralSorcery.MODID + "-server.toml");
+        ctx.registerConfig(ModConfig.Type.SERVER, MantleConfig.SPEC, AstralSorcery.MODID + "-mantles-server.toml");
         ctx.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC, AstralSorcery.MODID + "-client.toml");
 
-        AstralSorcery.log.info("Registered config files: astralsorcery-server.toml, astralsorcery-client.toml");
+        AstralSorcery.log.info("Registered config files: astralsorcery-server.toml, astralsorcery-mantles-server.toml, astralsorcery-client.toml");
     }
 }

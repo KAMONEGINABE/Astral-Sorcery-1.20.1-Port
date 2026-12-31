@@ -110,7 +110,7 @@ public class MantleEffectArmara extends MantleEffect {
 
         public ArmaraConfig() {
             super("armara");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.armara");
             immunityStacks = b
                     .comment("Maximum number of immunity stacks.")
@@ -122,7 +122,6 @@ public class MantleEffectArmara extends MantleEffect {
                     .comment("Alignment charge consumed per immunity stack created.")
                     .defineInRange("chargeCostPerStack", 750, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

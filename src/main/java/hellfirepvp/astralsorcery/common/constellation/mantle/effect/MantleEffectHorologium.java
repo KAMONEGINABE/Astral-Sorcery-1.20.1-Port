@@ -100,7 +100,7 @@ public class MantleEffectHorologium extends MantleEffect {
 
         public HorologiumConfig() {
             super("horologium");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.horologium");
             effectRange = b
                     .comment("Radius of the slowness/time-stop bubble in blocks.")
@@ -115,7 +115,6 @@ public class MantleEffectHorologium extends MantleEffect {
                     .comment("Alignment charge consumed per trigger.")
                     .defineInRange("chargeCostPerFreeze", 400, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }

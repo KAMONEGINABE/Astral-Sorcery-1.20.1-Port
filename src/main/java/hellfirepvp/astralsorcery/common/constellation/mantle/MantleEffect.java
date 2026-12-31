@@ -129,22 +129,21 @@ public abstract class MantleEffect {
      * Per-constellation config block. Each subclass holds a static instance
      * that is built with the Forge config spec at class-load time.
      *
-     * <p>Each subclass builds its own standalone spec; values are read-only
-     * defaults (not user-configurable via file) until specs are registered
-     * with Forge's config system.</p>
+     * <p>All subclasses add their values to the shared {@link #BUILDER}, which
+     * {@link MantleConfig} turns into the registered config file.</p>
      */
     public static class Config {
+
+        protected static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
         public final ForgeConfigSpec.BooleanValue enabled;
 
         public Config(String constellationName) {
-            ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
-            builder.push("constellation.mantle." + constellationName);
-            enabled = builder
+            BUILDER.push("constellation.mantle." + constellationName);
+            enabled = BUILDER
                     .comment("Set to false to disable this mantle effect")
                     .define("enabled", true);
-            builder.pop();
-            builder.build(); // seals the spec; values are bound immediately
+            BUILDER.pop();
         }
     }
 }

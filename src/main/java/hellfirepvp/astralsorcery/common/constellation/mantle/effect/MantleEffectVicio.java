@@ -122,13 +122,12 @@ public class MantleEffectVicio extends MantleEffect {
 
         public VicioConfig() {
             super("vicio");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.vicio");
             chargeCost = b
                     .comment("Alignment charge consumed per second of active flight.")
                     .defineInRange("chargeCost", 100, 1, 500);
             b.pop();
-            b.build();
         }
     }
 }

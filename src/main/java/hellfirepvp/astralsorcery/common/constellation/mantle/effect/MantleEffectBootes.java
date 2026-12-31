@@ -113,7 +113,7 @@ public class MantleEffectBootes extends MantleEffect {
 
         public BootesConfig() {
             super("bootes");
-            ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+            ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.bootes");
             maxFlareCount = b
                     .comment("Maximum simultaneous flares (reserved for when AI following is re-implemented).")
@@ -122,7 +122,6 @@ public class MantleEffectBootes extends MantleEffect {
                     .comment("Alignment charge consumed per launched flare.")
                     .defineInRange("chargeCostPerFlare", 400, 0, 1000);
             b.pop();
-            b.build();
         }
     }
 }
