@@ -10,6 +10,7 @@ import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
@@ -45,7 +46,7 @@ public class BlockEntityInfuser extends BlockEntityTick {
             new BlockPos(-1, -1, 2), new BlockPos(0, -1, 2), new BlockPos(1, -1, 2),
             new BlockPos(-2, -1, -1), new BlockPos(-2, -1, 0), new BlockPos(-2, -1, 1),
             new BlockPos(2, -1, -1), new BlockPos(2, -1, 0), new BlockPos(2, -1, 1));
-    private static final int STRUCTURE_CHECK_INTERVAL = 10;
+    private static final int CHALICE_UPDATE_INTERVAL = 10;
 
     private TileInventory inventory;
     @Nullable
@@ -92,8 +93,7 @@ public class BlockEntityInfuser extends BlockEntityTick {
         if (craft == null) {
             return;
         }
-        boolean checkStructure = craft.isFinished() || getTicksExisted() % STRUCTURE_CHECK_INTERVAL == 0;
-        if (!craft.matches(this, level) || checkStructure && !hasStructure()) {
+        if (!craft.matches(this, level) || !(craft.isFinished() ? checkMultiblock() : hasMultiblock())) {
             activeRecipe = null;
             markForUpdate();
         } else if (craft.isFinished()) {
@@ -102,7 +102,7 @@ public class BlockEntityInfuser extends BlockEntityTick {
             int chalices = craft.getSupportingChalices().size();
             craft.tick();
             setChanged();
-            if (chalices > 0 && getTicksExisted() % STRUCTURE_CHECK_INTERVAL == 0) {
+            if (chalices > 0 && getTicksExisted() % CHALICE_UPDATE_INTERVAL == 0) {
                 // Chalices can run dry
                 markForUpdate();
             }
@@ -137,7 +137,7 @@ public class BlockEntityInfuser extends BlockEntityTick {
 
     /** Starts to infuse the item on the infuser, unless that already happens. */
     public void onWandInteract(@Nonnull Player player) {
-        if (!(getLevel() instanceof ServerLevel level) || getItemInput().isEmpty() || !hasStructure()) {
+        if (!(getLevel() instanceof ServerLevel level) || getItemInput().isEmpty() || !checkMultiblock()) {
             return;
         }
         if (activeRecipe != null && activeRecipe.matches(this, level)) {
@@ -154,9 +154,10 @@ public class BlockEntityInfuser extends BlockEntityTick {
         }
     }
 
-    public boolean hasStructure() {
-        Level level = getLevel();
-        return level != null && StructuresAS.getInfuser().matches(level, worldPosition);
+    @Nonnull
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return StructuresAS.getInfuser();
     }
 
     /** Whether all the pools are filled with the fluid. */

@@ -17,6 +17,8 @@ import hellfirepvp.astralsorcery.common.item.base.IConstellationFocus;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
+import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
@@ -136,6 +138,7 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
             doClientCraftEffects();
             doCraftSound();
         } else {
+            hasMultiblock();
             gatherStarlight(level);
             doCraftingCycle((ServerLevel) level);
         }
@@ -256,12 +259,28 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
     // Crafting
     // ========================================================================
 
+    /** The first altar needs none. */
+    @Nullable
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return switch (getAltarType()) {
+            case DISCOVERY -> null;
+            case ATTUNEMENT -> StructuresAS.getAltarAttunement();
+            case CONSTELLATION -> StructuresAS.getAltarConstellation();
+            case RADIANCE -> StructuresAS.getAltarRadiance();
+        };
+    }
+
+    private boolean hasRequiredStructure(boolean lookAgain) {
+        return getRequiredStructure() == null || (lookAgain ? checkMultiblock() : hasMultiblock());
+    }
+
     private void doCraftingCycle(@Nonnull ServerLevel level) {
         ActiveSimpleAltarRecipe craft = activeRecipe;
         if (craft == null) {
             return;
         }
-        if (!craft.matches(this, false)) {
+        if (!hasRequiredStructure(craft.isFinished()) || !craft.matches(this, false)) {
             abortCrafting();
         } else if (craft.isFinished()) {
             finishCrafting(level, craft);
@@ -302,7 +321,7 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
     /** Starts the recipe that matches the contents of the altar, unless a craft is still running. */
     public void onWandInteract(@Nonnull Player player) {
         Level level = getLevel();
-        if (level == null || level.isClientSide()) {
+        if (level == null || level.isClientSide() || !hasRequiredStructure(true)) {
             return;
         }
         if (activeRecipe != null) {

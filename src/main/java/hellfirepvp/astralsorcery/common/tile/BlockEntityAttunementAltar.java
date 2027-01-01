@@ -1,24 +1,26 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
+import hellfirepvp.astralsorcery.client.util.sound.FadeLoopSound;
+import hellfirepvp.astralsorcery.client.util.sound.PositionedLoopSound;
 import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
+import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
+import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
+import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
+import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAttunementActive;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
-import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
-import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
-import hellfirepvp.astralsorcery.client.util.sound.FadeLoopSound;
-import hellfirepvp.astralsorcery.client.util.sound.PositionedLoopSound;
-import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
-import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
-import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -56,13 +58,11 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
     private static final int PLAYER_ATTUNEMENT_DURATION  = 800;  // 40 seconds
 
     /** How often to re-check multiblock structure validity. */
-    private static final int STRUCTURE_CHECK_INTERVAL = 40; // Every 2 seconds
 
     @Nonnull
     private ItemStack heldCrystal = ItemStack.EMPTY;
 
     private int attunementTick = 0;
-    private boolean structureValid = false;
     private boolean isAttuning = false;
 
     @Nullable
@@ -93,20 +93,16 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
         Level level = getLevel();
         if (level == null) return;
 
-        // Periodically re-validate multiblock structure
-        if (getTicksExisted() % STRUCTURE_CHECK_INTERVAL == 0) {
-            structureValid = validateStructure();
-        }
+        boolean ready = doesSeeSky() & hasMultiblock();
 
         // Attunement requires: valid structure and target constellation set
         ResourceLocation cstKey = attunedConstellation;
-        if (!structureValid || cstKey == null) {
+        if (!ready || cstKey == null) {
             if (isAttuning) abortAttunement();
             return;
         }
         // Must be nighttime and the target constellation must be visible
-        if (!DayTimeHelper.isNight(level) || !isConstellationVisible(level, cstKey)
-                || !level.canSeeSky(worldPosition.above())) {
+        if (!DayTimeHelper.isNight(level) || !isConstellationVisible(level, cstKey)) {
             if (isAttuning) abortAttunement();
             return;
         }
@@ -141,7 +137,7 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
 
     @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private void tickIdleSound() {
-        boolean active = structureValid && !isAttuning;
+        boolean active = isStructureValid() && !isAttuning;
         if (ClientSoundHelper.getSoundVolume(SoundSource.BLOCKS) <= 0) {
             idleSound = null;
             return;
@@ -152,7 +148,7 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
                 idleSound = ClientSoundHelper.playSoundLoopFadeInClient(
                         SoundsAS.ATTUNEMENT_ALTAR_IDLE.get(), SoundSource.BLOCKS, center, 0.4F, 1F, false,
                         s -> isRemoved() || ClientSoundHelper.getSoundVolume(SoundSource.BLOCKS) <= 0
-                                || !structureValid || isAttuning)
+                                || !isStructureValid() || isAttuning)
                         .setFadeInTicks(20).setFadeOutTicks(20);
             }
         } else {
@@ -285,41 +281,10 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
         markForUpdate();
     }
 
-    /**
-     * Validates the multiblock structure around the altar.
-     * The attunement altar requires spectral relays at specific positions.
-     *
-     * <p>Structure: The altar at center with 8 sooty marble pillars
-     * in a ring (at ±3, ±3 offsets) each topped with a spectral relay.</p>
-     */
-    private boolean validateStructure() {
-        Level level = getLevel();
-        if (level == null) return false;
-
-        // Check for open sky above
-        if (!level.canSeeSky(worldPosition.above(2))) {
-            return false;
-        }
-
-        // Simplified structure check: verify key positions have solid blocks
-        // Full multiblock validation will use PatternBlockArray when available
-        BlockPos[] pillarPositions = {
-                worldPosition.offset(3, 0, 0),
-                worldPosition.offset(-3, 0, 0),
-                worldPosition.offset(0, 0, 3),
-                worldPosition.offset(0, 0, -3),
-                worldPosition.offset(2, 0, 2),
-                worldPosition.offset(-2, 0, 2),
-                worldPosition.offset(2, 0, -2),
-                worldPosition.offset(-2, 0, -2)
-        };
-
-        for (BlockPos pillar : pillarPositions) {
-            if (level.getBlockState(pillar).isAir()) {
-                return false;
-            }
-        }
-        return true;
+    @Nonnull
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return StructuresAS.getAttunementAltar();
     }
 
     /**
@@ -350,7 +315,7 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
     }
 
     public boolean isStructureValid() {
-        return structureValid;
+        return hasMultiblock() && doesSeeSky();
     }
 
     public boolean isAttuning() {
@@ -401,7 +366,6 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
     public void readSaveNBT(@Nonnull CompoundTag compound) {
         super.readSaveNBT(compound);
         this.attunementTick = compound.getInt("attunementTick");
-        this.structureValid = compound.getBoolean("structureValid");
         this.isAttuning = compound.getBoolean("isAttuning");
         if (compound.hasUUID("attunedPlayerUUID")) {
             this.attunedPlayerUUID = compound.getUUID("attunedPlayerUUID");
@@ -414,7 +378,6 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
     public void writeSaveNBT(@Nonnull CompoundTag compound) {
         super.writeSaveNBT(compound);
         compound.putInt("attunementTick", attunementTick);
-        compound.putBoolean("structureValid", structureValid);
         compound.putBoolean("isAttuning", isAttuning);
         if (attunedPlayerUUID != null) {
             compound.putUUID("attunedPlayerUUID", attunedPlayerUUID);

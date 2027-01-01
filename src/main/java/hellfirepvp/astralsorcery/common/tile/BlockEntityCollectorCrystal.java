@@ -13,6 +13,7 @@ import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.starlight.IIndependentStarlightSource;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
@@ -26,7 +27,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -77,7 +77,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     private static final double MAX_LINK_RANGE = 64.0;
 
     /** Re-check multiblock validity at most every 20 ticks to avoid per-tick world scans. */
-    private static final int MULTIBLOCK_RECHECK_INTERVAL = 20;
 
     @Nonnull
     private final List<BlockPos> linkedTargets = new ArrayList<>();
@@ -101,8 +100,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     private boolean registeredInNetwork = false;
 
     /** Cached result of the last multiblock validity check. */
-    private boolean multiblockValid = false;
-    private int multiblockRecheckTimer = 0;
 
     public BlockEntityCollectorCrystal(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.COLLECTOR_CRYSTAL.get(), pos, state);
@@ -135,19 +132,8 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
             return;
         }
 
-        // Periodically re-validate the enhancement multiblock
-        if (celestial) {
-            if (multiblockRecheckTimer <= 0) {
-                boolean wasValid = multiblockValid;
-                multiblockValid = checkMultiblock();
-                multiblockRecheckTimer = MULTIBLOCK_RECHECK_INTERVAL;
-                if (wasValid != multiblockValid) {
-                    markForUpdate();
-                }
-            } else {
-                multiblockRecheckTimer--;
-            }
-        }
+        doesSeeSky();
+        hasMultiblock();
 
         boolean wasCollecting = starlightCollected > 0;
         if (hasSkyAccess()) {
@@ -178,22 +164,10 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         return baseCollectionRate() * crystalMultiplier * distributionFactor * attunementBonus * celestialMult * enhancedMult;
     }
 
-    /**
-     * Queries the world to determine whether the PatternEnhancedCollectorCrystal
-     * multiblock structure is fully formed around this crystal.
-     */
-    private boolean checkMultiblock() {
-        Level level = getLevel();
-        if (level == null || level.isClientSide()) return false;
-        return StructuresAS.getEnhancedCollectorCrystal().matches(level, getBlockPos());
-    }
-
-    /**
-     * Returns true if the multiblock structure is currently valid.
-     * Uses a cached value refreshed every {@link #MULTIBLOCK_RECHECK_INTERVAL} ticks.
-     */
-    public boolean hasMultiblock() {
-        return multiblockValid;
+    @Nullable
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return celestial ? StructuresAS.getEnhancedCollectorCrystal() : null;
     }
 
     /**
@@ -201,7 +175,7 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
      * multiblock fully built. Provides a 2× starlight production bonus.
      */
     public boolean isEnhanced() {
-        return celestial && multiblockValid;
+        return celestial && hasMultiblock();
     }
 
     // ========================================================================
@@ -276,11 +250,7 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
 
     @Override
     public boolean hasSkyAccess() {
-        Level level = getLevel();
-        if (level == null) return false;
-        BlockPos above = getBlockPos().above();
-        return level.canSeeSky(above)
-                && level.getBrightness(LightLayer.SKY, above) > 0;
+        return doesSeeSky();
     }
 
     @Nonnull
@@ -328,10 +298,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
 
     public void setCelestial(boolean celestial) {
         this.celestial = celestial;
-        if (!celestial) {
-            this.multiblockValid = false;
-            this.multiblockRecheckTimer = 0;
-        }
         setChanged();
     }
 
@@ -491,7 +457,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         }
 
         this.celestial = compound.getBoolean("celestial");
-        this.multiblockValid = compound.getBoolean("multiblockValid");
         this.playerUUID = compound.hasUUID("playerUUID") ? compound.getUUID("playerUUID") : null;
 
         this.linkedTargets.clear();
@@ -520,7 +485,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
             compound.putString("trait", ctr.getRegistryName().toString());
         }
         compound.putBoolean("celestial", celestial);
-        compound.putBoolean("multiblockValid", multiblockValid);
         if (playerUUID != null) {
             compound.putUUID("playerUUID", playerUUID);
         }

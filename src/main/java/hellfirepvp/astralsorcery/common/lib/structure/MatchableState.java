@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.lib.structure;
 
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
@@ -10,6 +11,20 @@ import javax.annotation.Nonnull;
  * with support for animated/descriptive states (e.g., rotating pillar types).
  */
 public interface MatchableState {
+
+    /** Nothing may be there. */
+    MatchableState REQUIRES_AIR = new MatchableState() {
+        @Nonnull
+        @Override
+        public BlockState getDescriptiveState(long tick) {
+            return Blocks.AIR.defaultBlockState();
+        }
+
+        @Override
+        public boolean matches(@Nonnull BlockState state) {
+            return state.isAir();
+        }
+    };
 
     /**
      * Returns the block state to display/match for a given tick.

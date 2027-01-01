@@ -1,7 +1,7 @@
 {
-  "parent": "minecraft:block/cube_column",
+  "parent": "astralsorcery:block/pillar",
   "textures": {
-    "end": "astralsorcery:block/marble_pillar_top",
-    "side": "astralsorcery:block/marble_pillar"
+    "side": "astralsorcery:block/marble_pillar",
+    "end": "astralsorcery:block/marble_pillar_inner"
   }
 }

@@ -41,7 +41,6 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -249,10 +248,8 @@ public class OriginalLiquidGameTests {
 
     private static BlockEntityInfuser placeInfuser(GameTestHelper helper) {
         BlockPos origin = helper.absolutePos(CENTER);
-        // Bottom to top, so that the liquids don't flow away
-        StructuresAS.getInfuser().getContents().entrySet().stream()
-                .sorted(Comparator.comparingInt(entry -> entry.getKey().getY()))
-                .forEach(entry -> helper.getLevel().setBlock(origin.offset(entry.getKey()), entry.getValue(), 2));
+        StructuresAS.getInfuser().placeInWorld(helper.getLevel(), origin);
+        helper.setBlock(CENTER, BlocksAS.INFUSER.get());
         for (BlockPos offset : BlockEntityInfuser.LIQUID_OFFSETS) {
             helper.setBlock(CENTER.offset(offset), liquidStarlight());
         }

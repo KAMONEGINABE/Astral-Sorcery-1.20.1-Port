@@ -5,14 +5,16 @@ package hellfirepvp.astralsorcery.common.lib.structure;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.BeforeAll;
-
-import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
+import javax.annotation.Nonnull;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,29 +66,26 @@ class PatternBlockArrayTest {
     }
 
     @Test
-    void testAddBlockCube() {
+    void testMatchesExactState() {
         PatternBlockArray pattern = new PatternBlockArray(
-                new net.minecraft.resources.ResourceLocation("test", "cube"));
-        BlockState stone = Blocks.STONE.defaultBlockState();
+                new net.minecraft.resources.ResourceLocation("test", "exact"));
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        pattern.addBlock(log, 0, 0, 0);
 
-        // 3x3x3 cube
-        pattern.addBlockCube(stone, -1, -1, -1, 1, 1, 1);
+        MatchableState matchable = pattern.getMatchableAt(BlockPos.ZERO);
+        assertNotNull(matchable);
+        assertTrue(matchable.matches(log));
+        assertFalse(matchable.matches(log.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X)));
+    }
 
-        // Should have 27 blocks (3^3)
-        assertEquals(27, pattern.size());
+    @Test
+    void testBounds() {
+        PatternBlockArray pattern = new PatternBlockArray(
+                new net.minecraft.resources.ResourceLocation("test", "bounds"));
+        pattern.addBlock(Blocks.STONE.defaultBlockState(), -3, 1, 0);
+        pattern.addBlock(MatchableState.REQUIRES_AIR, 2, -4, 5);
 
-        // All positions in cube should exist
-        for (int x = -1; x <= 1; x++) {
-            for (int y = -1; y <= 1; y++) {
-                for (int z = -1; z <= 1; z++) {
-                    assertNotNull(pattern.getMatchableAt(new BlockPos(x, y, z)),
-                            "Missing at " + x + "," + y + "," + z);
-                }
-            }
-        }
-
-        // Outside cube should be null
-        assertNull(pattern.getMatchableAt(new BlockPos(2, 0, 0)));
+        assertEquals(new BoundingBox(-3, -4, 0, 2, 1, 5), pattern.getBounds());
     }
 
     @Test

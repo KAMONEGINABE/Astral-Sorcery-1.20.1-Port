@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.crafting.nojson.FountainEffectRegistry;
 import hellfirepvp.astralsorcery.common.crafting.nojson.fountain.FountainEffect;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import hellfirepvp.astralsorcery.common.util.tile.PrecisionSingleFluidTank;
 import net.minecraft.core.BlockPos;
@@ -35,7 +36,6 @@ public class BlockEntityFountain extends BlockEntityTick {
     private final PrecisionSingleFluidTank tank;
     private final LazyOptional<IFluidHandler> fluidCap;
 
-    private boolean structureValid = false;
 
     @Nullable
     private FountainEffect<?> currentEffect = null;
@@ -59,15 +59,7 @@ public class BlockEntityFountain extends BlockEntityTick {
         Level level = getLevel();
         if (level == null) return;
 
-        if (getTicksExisted() % 40 == 0) {
-            boolean wasValid = structureValid;
-            structureValid = StructuresAS.getFountain().matches(level, worldPosition);
-            if (wasValid != structureValid) {
-                markForUpdate();
-            }
-        }
-
-        if (!structureValid) {
+        if (!hasMultiblock()) {
             clearEffect();
             return;
         }
@@ -171,8 +163,10 @@ public class BlockEntityFountain extends BlockEntityTick {
         return currentSegment;
     }
 
-    public boolean isStructureValid() {
-        return structureValid;
+    @Nonnull
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return StructuresAS.getFountain();
     }
 
     @Nonnull
@@ -194,20 +188,17 @@ public class BlockEntityFountain extends BlockEntityTick {
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
         this.tank.readNBT(compound.getCompound("tank"));
-        this.structureValid = compound.getBoolean("structureValid");
     }
 
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
         compound.put("tank", tank.writeNBT());
-        compound.putBoolean("structureValid", structureValid);
     }
 
     @Override
     public void readSaveNBT(@Nonnull CompoundTag compound) {
         super.readSaveNBT(compound);
-        this.structureValid = compound.getBoolean("structureValid");
         this.operationTick = compound.getInt("operationTick");
         String segName = compound.getString("segment");
         try {
@@ -220,7 +211,6 @@ public class BlockEntityFountain extends BlockEntityTick {
     @Override
     public void writeSaveNBT(@Nonnull CompoundTag compound) {
         super.writeSaveNBT(compound);
-        compound.putBoolean("structureValid", structureValid);
         compound.putInt("operationTick", operationTick);
         compound.putString("segment", currentSegment.name());
     }

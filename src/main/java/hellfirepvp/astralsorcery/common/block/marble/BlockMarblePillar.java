@@ -1,16 +1,10 @@
 package hellfirepvp.astralsorcery.common.block.marble;
 
-import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 
-/**
- * Marble Pillar — directional log-style block (rotates on placement).
- *
- * <p>1.16 → 1.20: RotatedPillarBlock API stable.
- * Material.ROCK → MapColor.QUARTZ + properties builder.</p>
- */
-public class BlockMarblePillar extends RotatedPillarBlock {
+/** Pillar of marble. */
+public class BlockMarblePillar extends BlockPillar {
 
     public BlockMarblePillar() {
         super(Properties.of()

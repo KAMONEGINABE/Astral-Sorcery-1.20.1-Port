@@ -1,7 +1,13 @@
 {
   "variants": {
-    "axis=x": { "model": "astralsorcery:block/marble_pillar_horizontal", "x": 90, "y": 90 },
-    "axis=y": { "model": "astralsorcery:block/marble_pillar" },
-    "axis=z": { "model": "astralsorcery:block/marble_pillar_horizontal", "x": 90 }
+    "pillartype=top": {
+      "model": "astralsorcery:block/marble_pillar_top"
+    },
+    "pillartype=middle": {
+      "model": "astralsorcery:block/marble_pillar"
+    },
+    "pillartype=bottom": {
+      "model": "astralsorcery:block/marble_pillar_bottom"
+    }
   }
 }
