@@ -7,7 +7,7 @@ import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.DrawnConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.star.StarLocation;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -40,7 +40,6 @@ import java.util.List;
  * <p>1.16 → 1.20 changes:
  * CompoundNBT → CompoundTag, ListNBT → ListTag,
  * Constants.NBT.TAG_COMPOUND → Tag.TAG_COMPOUND,
- * DayTimeHelper.getCurrentDaytimeDistribution → CelestialHandler.getTimeOfDayFactor,
  * ResourceLocation import moved to net.minecraft.resources,
  * Mth.clamp used instead of MathHelper.clamp</p>
  */
@@ -65,7 +64,7 @@ public class EngravedStarMap {
     @Nonnull
     public static EngravedStarMap buildStarMap(@Nonnull Level level,
                                                @Nonnull List<DrawnConstellation> constellations) {
-        float nightPerc = CelestialHandler.getTimeOfDayFactor(level);
+        float nightPerc = DayTimeHelper.getCurrentDaytimeDistribution(level);
 
         Map<DrawnConstellation, List<Rectangle.Double>> cstCoordinates = new HashMap<>();
         for (DrawnConstellation drawnCst : constellations) {

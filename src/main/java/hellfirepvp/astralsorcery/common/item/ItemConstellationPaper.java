@@ -3,9 +3,11 @@ package hellfirepvp.astralsorcery.common.item;
 import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.world.ConstellationDiscoveryHandler;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
+import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -26,9 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Constellation Paper — stores a single constellation reference.
- * Players discover constellations and receive these papers as records.
- * Has a glint effect when a constellation is set.
+ * Constellation Paper — a drawing of a constellation. Holding one lets the player recognise that
+ * constellation in the sky; to discover it, it has to be found there.
  *
  * <p>1.16 -> 1.20 changes:
  * addInformation -> appendHoverText,
@@ -77,11 +78,17 @@ public class ItemConstellationPaper extends ItemAS {
                                 @Nonnull TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
         ResourceLocation constellation = getConstellation(stack);
-        if (constellation != null) {
-            tooltip.add(Component.translatable(
-                    "astralsorcery.tooltip.constellation_paper.constellation",
-                    constellation.getPath()));
+        IConstellation cst = constellation == null ? null : ConstellationRegistry.getConstellation(constellation);
+        if (cst != null && level != null && level.isClientSide() && canClientDiscover(cst)) {
+            tooltip.add(cst.getConstellationName().withStyle(ChatFormatting.BLUE));
+        } else {
+            tooltip.add(Component.translatable("astralsorcery.misc.noinformation").withStyle(ChatFormatting.GRAY));
         }
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    private static boolean canClientDiscover(@Nonnull IConstellation cst) {
+        return cst.canDiscover(null, ResearchHelper.getClientProgress());
     }
 
     @Nonnull
@@ -117,34 +124,27 @@ public class ItemConstellationPaper extends ItemAS {
         if (progress == null) return;
 
         ResourceLocation key = getConstellation(stack);
-
-        // Auto-fill blank papers with a random constellation the player can discover but hasn't yet
         if (key == null) {
+            // Blank papers show a constellation that is new to the first player who holds them
             List<IConstellation> eligible = new ArrayList<>();
             for (IConstellation c : ConstellationRegistry.getAllConstellations()) {
-                if (c.canDiscover(serverPlayer, progress)
-                        && !progress.hasDiscovered(c.getRegistryName())) {
+                if (c.canDiscover(serverPlayer, progress) && !progress.hasSeen(c.getRegistryName())) {
                     eligible.add(c);
                 }
             }
-            if (!eligible.isEmpty()) {
-                IConstellation chosen = eligible.get(level.random.nextInt(eligible.size()));
-                setConstellation(stack, chosen.getRegistryName());
-            }
-            return;
+            if (eligible.isEmpty()) return;
+            key = eligible.get(level.random.nextInt(eligible.size())).getRegistryName();
+            setConstellation(stack, key);
         }
 
-        // If the paper has a constellation the player hasn't discovered, grant it
-        if (!progress.hasDiscovered(key)) {
-            IConstellation constellation = ConstellationRegistry.getConstellation(key);
-            if (constellation != null && constellation.canDiscover(serverPlayer, progress)) {
-                boolean granted = ConstellationDiscoveryHandler.grantDiscovery(
-                        serverPlayer, progress, constellation);
-                if (granted) {
-                    serverPlayer.displayClientMessage(
-                            Component.translatable("astralsorcery.constellation_paper.learned",
-                                    constellation.getConstellationName()), true);
-                }
+        IConstellation constellation = ConstellationRegistry.getConstellation(key);
+        if (constellation != null && constellation.canDiscover(serverPlayer, progress)
+                && ResearchManager.memorizeConstellation(serverPlayer, key)) {
+            serverPlayer.sendSystemMessage(Component.translatable("astralsorcery.progress.constellation.seen.chat",
+                    constellation.getConstellationName().withStyle(ChatFormatting.GRAY)).withStyle(ChatFormatting.BLUE));
+            if (progress.getSeenConstellations().size() == 1) {
+                serverPlayer.sendSystemMessage(Component.translatable("astralsorcery.progress.constellation.seen.track")
+                        .withStyle(ChatFormatting.BLUE));
             }
         }
     }

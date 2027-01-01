@@ -12,6 +12,8 @@ import hellfirepvp.astralsorcery.client.effect.EffectManager;
 import hellfirepvp.astralsorcery.client.input.KeyBindingsAS;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayPerkExperience;
+import hellfirepvp.astralsorcery.client.util.world.WorldSeedCache;
+import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
 import hellfirepvp.astralsorcery.common.perk.DynamicModifierHelper;
 import hellfirepvp.astralsorcery.common.util.tick.TickManager;
 import hellfirepvp.astralsorcery.common.starlight.ClientStarlightNetworkCache;
@@ -23,6 +25,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
@@ -60,6 +63,13 @@ public class ClientRenderEventHandler {
         OverlayAlignmentCharge.INSTANCE.tick();
         OverlayPerkExperience.INSTANCE.tick();
         hellfirepvp.astralsorcery.client.effect.AttunementCameraEffect.INSTANCE.tick();
+    }
+
+    /** The next world has another seed, and with it another sky. */
+    @SubscribeEvent
+    public void onLogout(@Nonnull ClientPlayerNetworkEvent.LoggingOut event) {
+        WorldSeedCache.clearClient();
+        SkyHandler.getInstance().clientClearCache();
     }
 
     @SubscribeEvent

@@ -17,6 +17,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -66,10 +67,8 @@ public class RenderPageAltarRecipe extends RenderPageRecipeTemplate {
         if (focusKey != null) {
             IConstellation cst = ConstellationRegistry.getConstellation(focusKey);
             if (cst != null) {
-                long tick = ClientScheduler.getClientTick();
-                float brightness = 0.4f + 0.1f * RenderingConstellationUtils.getTwinkleBrightness(0, (int) tick, partialTick);
-                RenderingConstellationUtils.renderConstellationSmall(graphics, cst,
-                        ox + 30, oy + 78, 125, 125, brightness);
+                RenderingConstellationUtils.renderConstellationIntoGUI(graphics, new Color(0xEEEEEE), cst,
+                        ox + 30, oy + 78, 125, 125, 2F, () -> 0.4F);
             }
         }
 

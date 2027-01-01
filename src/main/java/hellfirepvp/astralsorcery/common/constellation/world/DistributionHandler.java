@@ -61,11 +61,10 @@ public class DistributionHandler {
         MoonPhase current = MoonPhase.fromWorld(level);
         Map<IConstellation, Float> distribution = new HashMap<>(dayDistributionMap.get(current.ordinal()));
 
-        long dayNumber = level.getDayTime() / 24000L;
         for (IConstellationSpecialShowup special : ConstellationRegistry.getSpecialShowupConstellations()) {
-            boolean showing = special.doesShowUp(level, dayNumber);
+            boolean showing = special.doesShowUp(level, lastRecordedDay);
             distribution.put(special, Mth.clamp(
-                    special.getDistribution(level, dayNumber, showing), 0F, 1F));
+                    special.getDistribution(level, lastRecordedDay, showing), 0F, 1F));
         }
 
         activeDistribution = distribution;
@@ -82,7 +81,7 @@ public class DistributionHandler {
             if (cst instanceof IWeakConstellation) {
                 MoonPhase offsetPhase = ctx.getConstellationHandler().getOffset(cst);
                 if (offsetPhase == null) {
-                    return;
+                    continue; // Special constellations have no cycle of their own
                 }
                 int offset = offsetPhase.ordinal();
                 for (MoonPhase ph : MoonPhase.values()) {

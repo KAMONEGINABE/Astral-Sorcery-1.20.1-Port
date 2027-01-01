@@ -155,9 +155,18 @@ public final class ResearchManager {
         sync(player);
     }
 
+    /**
+     * The player saw a drawing of the constellation, which lets them find it in the sky.
+     * Doesn't discover it.
+     *
+     * @return true if the constellation was new to the player
+     */
     public static boolean memorizeConstellation(@Nonnull ServerPlayer player,
                                                 @Nonnull ResourceLocation constellationKey) {
-        return discoverConstellation(player, constellationKey);
+        PlayerProgress progress = PlayerProgressManager.getProgress(player);
+        if (progress == null || !progress.memorizeConstellation(constellationKey)) return false;
+        sync(player);
+        return true;
     }
 
     public static boolean setExp(@Nonnull ServerPlayer player, long exp) {

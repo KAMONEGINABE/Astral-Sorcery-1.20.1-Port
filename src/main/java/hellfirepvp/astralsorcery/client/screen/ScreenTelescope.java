@@ -10,8 +10,12 @@ import hellfirepvp.astralsorcery.client.ClientScheduler;
 import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
 import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
+import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
+import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstellation;
 import net.minecraft.client.Minecraft;
@@ -19,6 +23,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
@@ -27,7 +32,6 @@ import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 
 /**
  * Telescope constellation discovery screen.
@@ -56,11 +60,14 @@ public class ScreenTelescope extends ScreenBaseAS {
     @Nonnull
     private final List<ConstellationEntry> visibleConstellations = new ArrayList<>();
 
+    private final boolean handheld;
     private int selectedIndex = -1;
 
-    public ScreenTelescope() {
+    /** @param handheld true for the looking glass, which only shows one bright constellation a night */
+    public ScreenTelescope(boolean handheld) {
         super(Component.translatable("astralsorcery.screen.telescope"),
                 TEXTURE_BG, GUI_WIDTH, GUI_HEIGHT);
+        this.handheld = handheld;
     }
 
     @Override
@@ -77,7 +84,7 @@ public class ScreenTelescope extends ScreenBaseAS {
         if (level == null) return;
         if (!DayTimeHelper.isNight(level)) return;
 
-        Set<IConstellation> visible = CelestialHandler.getVisibleConstellations(level);
+        List<IConstellation> visible = findConstellations(level);
         int total = visible.size();
         int idx = 0;
         for (IConstellation constellation : visible) {
@@ -88,6 +95,25 @@ public class ScreenTelescope extends ScreenBaseAS {
             visibleConstellations.add(new ConstellationEntry(constellation, cx, cy));
             idx++;
         }
+    }
+
+    /** Faint constellations need the observatory, dim ones at least the telescope. */
+    @Nonnull
+    private List<IConstellation> findConstellations(@Nonnull Level level) {
+        WorldContext ctx = SkyHandler.getContext(level);
+        if (ctx == null) return List.of();
+
+        List<IConstellation> found = new ArrayList<>(ctx.getActiveCelestialsHandler().getActiveConstellations());
+        found.removeIf(cst -> handheld ? !(cst instanceof IMajorConstellation) : !(cst instanceof IWeakConstellation));
+        found.sort(null);
+        if (handheld && found.size() > 1) {
+            return List.of(found.get(ctx.getDayRandom().nextInt(found.size())));
+        }
+        return found;
+    }
+
+    private static boolean isRecognised(@Nonnull IConstellation constellation) {
+        return ResearchHelper.getClientProgress().hasSeen(constellation.getRegistryName());
     }
 
     @Override
@@ -130,7 +156,7 @@ public class ScreenTelescope extends ScreenBaseAS {
             float sx = innerX + starRand.nextFloat() * innerW;
             float sy = innerY + starRand.nextFloat() * innerH;
             float sz = 2.0f + starRand.nextFloat() * 2.5f;
-            float br = RenderingConstellationUtils.getTwinkleBrightness(i, tick, partialTick) * 0.75f;
+            float br = RenderingConstellationUtils.stdFlicker(tick, partialTick, 10 + i % 20) * 0.75f;
             RenderingConstellationUtils.renderStar(starBuf, matrix, sx, sy, sz,
                     0.6f, 0.75f, 1.0f, br);
         }
@@ -158,14 +184,13 @@ public class ScreenTelescope extends ScreenBaseAS {
             int sz = hovered ? (int) (CST_BOX * 1.25f) : CST_BOX;
             float brightness = hovered ? 1.0f : 0.6f;
 
-            RenderingConstellationUtils.renderConstellationSmall(
-                    graphics, entry.constellation,
-                    cx - sz / 2, cy - sz / 2,
-                    sz, sz, brightness);
+            RenderingConstellationUtils.renderConstellationIntoGUI(graphics, entry.constellation.getTierRenderColor(),
+                    entry.constellation, cx - sz / 2, cy - sz / 2, sz, sz, 2F, () -> brightness);
 
             if (hovered) {
                 graphics.drawCenteredString(font,
-                        entry.constellation.getConstellationName(),
+                        isRecognised(entry.constellation)
+                                ? entry.constellation.getConstellationName() : Component.literal("???"),
                         cx, cy + sz / 2 + 4, 0xFFFFDD);
             }
         }
@@ -184,7 +209,7 @@ public class ScreenTelescope extends ScreenBaseAS {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && selectedIndex >= 0) {
+        if (button == 0 && selectedIndex >= 0 && isRecognised(visibleConstellations.get(selectedIndex).constellation)) {
             attemptDiscovery(visibleConstellations.get(selectedIndex).constellation);
             return true;
         }

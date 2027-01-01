@@ -93,7 +93,7 @@ public class BlockTelescope extends BlockEntityBlock {
      */
     @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private static void openTelescopeClient() {
-        hellfirepvp.astralsorcery.client.screen.ClientScreenHandler.openTelescopeScreen();
+        hellfirepvp.astralsorcery.client.screen.ClientScreenHandler.openTelescopeScreen(false);
     }
 
     @Nullable

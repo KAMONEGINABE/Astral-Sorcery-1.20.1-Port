@@ -36,6 +36,7 @@ public class ColorsAS {
     public static final Color CONSTELLATION_VORUX = new Color(0xA8881E);
 
     // General colors (populated as systems are ported)
+    public static final Color CONSTELLATION_TYPE_BLANK = new Color(0x666666);
     public static final Color CONSTELLATION_STAR = new Color(0xCCCCFF);
     public static final Color CONSTELLATION_CONNECTION = new Color(0x0033CC);
 

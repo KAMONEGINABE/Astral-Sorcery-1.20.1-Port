@@ -1,7 +1,6 @@
 package hellfirepvp.astralsorcery.client.render.tile;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import hellfirepvp.astralsorcery.client.crafting.effect.altar.AltarRecipeEffects;
 import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
@@ -10,6 +9,7 @@ import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -56,14 +56,9 @@ public class RenderAltar implements BlockEntityRenderer<BlockEntityAltar> {
 
         float halfPulse = GROUND_PULSE_TICKS / 2F;
         float pulse = 1F - Math.abs(halfPulse - altar.getTicksExisted() % GROUND_PULSE_TICKS) / halfPulse;
-        float size = 2F * (5.5F + pulse * 1.3F);
-        poseStack.pushPose();
-        poseStack.translate(0.5, 0.03, 0.5);
-        poseStack.mulPose(Axis.XP.rotationDegrees(90F));
-        RenderingConstellationUtils.renderConstellation(bufferSource, poseStack, focus, -size / 2F, -size / 2F,
-                size / IConstellation.STAR_GRID_WIDTH_HEIGHT,
-                0.1F + DayTimeHelper.getCurrentDaytimeDistribution(level) * 0.6F, focus.getConstellationColor());
-        poseStack.popPose();
+        RenderingConstellationUtils.renderConstellationIntoWorldFlat(poseStack, bufferSource,
+                focus.getConstellationColor(), focus, new Vector3(0.5, 0.03, 0.5), 5.5F + pulse * 1.3F, 2F,
+                0.1F + DayTimeHelper.getCurrentDaytimeDistribution(level) * 0.6F);
     }
 
     private void renderStar(@Nonnull BlockEntityAltar altar, float partialTick, @Nonnull PoseStack poseStack,

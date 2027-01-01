@@ -2,8 +2,6 @@ package hellfirepvp.astralsorcery.client.screen.journal;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import hellfirepvp.astralsorcery.client.ClientScheduler;
-import hellfirepvp.astralsorcery.client.constellation.ConstellationBackgroundInfo;
-import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
 import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.client.screen.base.NavigationArrowScreen;
 import hellfirepvp.astralsorcery.client.screen.journal.page.RenderPageAltarRecipe;
@@ -28,7 +26,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraftforge.api.distmarker.Dist;
@@ -36,10 +33,10 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
-import java.awt.Color;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Detailed constellation journal page: shows constellation drawing, description,
@@ -276,16 +273,12 @@ public class ScreenJournalConstellationDetail extends ScreenJournal implements N
         int typeW = font.width(typeDesc);
         graphics.drawString(font, typeDesc, guiLeft + 305 - typeW / 2, guiTop + 219, 0xFFDDDDDD, true);
 
-        long tick = ClientScheduler.getClientTick();
-        float brightness = 0.6f + 0.4f * RenderingConstellationUtils.getTwinkleBrightness(0, (int) tick, partial);
-        Color cstColor = detailed ? constellation.getConstellationColor() : new Color(0.4f, 0.4f, 0.4f);
-        // Tint draw by setting shader color
-        RenderSystem.setShaderColor(
-                cstColor.getRed() / 255f, cstColor.getGreen() / 255f,
-                cstColor.getBlue() / 255f, brightness);
-        RenderingConstellationUtils.renderConstellationLarge(graphics, constellation,
-                guiLeft + 40, guiTop + 60, 150, 150, brightness);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        Random flicker = new Random(0x4196A15C91A5E199L);
+        RenderingConstellationUtils.renderConstellationIntoGUI(graphics,
+                detailed ? constellation.getConstellationColor() : constellation.getTierRenderColor(), constellation,
+                guiLeft + 40, guiTop + 60, 150, 150, 2F, () -> 0.6F + 0.4F
+                        * RenderingConstellationUtils.conCFlicker(ClientScheduler.getClientTick(), partial,
+                                12 + flicker.nextInt(10)));
     }
 
     private void drawNavArrows(GuiGraphics graphics, float pTicks, int mouseX, int mouseY) {
@@ -309,17 +302,13 @@ public class ScreenJournalConstellationDetail extends ScreenJournal implements N
         RenderingUtils.drawColorTex(matrix,
                 guiLeft + 15, guiTop + 10, 185, 230, 1f, 1f, 1f, 1f);
 
-        // Per-constellation nebula background, falling back to the generic one
-        ConstellationBackgroundInfo bgInfo = ConstellationRenderInfos.getBackgroundRenderInfo(constellation);
-        ResourceLocation bgTex = bgInfo != null
-                ? bgInfo.getBackgroundTexture().getKey()
-                : TexturesAS.TEX_GUI_BACKGROUND_CONSTELLATIONS.getKey();
-
-        RenderSystem.setShaderTexture(0, bgTex);
+        // Part of the nebula from the constellation overview
+        RenderSystem.setShaderTexture(0, TexturesAS.TEX_GUI_BACKGROUND_CONSTELLATIONS.getKey());
         Blending.DEFAULT.apply();
         RenderingUtils.drawColorTex(matrix,
                 guiLeft + 15, guiTop + 10, 185, 230,
-                1f, 1f, 1f, 0.75f);
+                0.8F, 0.8F, 1F, 0.5F,
+                0.3F, 0.1F, 0.7F, 0.9F);
         RenderSystem.disableBlend();
     }
 

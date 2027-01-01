@@ -137,4 +137,51 @@ class PlayerProgressSerializationTest {
         assertEquals(1, loaded.getDiscoveredConstellations().size());
         assertTrue(loaded.hasDiscovered(new ResourceLocation("astralsorcery", "aevitas")));
     }
+
+    @Test
+    void seenConstellationsAreKeptApartFromDiscoveredOnes() {
+        ResourceLocation seen = new ResourceLocation("astralsorcery", "discidia");
+        ResourceLocation discovered = new ResourceLocation("astralsorcery", "armara");
+        PlayerProgress original = new PlayerProgress();
+        original.memorizeConstellation(seen);
+        original.discoverConstellation(discovered);
+
+        PlayerProgress loaded = new PlayerProgress();
+        loaded.readFromNBT(original.writeToNBT());
+        PlayerProgress respawned = new PlayerProgress();
+        respawned.copyFrom(loaded);
+
+        for (PlayerProgress progress : java.util.List.of(loaded, respawned)) {
+            assertTrue(progress.hasSeen(seen));
+            assertFalse(progress.hasDiscovered(seen));
+            assertTrue(progress.hasSeen(discovered));
+            assertTrue(progress.hasDiscovered(discovered));
+        }
+    }
+
+    @Test
+    void discoveredConstellationsOfOldSavesCountAsSeen() {
+        ResourceLocation armara = new ResourceLocation("astralsorcery", "armara");
+        PlayerProgress original = new PlayerProgress();
+        original.discoverConstellation(armara);
+        net.minecraft.nbt.CompoundTag oldSave = original.writeToNBT();
+        oldSave.remove("seenConstellations");
+
+        PlayerProgress loaded = new PlayerProgress();
+        loaded.readFromNBT(oldSave);
+        assertTrue(loaded.hasSeen(armara));
+    }
+
+    @Test
+    void respawningKeepsResearchAndSeals() {
+        ResourceLocation key = new ResourceLocation("astralsorcery", "some_key");
+        PlayerProgress original = new PlayerProgress();
+        original.unlockResearch(key);
+        original.sealPerk(key);
+
+        PlayerProgress respawned = new PlayerProgress();
+        respawned.copyFrom(original);
+        assertTrue(respawned.hasResearch(key));
+        assertTrue(respawned.isPerkSealed(key));
+    }
 }

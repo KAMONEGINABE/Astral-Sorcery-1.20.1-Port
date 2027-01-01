@@ -27,9 +27,9 @@ import org.joml.Matrix4f;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 
 /**
  * Observatory constellation discovery screen.
@@ -72,7 +72,7 @@ public class ScreenObservatory extends Screen {
         @Nullable Level level = mc != null ? mc.level : null;
         if (level == null || !DayTimeHelper.isNight(level)) return;
 
-        Set<IConstellation> visible = CelestialHandler.getVisibleConstellations(level);
+        Collection<IConstellation> visible = CelestialHandler.getVisibleConstellations(level);
         int total = visible.size();
         if (total == 0) return;
 
@@ -120,8 +120,8 @@ public class ScreenObservatory extends Screen {
             VertexConsumer starBuf = bufferSource.getBuffer(RenderTypesAS.CONSTELLATION_STAR);
 
             for (StarEntry star : backgroundStars) {
-                float brightness = RenderingConstellationUtils.getTwinkleBrightness(
-                        star.flickerOffset, tick, partialTick);
+                float brightness = RenderingConstellationUtils.stdFlicker(
+                        tick, partialTick, 10 + Math.floorMod(star.flickerOffset, 20));
                 // Blue-white tint; alpha drives the glow intensity
                 RenderingConstellationUtils.renderStar(starBuf, matrix,
                         star.x, star.y, star.size,
@@ -148,13 +148,12 @@ public class ScreenObservatory extends Screen {
                 int sz = hovered ? (int) (CONSTELLATION_SIZE * 1.3f) : CONSTELLATION_SIZE;
                 float brightness = hovered ? 1.0f : 0.65f;
 
-                RenderingConstellationUtils.renderConstellationLarge(
-                        graphics, entry.constellation,
-                        entry.cx - sz / 2, entry.cy - sz / 2,
-                        sz, sz, brightness);
+                RenderingConstellationUtils.renderConstellationIntoGUI(graphics,
+                        entry.constellation.getTierRenderColor(), entry.constellation,
+                        entry.cx - sz / 2, entry.cy - sz / 2, sz, sz, 2F, () -> brightness);
 
                 if (hovered) {
-                    boolean known = progress.hasDiscovered(entry.constellation.getRegistryName());
+                    boolean known = progress.hasSeen(entry.constellation.getRegistryName());
                     String label = known
                             ? entry.constellation.getConstellationName().getString()
                             : "???";
@@ -193,6 +192,9 @@ public class ScreenObservatory extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && selectedIndex >= 0) {
             ConstellationEntry entry = visibleConstellations.get(selectedIndex);
+            if (!PlayerProgressManager.getClientProgress().hasSeen(entry.constellation.getRegistryName())) {
+                return true;
+            }
             PacketChannel.sendToServer(
                     new PktDiscoverConstellation(entry.constellation.getRegistryName()));
             Minecraft mc2 = this.minecraft;

@@ -72,13 +72,15 @@ public class ConstellationHandler {
 
     private void updateActiveConstellations(Level level) {
         this.visibleSpecialConstellations.clear();
-        long dayNumber = level.getDayTime() / 24000L;
-
         for (IConstellationSpecialShowup cst : ConstellationRegistry.getSpecialShowupConstellations()) {
-            if (cst.doesShowUp(level, dayNumber)) {
+            if (cst.doesShowUp(level, lastRecordedDay)) {
                 this.visibleSpecialConstellations.add(cst);
             }
         }
+
+        LinkedList<IConstellation> active = new LinkedList<>(this.activeMap.get(MoonPhase.fromWorld(level)));
+        active.addAll(this.visibleSpecialConstellations);
+        ctx.getActiveCelestialsHandler().updatePositions(active);
     }
 
     private void initialize() {

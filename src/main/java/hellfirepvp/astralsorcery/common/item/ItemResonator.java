@@ -170,7 +170,7 @@ public class ItemResonator extends ItemAS {
 
     @OnlyIn(Dist.CLIENT)
     private static void tickStarlightClient(@Nonnull Level level, @Nonnull Player player) {
-        float nightProgress = DayTimeHelper.getNightProgress(level);
+        float nightProgress = DayTimeHelper.getCurrentDaytimeDistribution(level);
         if (nightProgress <= 0f) return;
 
         ResourceKey<Level> dim = level.dimension();

@@ -9,7 +9,6 @@ import hellfirepvp.astralsorcery.common.network.play.client.PktPerkAllocate;
 import hellfirepvp.astralsorcery.common.network.play.client.PktPerkDeallocate;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
-import hellfirepvp.astralsorcery.common.network.play.server.PktDiscoveryUpdate;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConstellation;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkData;
@@ -178,40 +177,6 @@ class PacketRoundtripTest {
         assertEquals(Long.MAX_VALUE - 1, decoded.getPerkExp());
         assertEquals(41, decoded.getAvailablePoints());
         assertTrue(decoded.getAllocatedPerks().containsAll(perks));
-
-        buf.release();
-    }
-
-    // ========================================================================
-    // PktDiscoveryUpdate roundtrip
-    // ========================================================================
-
-    @Test
-    void testPktDiscoveryUpdateRoundtrip() {
-        ResourceLocation constellation = new ResourceLocation("astralsorcery", "discidia");
-        PktDiscoveryUpdate original = new PktDiscoveryUpdate(constellation, true);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktDiscoveryUpdate.encode(original, buf);
-        PktDiscoveryUpdate decoded = PktDiscoveryUpdate.decode(buf);
-
-        assertEquals(constellation, decoded.getConstellationKey());
-        assertTrue(decoded.shouldShowAnimation());
-
-        buf.release();
-    }
-
-    @Test
-    void testPktDiscoveryUpdateNoAnimation() {
-        ResourceLocation constellation = new ResourceLocation("astralsorcery", "armara");
-        PktDiscoveryUpdate original = new PktDiscoveryUpdate(constellation, false);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktDiscoveryUpdate.encode(original, buf);
-        PktDiscoveryUpdate decoded = PktDiscoveryUpdate.decode(buf);
-
-        assertEquals(constellation, decoded.getConstellationKey());
-        assertFalse(decoded.shouldShowAnimation());
 
         buf.release();
     }

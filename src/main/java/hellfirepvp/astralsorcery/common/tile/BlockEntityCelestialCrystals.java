@@ -65,8 +65,8 @@ public class BlockEntityCelestialCrystals extends BlockEntityTick implements Cry
             }
         }
 
-        float dayProgress = DayTimeHelper.getDayProgress(level);
-        growthChance = (int) (growthChance * (1F - (0.5F * dayProgress)));
+        float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
+        growthChance = (int) (growthChance * (1F - (0.5F * night)));
         grow(growthChance);
     }
 

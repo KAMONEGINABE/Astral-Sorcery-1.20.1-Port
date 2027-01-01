@@ -3,41 +3,33 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.lib;
 
+import hellfirepvp.astralsorcery.common.base.MoonPhase;
 import hellfirepvp.astralsorcery.common.constellation.Constellation;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
+import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
+import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProperties;
 import hellfirepvp.astralsorcery.common.constellation.star.StarLocation;
+import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.common.Tags;
+
+import javax.annotation.Nonnull;
 
 /**
- * Defines all 16 Astral Sorcery constellations.
- * Each constellation is built with a star pattern (positions on a 31x31 grid)
- * and star connections forming the visual shape.
+ * The 16 constellations with the shapes, appearances and signature items of Astral Sorcery 1.16.5.
  *
- * <p>Constellations are grouped into:
- * <ul>
- *   <li>5 Major — always discoverable, provide core attunement effects</li>
- *   <li>7 Weak — require specific conditions to discover</li>
- *   <li>4 Minor — rare, powerful trait constellations</li>
- * </ul>
- *
- * <p>Called during FMLCommonSetupEvent to populate the ConstellationRegistry.</p>
+ * <p>Registration order matters: it decides the sorting id and with it the sky of a world seed.</p>
  */
 public final class ConstellationsAS {
-
-    private ConstellationsAS() {}
-
-    // =========================================================================
-    // Major Constellations (5)
-    // =========================================================================
 
     public static Constellation.Major DISCIDIA;
     public static Constellation.Major ARMARA;
     public static Constellation.Major VICIO;
     public static Constellation.Major AEVITAS;
     public static Constellation.Major EVORSIO;
-
-    // =========================================================================
-    // Weak Constellations (7)
-    // =========================================================================
 
     public static Constellation.Weak LUCERNA;
     public static Constellation.Weak MINERALIS;
@@ -47,306 +39,220 @@ public final class ConstellationsAS {
     public static Constellation.Weak FORNAX;
     public static Constellation.Weak PELOTRIO;
 
-    // =========================================================================
-    // Minor Constellations (4)
-    // =========================================================================
-
     public static Constellation.Minor GELU;
     public static Constellation.Minor ULTERIA;
     public static Constellation.Minor ALCARA;
     public static Constellation.Minor VORUX;
 
-    /**
-     * Initialize all constellations and register them.
-     */
+    private ConstellationsAS() {}
+
+    /** Creates and registers all constellations. Called once during common setup. */
     public static void init() {
-        DISCIDIA = buildDiscidia();
-        ARMARA = buildArmara();
-        VICIO = buildVicio();
-        AEVITAS = buildAevitas();
-        EVORSIO = buildEvorsio();
-
-        LUCERNA = buildLucerna();
-        MINERALIS = buildMineralis();
-        HOROLOGIUM = buildHorologium();
-        OCTANS = buildOctans();
-        BOOTES = buildBootes();
-        FORNAX = buildFornax();
-        PELOTRIO = buildPelotrio();
-
-        GELU = buildGelu();
-        ULTERIA = buildUlteria();
-        ALCARA = buildAlcara();
-        VORUX = buildVorux();
-
-        // Register all
-        ConstellationRegistry.addConstellation(DISCIDIA);
-        ConstellationRegistry.addConstellation(ARMARA);
-        ConstellationRegistry.addConstellation(VICIO);
-        ConstellationRegistry.addConstellation(AEVITAS);
-        ConstellationRegistry.addConstellation(EVORSIO);
-        ConstellationRegistry.addConstellation(LUCERNA);
-        ConstellationRegistry.addConstellation(MINERALIS);
-        ConstellationRegistry.addConstellation(HOROLOGIUM);
-        ConstellationRegistry.addConstellation(OCTANS);
-        ConstellationRegistry.addConstellation(BOOTES);
-        ConstellationRegistry.addConstellation(FORNAX);
-        ConstellationRegistry.addConstellation(PELOTRIO);
-        ConstellationRegistry.addConstellation(GELU);
-        ConstellationRegistry.addConstellation(ULTERIA);
-        ConstellationRegistry.addConstellation(ALCARA);
-        ConstellationRegistry.addConstellation(VORUX);
+        buildConstellations();
+        registerSignatureItems();
     }
 
-    // =========================================================================
-    // Major constellation builders
-    // =========================================================================
+    private static void buildConstellations() {
+        DISCIDIA = new Constellation.Major("discidia", ColorsAS.CONSTELLATION_DISCIDIA);
+        shape(DISCIDIA, new int[][] {{9, 25}, {6, 18}, {13, 16}, {15, 9}, {22, 8}, {27, 2}},
+                new int[][] {{0, 1}, {1, 2}, {0, 2}, {2, 3}, {2, 4}, {3, 4}, {4, 5}});
 
-    private static Constellation.Major buildDiscidia() {
-        Constellation.Major c = new Constellation.Major("discidia", ColorsAS.CONSTELLATION_DISCIDIA);
-        StarLocation s1 = c.addStar(15, 4);
-        StarLocation s2 = c.addStar(8, 10);
-        StarLocation s3 = c.addStar(22, 10);
-        StarLocation s4 = c.addStar(15, 16);
-        StarLocation s5 = c.addStar(10, 24);
-        StarLocation s6 = c.addStar(20, 24);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s4);
-        c.addConnection(s4, s5);
-        c.addConnection(s4, s6);
-        return c;
+        ARMARA = new Constellation.Major("armara", ColorsAS.CONSTELLATION_ARMARA);
+        shape(ARMARA, new int[][] {{26, 26}, {24, 15}, {16, 22}, {20, 5}, {15, 4}, {8, 12}, {5, 18}},
+                new int[][] {{0, 1}, {1, 2}, {0, 2}, {1, 3}, {3, 4}, {4, 5}, {2, 5}, {5, 6}});
+
+        VICIO = new Constellation.Major("vicio", ColorsAS.CONSTELLATION_VICIO);
+        shape(VICIO, new int[][] {{13, 11}, {26, 10}, {23, 4}, {4, 6}, {5, 20}, {12, 25}},
+                new int[][] {{0, 1}, {1, 2}, {0, 2}, {0, 3}, {3, 4}, {4, 5}, {5, 0}});
+
+        AEVITAS = new Constellation.Major("aevitas", ColorsAS.CONSTELLATION_AEVITAS);
+        shape(AEVITAS, new int[][] {{13, 4}, {15, 18}, {10, 27}, {27, 24}, {24, 19}, {25, 10}, {3, 6}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 0}, {0, 6}});
+
+        EVORSIO = new Constellation.Major("evorsio", ColorsAS.CONSTELLATION_EVORSIO);
+        shape(EVORSIO, new int[][] {{27, 17}, {19, 23}, {25, 27}, {22, 12}, {13, 3}, {16, 11}, {6, 5}},
+                new int[][] {{0, 1}, {0, 2}, {0, 3}, {3, 4}, {3, 5}, {5, 6}});
+
+        LUCERNA = new Constellation.Weak("lucerna", ColorsAS.CONSTELLATION_LUCERNA);
+        shape(LUCERNA, new int[][] {{19, 4}, {25, 14}, {22, 22}, {15, 25}, {8, 23}, {4, 12}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}});
+
+        MINERALIS = new Constellation.Weak("mineralis", ColorsAS.CONSTELLATION_MINERALIS);
+        shape(MINERALIS, new int[][] {{17, 2}, {19, 10}, {13, 7}, {15, 15}, {22, 19}, {11, 25}, {18, 28}},
+                new int[][] {{0, 1}, {0, 2}, {3, 1}, {3, 2}, {3, 4}, {3, 5}, {6, 4}, {6, 5}});
+
+        HOROLOGIUM = new Constellation.WeakSpecial("horologium", ColorsAS.CONSTELLATION_HOROLOGIUM) {
+            /** Only shows up on the day of a solar eclipse. */
+            @Override
+            public boolean doesShowUp(@Nonnull Level level, long day) {
+                WorldContext ctx = SkyHandler.getContext(level);
+                return ctx != null && ctx.getCelestialEventHandler().getSolarEclipse().isActiveDay();
+            }
+
+            @Override
+            public float getDistribution(@Nonnull Level level, long day, boolean showingUp) {
+                return showingUp ? 1F : 0.25F;
+            }
+        };
+        shape(HOROLOGIUM, new int[][] {{28, 6}, {22, 10}, {16, 6}, {10, 4}, {6, 8}, {3, 27}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}});
+
+        OCTANS = new Constellation.Weak("octans", ColorsAS.CONSTELLATION_OCTANS);
+        shape(OCTANS, new int[][] {{25, 25}, {17, 5}, {11, 10}, {4, 6}},
+                new int[][] {{0, 1}, {0, 2}, {1, 2}, {2, 3}});
+
+        BOOTES = new Constellation.Weak("bootes", ColorsAS.CONSTELLATION_BOOTES);
+        shape(BOOTES, new int[][] {{9, 22}, {3, 14}, {22, 27}, {16, 5}, {26, 3}, {24, 11}},
+                new int[][] {{0, 1}, {0, 2}, {0, 3}, {0, 5}, {3, 4}, {4, 5}});
+
+        FORNAX = new Constellation.Weak("fornax", ColorsAS.CONSTELLATION_FORNAX);
+        shape(FORNAX, new int[][] {{18, 29}, {28, 18}, {21, 13}, {16, 18}, {19, 6}, {13, 2}, {9, 21}, {2, 17}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {2, 4}, {4, 5}, {3, 6}, {6, 7}});
+
+        PELOTRIO = new Constellation.WeakSpecial("pelotrio", ColorsAS.CONSTELLATION_PELOTRIO) {
+            /** Only shows up at new and full moon. */
+            @Override
+            public boolean doesShowUp(@Nonnull Level level, long day) {
+                MoonPhase phase = MoonPhase.fromWorld(level);
+                return phase == MoonPhase.NEW || phase == MoonPhase.FULL;
+            }
+
+            @Override
+            public float getDistribution(@Nonnull Level level, long day, boolean showingUp) {
+                if (showingUp) {
+                    return 1F;
+                }
+                MoonPhase phase = MoonPhase.fromWorld(level);
+                return phase == MoonPhase.WANING_1_2 || phase == MoonPhase.WAXING_1_2 ? 0.3F : 0.65F;
+            }
+        };
+        shape(PELOTRIO, new int[][] {{17, 24}, {27, 25}, {22, 8}, {14, 14}, {8, 29}, {3, 8}, {9, 10}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {0, 4}, {4, 5}, {5, 6}, {6, 3}});
+
+        GELU = new Constellation.Minor("gelu", ColorsAS.CONSTELLATION_GELU,
+                MoonPhase.NEW, MoonPhase.WAXING_1_4, MoonPhase.WAXING_1_2) {
+            @Override
+            public void affectConstellationEffect(@Nonnull ConstellationEffectProperties properties) {
+                properties.multiplyPotency(1.4F);
+                properties.multiplySize(2);
+            }
+        };
+        shape(GELU, new int[][] {{21, 28}, {27, 13}, {29, 4}, {12, 14}, {3, 12}, {9, 21}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 0}});
+
+        ULTERIA = new Constellation.Minor("ulteria", ColorsAS.CONSTELLATION_ULTERIA,
+                MoonPhase.WANING_1_2, MoonPhase.WANING_3_4, MoonPhase.NEW) {
+            @Override
+            public void affectConstellationEffect(@Nonnull ConstellationEffectProperties properties) {
+                properties.multiplyEffectAmplifier(2F);
+                properties.multiplyPotency(0.5F);
+                properties.multiplySize(0.5);
+            }
+        };
+        shape(ULTERIA, new int[][] {{4, 28}, {7, 22}, {9, 14}, {21, 15}, {15, 8}, {24, 3}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {2, 4}, {3, 4}, {4, 5}});
+
+        ALCARA = new Constellation.Minor("alcara", ColorsAS.CONSTELLATION_ALCARA,
+                MoonPhase.WANING_1_2, MoonPhase.WAXING_1_2) {
+            @Override
+            public void affectConstellationEffect(@Nonnull ConstellationEffectProperties properties) {
+                properties.setCorrupted(true);
+                properties.multiplySize(1.2);
+            }
+        };
+        shape(ALCARA, new int[][] {{24, 27}, {17, 16}, {12, 9}, {23, 9}, {21, 2}, {10, 21}, {3, 20}},
+                new int[][] {{0, 1}, {1, 2}, {1, 3}, {3, 4}, {4, 2}, {1, 5}, {5, 6}, {6, 2}});
+
+        VORUX = new Constellation.Minor("vorux", ColorsAS.CONSTELLATION_VORUX,
+                MoonPhase.FULL, MoonPhase.WAXING_3_4, MoonPhase.WANING_3_4) {
+            @Override
+            public void affectConstellationEffect(@Nonnull ConstellationEffectProperties properties) {
+                properties.multiplyEffectAmplifier(0.8F);
+                properties.multiplyPotency(5F);
+                properties.multiplySize(1.2);
+            }
+        };
+        shape(VORUX, new int[][] {{7, 29}, {15, 12}, {23, 7}, {28, 14}, {3, 6}},
+                new int[][] {{0, 1}, {1, 2}, {2, 3}, {1, 4}});
     }
 
-    private static Constellation.Major buildArmara() {
-        Constellation.Major c = new Constellation.Major("armara", ColorsAS.CONSTELLATION_ARMARA);
-        StarLocation s1 = c.addStar(15, 5);
-        StarLocation s2 = c.addStar(8, 12);
-        StarLocation s3 = c.addStar(22, 12);
-        StarLocation s4 = c.addStar(8, 22);
-        StarLocation s5 = c.addStar(22, 22);
-        StarLocation s6 = c.addStar(15, 28);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s5);
-        c.addConnection(s4, s6);
-        c.addConnection(s5, s6);
-        return c;
+    /** Adds stars and the connections between them (indices into the stars), then registers the constellation. */
+    private static void shape(@Nonnull Constellation constellation, @Nonnull int[][] stars,
+                              @Nonnull int[][] connections) {
+        StarLocation[] locations = new StarLocation[stars.length];
+        for (int i = 0; i < stars.length; i++) {
+            locations[i] = constellation.addStar(stars[i][0], stars[i][1]);
+        }
+        for (int[] connection : connections) {
+            constellation.addConnection(locations[connection[0]], locations[connection[1]]);
+        }
+        ConstellationRegistry.addConstellation(constellation);
     }
 
-    private static Constellation.Major buildVicio() {
-        Constellation.Major c = new Constellation.Major("vicio", ColorsAS.CONSTELLATION_VICIO);
-        StarLocation s1 = c.addStar(6, 15);
-        StarLocation s2 = c.addStar(12, 8);
-        StarLocation s3 = c.addStar(20, 8);
-        StarLocation s4 = c.addStar(26, 15);
-        StarLocation s5 = c.addStar(20, 22);
-        StarLocation s6 = c.addStar(12, 22);
-        c.addConnection(s1, s2);
-        c.addConnection(s2, s3);
-        c.addConnection(s3, s4);
-        c.addConnection(s4, s5);
-        c.addConnection(s5, s6);
-        c.addConnection(s6, s1);
-        return c;
-    }
-
-    private static Constellation.Major buildAevitas() {
-        Constellation.Major c = new Constellation.Major("aevitas", ColorsAS.CONSTELLATION_AEVITAS);
-        StarLocation s1 = c.addStar(15, 4);
-        StarLocation s2 = c.addStar(10, 12);
-        StarLocation s3 = c.addStar(20, 12);
-        StarLocation s4 = c.addStar(15, 18);
-        StarLocation s5 = c.addStar(8, 26);
-        StarLocation s6 = c.addStar(22, 26);
-        StarLocation s7 = c.addStar(15, 28);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s4);
-        c.addConnection(s4, s5);
-        c.addConnection(s4, s6);
-        c.addConnection(s5, s7);
-        c.addConnection(s6, s7);
-        return c;
-    }
-
-    private static Constellation.Major buildEvorsio() {
-        Constellation.Major c = new Constellation.Major("evorsio", ColorsAS.CONSTELLATION_EVORSIO);
-        StarLocation s1 = c.addStar(15, 6);
-        StarLocation s2 = c.addStar(8, 14);
-        StarLocation s3 = c.addStar(22, 14);
-        StarLocation s4 = c.addStar(6, 24);
-        StarLocation s5 = c.addStar(15, 20);
-        StarLocation s6 = c.addStar(24, 24);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s2, s5);
-        c.addConnection(s3, s5);
-        c.addConnection(s3, s6);
-        return c;
-    }
-
-    // =========================================================================
-    // Weak constellation builders
-    // =========================================================================
-
-    private static Constellation.Weak buildLucerna() {
-        Constellation.Weak c = new Constellation.Weak("lucerna", ColorsAS.CONSTELLATION_LUCERNA);
-        StarLocation s1 = c.addStar(15, 5);
-        StarLocation s2 = c.addStar(10, 15);
-        StarLocation s3 = c.addStar(20, 15);
-        StarLocation s4 = c.addStar(15, 26);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s4);
-        return c;
-    }
-
-    private static Constellation.Weak buildMineralis() {
-        Constellation.Weak c = new Constellation.Weak("mineralis", ColorsAS.CONSTELLATION_MINERALIS);
-        StarLocation s1 = c.addStar(10, 8);
-        StarLocation s2 = c.addStar(22, 8);
-        StarLocation s3 = c.addStar(15, 16);
-        StarLocation s4 = c.addStar(8, 24);
-        StarLocation s5 = c.addStar(22, 24);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s3);
-        c.addConnection(s3, s4);
-        c.addConnection(s3, s5);
-        return c;
-    }
-
-    private static Constellation.Weak buildHorologium() {
-        Constellation.Weak c = new Constellation.Weak("horologium", ColorsAS.CONSTELLATION_HOROLOGIUM);
-        StarLocation s1 = c.addStar(15, 6);
-        StarLocation s2 = c.addStar(8, 15);
-        StarLocation s3 = c.addStar(22, 15);
-        StarLocation s4 = c.addStar(15, 24);
-        StarLocation s5 = c.addStar(15, 15);
-        c.addConnection(s1, s5);
-        c.addConnection(s2, s5);
-        c.addConnection(s3, s5);
-        c.addConnection(s4, s5);
-        return c;
-    }
-
-    private static Constellation.Weak buildOctans() {
-        Constellation.Weak c = new Constellation.Weak("octans", ColorsAS.CONSTELLATION_OCTANS);
-        StarLocation s1 = c.addStar(15, 6);
-        StarLocation s2 = c.addStar(6, 20);
-        StarLocation s3 = c.addStar(24, 20);
-        c.addConnection(s1, s2);
-        c.addConnection(s2, s3);
-        c.addConnection(s3, s1);
-        return c;
-    }
-
-    private static Constellation.Weak buildBootes() {
-        Constellation.Weak c = new Constellation.Weak("bootes", ColorsAS.CONSTELLATION_BOOTES);
-        StarLocation s1 = c.addStar(15, 4);
-        StarLocation s2 = c.addStar(12, 12);
-        StarLocation s3 = c.addStar(18, 12);
-        StarLocation s4 = c.addStar(15, 20);
-        StarLocation s5 = c.addStar(15, 28);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s4);
-        c.addConnection(s4, s5);
-        return c;
-    }
-
-    private static Constellation.Weak buildFornax() {
-        Constellation.Weak c = new Constellation.Weak("fornax", ColorsAS.CONSTELLATION_FORNAX);
-        StarLocation s1 = c.addStar(8, 8);
-        StarLocation s2 = c.addStar(22, 8);
-        StarLocation s3 = c.addStar(15, 16);
-        StarLocation s4 = c.addStar(8, 24);
-        StarLocation s5 = c.addStar(22, 24);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s3);
-        c.addConnection(s3, s4);
-        c.addConnection(s3, s5);
-        return c;
-    }
-
-    private static Constellation.Weak buildPelotrio() {
-        Constellation.Weak c = new Constellation.Weak("pelotrio", ColorsAS.CONSTELLATION_PELOTRIO);
-        StarLocation s1 = c.addStar(15, 4);
-        StarLocation s2 = c.addStar(6, 12);
-        StarLocation s3 = c.addStar(24, 12);
-        StarLocation s4 = c.addStar(10, 22);
-        StarLocation s5 = c.addStar(20, 22);
-        StarLocation s6 = c.addStar(15, 28);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s5);
-        c.addConnection(s4, s6);
-        c.addConnection(s5, s6);
-        return c;
-    }
-
-    // =========================================================================
-    // Minor constellation builders
-    // =========================================================================
-
-    private static Constellation.Minor buildGelu() {
-        Constellation.Minor c = new Constellation.Minor("gelu", ColorsAS.CONSTELLATION_GELU);
-        StarLocation s1 = c.addStar(15, 8);
-        StarLocation s2 = c.addStar(10, 16);
-        StarLocation s3 = c.addStar(20, 16);
-        StarLocation s4 = c.addStar(15, 24);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s4);
-        return c;
-    }
-
-    private static Constellation.Minor buildUlteria() {
-        Constellation.Minor c = new Constellation.Minor("ulteria", ColorsAS.CONSTELLATION_ULTERIA);
-        StarLocation s1 = c.addStar(15, 6);
-        StarLocation s2 = c.addStar(8, 18);
-        StarLocation s3 = c.addStar(22, 18);
-        StarLocation s4 = c.addStar(15, 26);
-        c.addConnection(s1, s2);
-        c.addConnection(s2, s4);
-        c.addConnection(s1, s3);
-        c.addConnection(s3, s4);
-        return c;
-    }
-
-    private static Constellation.Minor buildAlcara() {
-        Constellation.Minor c = new Constellation.Minor("alcara", ColorsAS.CONSTELLATION_ALCARA);
-        StarLocation s1 = c.addStar(15, 5);
-        StarLocation s2 = c.addStar(15, 15);
-        StarLocation s3 = c.addStar(8, 25);
-        StarLocation s4 = c.addStar(22, 25);
-        c.addConnection(s1, s2);
-        c.addConnection(s2, s3);
-        c.addConnection(s2, s4);
-        return c;
-    }
-
-    private static Constellation.Minor buildVorux() {
-        Constellation.Minor c = new Constellation.Minor("vorux", ColorsAS.CONSTELLATION_VORUX);
-        StarLocation s1 = c.addStar(15, 8);
-        StarLocation s2 = c.addStar(6, 14);
-        StarLocation s3 = c.addStar(24, 14);
-        StarLocation s4 = c.addStar(10, 24);
-        StarLocation s5 = c.addStar(20, 24);
-        c.addConnection(s1, s2);
-        c.addConnection(s1, s3);
-        c.addConnection(s2, s4);
-        c.addConnection(s3, s5);
-        c.addConnection(s4, s5);
-        return c;
+    private static void registerSignatureItems() {
+        DISCIDIA.addSignatureItem(Items.FLINT);
+        DISCIDIA.addSignatureItem(Tags.Items.INGOTS_IRON);
+        DISCIDIA.addSignatureItem(ItemTags.ARROWS);
+        DISCIDIA.addSignatureItem(Tags.Items.DUSTS_REDSTONE);
+        ARMARA.addSignatureItem(Tags.Items.INGOTS_IRON);
+        ARMARA.addSignatureItem(Tags.Items.LEATHER);
+        ARMARA.addSignatureItem(Items.CLAY_BALL);
+        ARMARA.addSignatureItem(Tags.Items.DUSTS_GLOWSTONE);
+        VICIO.addSignatureItem(Tags.Items.FEATHERS);
+        VICIO.addSignatureItem(Items.SUGAR);
+        VICIO.addSignatureItem(Items.STRING);
+        VICIO.addSignatureItem(ItemTags.FISHES);
+        AEVITAS.addSignatureItem(ItemTags.SAPLINGS);
+        AEVITAS.addSignatureItem(TagsAS.Items.DUSTS_STARDUST);
+        AEVITAS.addSignatureItem(Tags.Items.SEEDS_WHEAT);
+        AEVITAS.addSignatureItem(Items.SUGAR_CANE);
+        EVORSIO.addSignatureItem(Tags.Items.COBBLESTONE);
+        EVORSIO.addSignatureItem(Items.FLINT);
+        EVORSIO.addSignatureItem(Tags.Items.GUNPOWDER);
+        EVORSIO.addSignatureItem(Items.TNT);
+        LUCERNA.addSignatureItem(Tags.Items.DUSTS_GLOWSTONE);
+        LUCERNA.addSignatureItem(Items.TORCH);
+        LUCERNA.addSignatureItem(Tags.Items.DUSTS_REDSTONE);
+        LUCERNA.addSignatureItem(ItemTags.COALS);
+        MINERALIS.addSignatureItem(Tags.Items.ORES_IRON);
+        MINERALIS.addSignatureItem(Tags.Items.INGOTS_GOLD);
+        MINERALIS.addSignatureItem(Tags.Items.INGOTS_IRON);
+        MINERALIS.addSignatureItem(Tags.Items.DUSTS_REDSTONE);
+        HOROLOGIUM.addSignatureItem(TagsAS.Items.DUSTS_STARDUST);
+        HOROLOGIUM.addSignatureItem(Tags.Items.GEMS_DIAMOND);
+        HOROLOGIUM.addSignatureItem(Tags.Items.ENDER_PEARLS);
+        HOROLOGIUM.addSignatureItem(Items.CLOCK);
+        OCTANS.addSignatureItem(ItemTags.FISHES);
+        OCTANS.addSignatureItem(Items.FISHING_ROD);
+        OCTANS.addSignatureItem(Tags.Items.DYES_BLUE);
+        OCTANS.addSignatureItem(Items.CLAY_BALL);
+        BOOTES.addSignatureItem(Tags.Items.CROPS_WHEAT);
+        BOOTES.addSignatureItem(Tags.Items.BONES);
+        BOOTES.addSignatureItem(Items.APPLE);
+        BOOTES.addSignatureItem(Tags.Items.LEATHER);
+        FORNAX.addSignatureItem(Items.COAL);
+        FORNAX.addSignatureItem(Tags.Items.DUSTS_REDSTONE);
+        FORNAX.addSignatureItem(Tags.Items.INGOTS_IRON);
+        FORNAX.addSignatureItem(Tags.Items.GUNPOWDER);
+        PELOTRIO.addSignatureItem(Items.ROTTEN_FLESH);
+        PELOTRIO.addSignatureItem(Items.BLAZE_POWDER);
+        PELOTRIO.addSignatureItem(Items.APPLE);
+        PELOTRIO.addSignatureItem(Tags.Items.EGGS);
+        GELU.addSignatureItem(Items.SNOWBALL);
+        GELU.addSignatureItem(Items.ICE);
+        GELU.addSignatureItem(Tags.Items.GEMS_QUARTZ);
+        GELU.addSignatureItem(Tags.Items.FEATHERS);
+        ULTERIA.addSignatureItem(TagsAS.Items.INGOTS_STARMETAL);
+        ULTERIA.addSignatureItem(Tags.Items.LEATHER);
+        ULTERIA.addSignatureItem(Tags.Items.GEMS_DIAMOND);
+        ULTERIA.addSignatureItem(Tags.Items.RODS_BLAZE);
+        ALCARA.addSignatureItem(Tags.Items.CROPS_NETHER_WART);
+        ALCARA.addSignatureItem(Tags.Items.ENDER_PEARLS);
+        ALCARA.addSignatureItem(Items.SOUL_SAND);
+        ALCARA.addSignatureItem(ItemTags.COALS);
+        VORUX.addSignatureItem(Items.BLAZE_POWDER);
+        VORUX.addSignatureItem(() -> Ingredient.of(ItemsAS.NOCTURNAL_POWDER.get()));
+        VORUX.addSignatureItem(Tags.Items.GUNPOWDER);
+        VORUX.addSignatureItem(Items.NETHER_BRICK);
     }
 }
