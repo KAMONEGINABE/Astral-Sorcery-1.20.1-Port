@@ -364,6 +364,23 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false)));
 
+    /** Cube around the area that a block has an effect on. */
+    public static final RenderType AREA_OF_EFFECT_CUBE = createType(
+            "area_of_effect_cube",
+            DefaultVertexFormat.POSITION_COLOR_TEX,
+            VertexFormat.Mode.QUADS,
+            256,
+            false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR_TEX)
+                    .setTextureState(new RenderStateShard.TextureStateShard(
+                            AstralSorcery.key("textures/effect/area_of_effect_cube.png"), false, false))
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false));
+
     /** Blocks of a structure that still have to be placed, visible through everything. */
     public static final RenderType STRUCTURE_PREVIEW = createType(
             "structure_preview",

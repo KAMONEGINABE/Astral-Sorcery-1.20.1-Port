@@ -3,6 +3,7 @@ package hellfirepvp.astralsorcery.common.auxiliary;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealableBlock;
@@ -15,8 +16,11 @@ import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
 import net.minecraft.world.level.block.TallGrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.IPlantable;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Lets plants grow magically. */
 public final class CropHelper {
@@ -76,5 +80,33 @@ public final class CropHelper {
             if (!level.getBlockState(pos).is(block)) return false;
         }
         return false;
+    }
+
+    /** Whether harvesting this plant leaves something that grows again. */
+    public static boolean isHarvestable(@Nonnull Level level, @Nonnull BlockPos pos) {
+        Block block = level.getBlockState(pos).getBlock();
+        return isGrowable(level, pos) && (block instanceof IPlantable || block instanceof CropBlock);
+    }
+
+    /** Resets the plant to its first stage of growth, or cuts it down to its lowest block. */
+    @Nonnull
+    public static List<ItemStack> harvestAndReplant(@Nonnull ServerLevel level, @Nonnull BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        Block block = state.getBlock();
+        List<ItemStack> drops = new ArrayList<>();
+        if (block instanceof SugarCaneBlock || block instanceof CactusBlock) {
+            for (int height = MAX_STACKED_HEIGHT - 1; height > 0; height--) {
+                BlockPos above = pos.above(height);
+                if (level.getBlockState(above).is(block)) {
+                    drops.addAll(Block.getDrops(level.getBlockState(above), level, above, null));
+                    level.removeBlock(above, false);
+                }
+            }
+            return drops;
+        }
+        drops.addAll(Block.getDrops(state, level, pos, level.getBlockEntity(pos)));
+        level.setBlockAndUpdate(pos, block instanceof CropBlock crop ? crop.getStateForAge(0)
+                : block.defaultBlockState());
+        return drops;
     }
 }

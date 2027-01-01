@@ -1,116 +1,86 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.constellation.effect;
 
+import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.lib.EffectsAS;
+import hellfirepvp.astralsorcery.common.util.DamageSourceAS;
+import hellfirepvp.astralsorcery.common.util.entity.EntityUtils;
+import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Sheep;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.animal.Squid;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-/**
- * Constellation effect for <em>Bootes</em> (Weak — Animal / Herding).
- *
- * <p>When focused on a Ritual Pedestal this effect:
- * <ul>
- *   <li>Breeds adult animals in the area by resetting their love cooldown
- *       and triggering the in-love state</li>
- *   <li>Accelerates growth of baby animals in range</li>
- *   <li>Shears wool from Sheep that are not yet sheared</li>
- * </ul>
- *
- * <p>Potency scales the baby-growth acceleration amount and affects how
- * frequently animals enter the love state.</p>
- */
-public class CEffectBootes extends ConstellationEffectProvider {
+/** Animals around it drop things without being harmed. Corrupted, it kills them for more drops. */
+public class CEffectBootes extends ConstellationEffect {
 
-    private static final double DEFAULT_RANGE = 16.0;
+    private static final int MAX_ANIMALS = 25;
 
-    /** Age ticks added to baby animals per effect tick. */
-    private static final int BASE_GROWTH_ACCELERATION = 60;
-
-    /** Chance (0-1) that an adult animal will be set in love per tick. */
-    private static final double BASE_BREED_CHANCE = 0.1;
+    public static final BootesConfig CONFIG = new BootesConfig();
 
     public CEffectBootes() {
-        super("bootes");
+        super(ConstellationsAS.BOOTES);
     }
 
     @Override
-    public void tick(@Nonnull Level level, @Nonnull BlockPos pos,
-                     @Nonnull ConstellationEffectProperties properties) {
-        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
-            return;
+    public void playEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
+                           @Nonnull ConstellationEffectProperties properties) {
+        List<LivingEntity> animals = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class,
+                getArea(pos, properties), entity -> entity instanceof Animal || entity instanceof Squid));
+        Collections.shuffle(animals);
+        for (LivingEntity animal : animals.subList(0, Math.min(MAX_ANIMALS, animals.size()))) {
+            if (properties.isCorrupted()) {
+                animal.invulnerableTime = 0;
+                animal.addEffect(new MobEffectInstance(EffectsAS.EFFECT_DROP_MODIFIER.get(), 1000, 5));
+                animal.hurt(DamageSourceAS.stellar(level), 5000);
+            } else if (RAND.nextFloat() < CONFIG.herdingChance.get()) {
+                dropLoot(level, animal);
+                sendConstellationPing(level, animal.blockPosition());
+            }
         }
-
-        AABB area = createArea(pos, properties);
-        double potency = properties.getPotency();
-
-        processAnimals(serverLevel, area, potency);
     }
 
-    /**
-     * Process all animals in the area: accelerate babies, breed adults,
-     * and shear sheep.
-     */
-    private void processAnimals(@Nonnull ServerLevel level, @Nonnull AABB area,
-                                double potency) {
-        List<Animal> animals = level.getEntitiesOfClass(Animal.class, area);
-        int growthBoost = (int) (BASE_GROWTH_ACCELERATION * potency);
-        double breedChance = Math.min(1.0, BASE_BREED_CHANCE * potency);
-
-        for (Animal animal : animals) {
-            if (animal.isBaby()) {
-                // Accelerate baby growth
-                animal.ageUp(growthBoost);
-            } else {
-                // Chance to trigger breeding
-                if (!animal.isInLove()
-                        && animal.getAge() == 0
-                        && level.getRandom().nextDouble() < breedChance) {
-                    animal.setInLove(null);
+    private static void dropLoot(@Nonnull ServerLevel level, @Nonnull LivingEntity animal) {
+        for (ItemStack loot : EntityUtils.generateLoot(animal, DamageSourceAS.stellar(level), null)) {
+            for (int i = 0; i < loot.getCount(); i++) {
+                if (RAND.nextFloat() < CONFIG.herdingLootChance.get()) {
+                    ItemUtils.dropItemNaturally(level, animal.getX(), animal.getY(), animal.getZ(),
+                            loot.copyWithCount(1));
                 }
             }
-
-            // Shear sheep
-            if (animal instanceof Sheep sheep && !sheep.isSheared()) {
-                shearSheep(level, sheep);
-            }
         }
-    }
-
-    /**
-     * Shear a sheep and drop its wool at its position.
-     */
-    private void shearSheep(@Nonnull ServerLevel level, @Nonnull Sheep sheep) {
-        sheep.setSheared(true);
-        // Drop wool matching the sheep's dye color (white_wool, orange_wool, etc.)
-        String woolName = sheep.getColor().getName() + "_wool";
-        Block woolBlock = ForgeRegistries.BLOCKS.getValue(new ResourceLocation("minecraft", woolName));
-        if (woolBlock == null) woolBlock = Blocks.WHITE_WOOL;
-
-        int woolCount = 1 + level.getRandom().nextInt(3);
-        ItemEntity item = new ItemEntity(level,
-                sheep.getX(), sheep.getY() + 1.0, sheep.getZ(),
-                new ItemStack(woolBlock, woolCount));
-        item.setDefaultPickUpDelay();
-        level.addFreshEntity(item);
     }
 
     @Nonnull
     @Override
-    public ConstellationEffectProperties provideProperties() {
-        return new ConstellationEffectProperties(DEFAULT_RANGE);
+    public Config getConfig() {
+        return CONFIG;
+    }
+
+    public static class BootesConfig extends Config {
+
+        public ForgeConfigSpec.DoubleValue herdingChance;
+        public ForgeConfigSpec.DoubleValue herdingLootChance;
+
+        BootesConfig() {
+            super("bootes", 12, 4);
+        }
+
+        @Override
+        protected void createEntries(@Nonnull ForgeConfigSpec.Builder builder) {
+            super.createEntries(builder);
+            herdingChance = builder.comment("Chance that an animal is considered for generating loot")
+                    .defineInRange("herdingChance", 0.05, 0, 1);
+            herdingLootChance = builder.comment("Chance that an item found on the loot table is actually dropped")
+                    .defineInRange("herdingLootChance", 0.01, 0, 1);
+        }
     }
 }

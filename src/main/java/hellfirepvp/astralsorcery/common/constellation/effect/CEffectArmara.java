@@ -1,72 +1,128 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.constellation.effect;
 
+import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.lib.EffectsAS;
+import hellfirepvp.astralsorcery.common.lib.TagsAS;
+import hellfirepvp.astralsorcery.common.util.entity.EntityUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import javax.annotation.Nonnull;
-import java.util.List;
 
 /**
- * Constellation effect for <em>Armara</em> (Major — Defense / Protection).
- *
- * <p>When focused on a Ritual Pedestal this effect:
- * <ul>
- *   <li>Grants Resistance to all players within the area, reducing incoming
- *       damage</li>
- *   <li>At high potency the Resistance amplifier is increased, providing
- *       stronger damage reduction</li>
- * </ul>
- *
- * <p>Potency scales the Resistance amplifier level.</p>
+ * Keeps mobs from spawning, pushes away mobs and projectiles and protects players.
+ * Corrupted, it makes mobs stronger.
  */
-public class CEffectArmara extends ConstellationEffectProvider {
+public class CEffectArmara extends ConstellationEffect {
 
-    private static final double DEFAULT_RANGE = 16.0;
+    private static final float PUSH_STRENGTH = 0.4F;
 
-    /** Duration of the Resistance buff in ticks. */
-    private static final int RESISTANCE_DURATION = 100;
+    public static final ArmaraConfig CONFIG = new ArmaraConfig();
+
+    private final SpawnDenyRegion spawnDeny = new SpawnDenyRegion();
 
     public CEffectArmara() {
-        super("armara");
+        super(ConstellationsAS.ARMARA);
     }
 
     @Override
-    public void tick(@Nonnull Level level, @Nonnull BlockPos pos,
-                     @Nonnull ConstellationEffectProperties properties) {
-        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
-            return;
+    public void playEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
+                           @Nonnull ConstellationEffectProperties properties) {
+        spawnDeny.extend(level, pos, properties.getSize(), 2 + RAND.nextInt(5));
+        AABB area = getArea(pos, properties);
+        if (!properties.isCorrupted()) {
+            for (Entity entity : level.getEntitiesOfClass(Entity.class, area, CEffectArmara::canAffect)) {
+                pushAway(pos, entity);
+            }
         }
 
-        AABB area = createArea(pos, properties);
-        double potency = properties.getPotency();
-
-        applyProtection(serverLevel, area, potency);
+        int amplifier = CONFIG.potionAmplifier.get();
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, area, CEffectArmara::canAffect)) {
+            if (properties.isCorrupted()) {
+                if (entity instanceof Mob) {
+                    apply(entity, MobEffects.MOVEMENT_SPEED, amplifier + 4);
+                    apply(entity, MobEffects.REGENERATION, amplifier + 4);
+                    apply(entity, MobEffects.DAMAGE_RESISTANCE, amplifier + 2);
+                    apply(entity, MobEffects.DAMAGE_BOOST, amplifier + 4);
+                    apply(entity, MobEffects.WATER_BREATHING, amplifier + 4);
+                    apply(entity, MobEffects.DIG_SPEED, amplifier + 4);
+                    apply(entity, EffectsAS.EFFECT_DROP_MODIFIER.get(), 5);
+                }
+            } else if (entity instanceof Mob || entity instanceof Player) {
+                EntityUtils.applyPotionEffectAtHalf(entity, new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                        30, Math.min(amplifier, 3), true, true));
+                if (entity instanceof Player) {
+                    EntityUtils.applyPotionEffectAtHalf(entity, new MobEffectInstance(MobEffects.ABSORPTION,
+                            30, amplifier, true, false));
+                }
+            }
+        }
     }
 
-    /**
-     * Grant Resistance to all players inside the area.
-     */
-    private void applyProtection(@Nonnull ServerLevel level, @Nonnull AABB area,
-                                 double potency) {
-        int amplifier = potency >= 2.0 ? 1 : 0;
-        List<Player> players = level.getEntitiesOfClass(Player.class, area);
-        for (Player player : players) {
-            player.addEffect(new MobEffectInstance(
-                    MobEffects.DAMAGE_RESISTANCE, RESISTANCE_DURATION, amplifier, true, false));
+    private static boolean canAffect(@Nonnull Entity entity) {
+        return entity.isAlive() && !entity.getType().is(TagsAS.EntityTypes.TECHNICAL);
+    }
+
+    private static void pushAway(@Nonnull BlockPos pos, @Nonnull Entity entity) {
+        double towardsX = pos.getX() + 0.5 - entity.getX();
+        double towardsZ = pos.getZ() + 0.5 - entity.getZ();
+        if (entity instanceof Projectile projectile) {
+            double distance = Math.sqrt(towardsX * towardsX + towardsZ * towardsZ);
+            if (distance < 1.0E-4) return;
+            Vec3 motion = projectile.getDeltaMovement().multiply(0.5, 1, 0.5)
+                    .subtract(towardsX / distance * PUSH_STRENGTH, 0, towardsZ / distance * PUSH_STRENGTH);
+            projectile.shoot(motion.x, motion.y, motion.z, 1.5F, 0F);
+            projectile.hasImpulse = true;
+        } else if (entity instanceof Mob mob) {
+            mob.knockback(PUSH_STRENGTH, towardsX, towardsZ);
         }
+    }
+
+    private static void apply(@Nonnull LivingEntity entity, @Nonnull MobEffect effect, int amplifier) {
+        EntityUtils.applyPotionEffectAtHalf(entity, new MobEffectInstance(effect, 100, amplifier));
+    }
+
+    @Override
+    public void readFromNBT(@Nonnull CompoundTag tag) {
+        spawnDeny.readFromNBT(tag);
+    }
+
+    @Override
+    public void writeToNBT(@Nonnull CompoundTag tag) {
+        spawnDeny.writeToNBT(tag);
     }
 
     @Nonnull
     @Override
-    public ConstellationEffectProperties provideProperties() {
-        return new ConstellationEffectProperties(DEFAULT_RANGE);
+    public Config getConfig() {
+        return CONFIG;
+    }
+
+    public static class ArmaraConfig extends Config {
+
+        public ForgeConfigSpec.IntValue potionAmplifier;
+
+        ArmaraConfig() {
+            super("armara", 16, 2);
+        }
+
+        @Override
+        protected void createEntries(@Nonnull ForgeConfigSpec.Builder builder) {
+            super.createEntries(builder);
+            potionAmplifier = builder.comment("Amplifier of the potion effects this ritual provides")
+                    .defineInRange("potionAmplifier", 1, 0, 10);
+        }
     }
 }

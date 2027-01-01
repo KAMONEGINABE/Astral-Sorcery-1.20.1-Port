@@ -1,23 +1,13 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.constellation.effect;
 
-import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 
-import javax.annotation.Nullable;
+import javax.annotation.Nonnull;
 
-/**
- * Interface for constellation effects that can report a status
- * (e.g. ritual pedestal active/inactive state) to callers.
- *
- * <p>1.16 → 1.20: World → Level, BlockPos unchanged</p>
- */
+/** A ritual that doesn't get stronger with more starlight, and runs once per tick while there is any. */
 public interface ConstellationEffectStatus {
 
-    boolean runStatusEffect(Level level, BlockPos pos, int mirrorAmount,
-                            ConstellationEffectProperties modified,
-                            @Nullable IMinorConstellation possibleTraitEffect);
+    void runStatusEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
+                         @Nonnull ConstellationEffectProperties properties);
 }

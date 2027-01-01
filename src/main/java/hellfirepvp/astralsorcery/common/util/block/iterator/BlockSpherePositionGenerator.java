@@ -32,7 +32,7 @@ public class BlockSpherePositionGenerator extends BlockPositionGenerator {
         while (currentPositions.isEmpty()) {
             generatePositions(radius);
         }
-        return offset.add(currentPositions.remove(0)).toBlockPos();
+        return offset.clone().add(currentPositions.remove(0)).toBlockPos();
     }
 
     private void generatePositions(double maxRadius) {

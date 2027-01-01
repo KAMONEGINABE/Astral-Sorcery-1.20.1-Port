@@ -1,16 +1,17 @@
 package hellfirepvp.astralsorcery.common.item;
 
+import hellfirepvp.astralsorcery.client.structure.AreaOfInfluencePreview;
 import hellfirepvp.astralsorcery.common.capability.ChunkFluidCapabilityProvider;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
-import hellfirepvp.astralsorcery.common.util.world.SkyCollectionHelper;
+import hellfirepvp.astralsorcery.common.tile.base.TileAreaOfInfluence;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
+import hellfirepvp.astralsorcery.common.util.world.SkyCollectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import org.joml.Vector3f;
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -19,14 +20,17 @@ import net.minecraft.nbt.NumericTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Vector3f;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
@@ -147,6 +151,21 @@ public class ItemResonator extends ItemAS {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
+    /** Shows or hides the area that a block has an effect on. */
+    @Nonnull
+    @Override
+    public InteractionResult onItemUseFirst(@Nonnull ItemStack stack, @Nonnull UseOnContext context) {
+        Level level = context.getLevel();
+        if (getSelectedUpgrade(stack) != ResonatorUpgrade.AREA_SIZE
+                || !(level.getBlockEntity(context.getClickedPos()) instanceof TileAreaOfInfluence)) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide()) {
+            AreaOfInfluencePreview.INSTANCE.toggle(level, context.getClickedPos());
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide());
+    }
+
     // -------------------------------------------------------------------------
     // Inventory tick â€” visualization per held upgrade
     // -------------------------------------------------------------------------
@@ -160,7 +179,6 @@ public class ItemResonator extends ItemAS {
                 if (level.isClientSide()) tickStarlightClient(level, player);
             }
             case FLUID_FIELDS -> tickFluidFieldsServer(level, player);
-            case AREA_SIZE    -> {} // no AOI interface in this port
             default -> {}
         }
     }

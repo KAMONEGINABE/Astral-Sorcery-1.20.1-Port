@@ -1,171 +1,319 @@
 package hellfirepvp.astralsorcery.common.tile;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.effect.RitualEffects;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
-import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
-import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffect;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProperties;
-import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProvider;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
+import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectStatus;
 import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeTile;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
-import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
+import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCrystalBase;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
+import hellfirepvp.astralsorcery.common.starlight.StarlightGraph;
+import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
+import hellfirepvp.astralsorcery.common.tile.base.TileAreaOfInfluence;
+import hellfirepvp.astralsorcery.common.util.PartialEffectExecutor;
+import hellfirepvp.astralsorcery.common.util.RaytraceAssist;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
+import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
+import hellfirepvp.astralsorcery.common.util.tile.TileInventoryFiltered;
+import hellfirepvp.astralsorcery.common.util.tile.TileUtils;
+import hellfirepvp.astralsorcery.common.util.world.SkyCollectionHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.util.LazyOptional;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Block entity for the Ritual Pedestal.
- * Holds an attuned crystal to produce constellation-based area effects.
- * The active effect depends on the crystal's attuned constellation.
- *
- * <p>Effects are provided by the {@link ConstellationEffectRegistry} /
- * {@link ConstellationEffectProvider} system — no effect logic lives here.</p>
- *
- * <p>1.16 -> 1.20 changes:
- * TileEntity -> BlockEntity, tick via BlockEntityTicker,
- * ResourceLocation for constellation keying</p>
+ * Holds the attuned crystal of a ritual. Works as long as the structure around it is complete, with the
+ * starlight the crystal collects itself and half of the matching starlight that is sent to it.
+ * Starlight has floating marks appear around it. Lenses placed there that send light to the pedestal
+ * enhance the ritual.
  */
-public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarlightReceiver {
+public class BlockEntityRitualPedestal extends BlockEntityTick
+        implements IStarlightReceiver, CrystalAttributeTile, TileAreaOfInfluence {
 
-    private static int defaultEffectRange() {
-        return CommonConfig.CONFIG.ritualMaxRange.get();
-    }
+    public static final BlockPos RITUAL_ANCHOR_OFFSET = new BlockPos(0, 5, 0);
+    public static final int MAX_MIRROR_COUNT = 5;
+    /** Where lenses can be around the pedestal, and blocks that the Evorsio ritual is supposed to spare. */
+    private static final List<BlockPos> CIRCLE_OFFSETS = createCircleOffsets();
 
-    /** Maximum starlight the pedestal can store for ritual operation. */
-    private static final double STARLIGHT_CAPACITY = 5000.0;
-
-    /** Starlight consumed per tick by a ritual running at full speed. */
-    private static final double STARLIGHT_DRAIN_PER_TICK = 2.0;
-
-    /** Base starlight the pedestal collects from the sky per tick on its own. */
+    private static final int CHECK_INTERVAL = 20;
+    private static final int WORK_ANIMATION_TIME = 64;
     private static final double BASE_COLLECTION_RATE = 1.3;
+    private static final double STARLIGHT_COST = 12;
+    private static final int EXECUTIONS_AT_FULL_POWER = 10;
+    private static final double MIN_MIRROR_ANGLE = 30;
+    private static final double MIN_MIRROR_DISTANCE_SQ = 3;
 
-    /** Collection rate of crystals without attributes, same as for collector crystals. */
-    private static final double DEFAULT_CRYSTAL_RATE = 0.1;
+    private TileInventoryFiltered inventory = createInventory();
+    @Nullable
+    private UUID owner = null;
+    @Nullable
+    private BlockPos ritualLinkTo = null;
+    private boolean working = false;
+    /** Marks around the pedestal, and whether a lens that stands there enhances the ritual. */
+    private final Map<BlockPos, Boolean> offsetMirrors = new HashMap<>();
+    private final Map<BlockPos, BlockState> offsetConfigurations = new HashMap<>();
 
-    /**
-     * Slowest ritual speed when starlight is scarce. Effects are then applied every 80 ticks,
-     * so that the potion effects they grant (100 ticks) do not run out in between.
-     */
-    private static final double MIN_RITUAL_SPEED = 0.5;
-
-    /** How often to check multiblock validity (ticks). */
-
-    /** How often a ritual running at full speed applies its effects (ticks). */
-    private static final int EFFECT_INTERVAL = 40;
-
-    @Nonnull
-    private ItemStack heldCrystal = ItemStack.EMPTY;
+    private int workAnimation = 0;
 
     @Nullable
-    private ResourceLocation attunedConstellation = null;
-
-    private boolean ritualActive = false;
-    private int effectRange = defaultEffectRange();
-    private double storedStarlight = 0;
-    private double effectProgress = 0;
+    private ConstellationEffect effect = null;
+    private double collectedStarlight = 0;
 
     public BlockEntityRitualPedestal(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.RITUAL_PEDESTAL.get(), pos, state);
     }
 
+    @Nonnull
+    private static List<BlockPos> createCircleOffsets() {
+        int[][] circle = {{4, 0}, {4, 1}, {3, 2}, {2, 3}, {1, 4}, {0, 4}, {-1, 4}, {-2, 3}, {-3, 2}, {-4, 1},
+                {-4, 0}, {-4, -1}, {-3, -2}, {-2, -3}, {-1, -4}, {0, -4}, {1, -4}, {2, -3}, {3, -2}, {4, -1}};
+        List<BlockPos> offsets = new ArrayList<>();
+        for (int y = 0; y < 3; y++) {
+            for (int[] offset : circle) {
+                offsets.add(new BlockPos(offset[0], y, offset[1]));
+            }
+        }
+        return List.copyOf(offsets);
+    }
 
+    @Nonnull
+    private TileInventoryFiltered createInventory() {
+        return new TileInventoryFiltered(this, () -> 1, Direction.DOWN)
+                .canInsert((slot, toAdd, existing) -> existing.isEmpty() && isRitualCrystal(toAdd))
+                .canExtract((slot, amount, existing) -> !existing.isEmpty());
+    }
+
+    public static boolean isRitualCrystal(@Nonnull ItemStack stack) {
+        return stack.getItem() instanceof ItemAttunedCrystalBase crystal
+                && crystal.getAttunedConstellation(stack) != null;
+    }
+
+    // =========================================================================
+    // Ritual
+    // =========================================================================
 
     @Override
     public void tick() {
         super.tick();
-        if (isClientSide()) {
-            // Client-side: ritual effect particles handled by renderer
-            return;
+        workAnimation = Mth.clamp(workAnimation + (working ? 1 : -1), 0, WORK_ANIMATION_TIME);
+        if (getLevel() instanceof ServerLevel serverLevel) {
+            tickServer(serverLevel);
+        } else if (working) {
+            RitualEffects.tickPedestal(this);
+        }
+    }
+
+    private void tickServer(@Nonnull ServerLevel level) {
+        updateLinkTile(level);
+        if (getTicksExisted() % CHECK_INTERVAL == 0) {
+            updateBlockConfigurations(level);
         }
 
-        Level level = getLevel();
-        if (level == null) return;
-
-        // Activation conditions: valid structure, crystal present, constellation attuned
-        boolean canRun = hasMultiblock() && !heldCrystal.isEmpty() && attunedConstellation != null;
-        if (doesSeeSky() && canRun) {
-            storeStarlight(calculateSkyCollection(level));
+        IWeakConstellation constellation = getRitualConstellation();
+        CrystalAttributes attributes = getAttributes();
+        boolean canWork = hasMultiblock() && constellation != null && attributes != null;
+        if (effect != null && (!canWork || !effect.getConstellation().equals(constellation))) {
+            effect = null;
+            offsetMirrors.clear();
+            collectedStarlight = 0;
         }
-        boolean shouldBeActive = canRun && storedStarlight > 0;
-
-        if (shouldBeActive != ritualActive) {
-            ritualActive = shouldBeActive;
+        if (canWork && effect == null) {
+            effect = constellation.createRitualEffect();
+        }
+        if (working != (effect != null)) {
+            working = effect != null;
+            offsetMirrors.clear();
             markForUpdate();
-            PacketChannel.sendToAllTracking(
-                    new PktPlayEffect(
-                            ritualActive ? PktPlayEffect.EffectType.RITUAL_ACTIVATE
-                                         : PktPlayEffect.EffectType.RITUAL_DEACTIVATE,
-                            worldPosition),
-                    (ServerLevel) level, worldPosition);
         }
+        if (effect == null || attributes == null) return;
 
-        if (!ritualActive) {
-            return;
+        if (getTicksExisted() % CHECK_INTERVAL == 0) {
+            updateMirrors(level);
         }
-
-        // Drain starlight for operation. Scarce starlight slows the ritual down instead of stopping it.
-        double consumed = Math.min(storedStarlight, STARLIGHT_DRAIN_PER_TICK);
-        storedStarlight -= consumed;
-
-        effectProgress += Math.max(MIN_RITUAL_SPEED, consumed / STARLIGHT_DRAIN_PER_TICK);
-        if (effectProgress >= EFFECT_INTERVAL) {
-            effectProgress -= EFFECT_INTERVAL;
-            applyConstellationEffect((ServerLevel) level);
+        if (doesSeeSky()) {
+            collectStarlight(level, effect.getConstellation(), attributes);
+        }
+        if (collectedStarlight > 0) {
+            doRitualEffect(level, effect, attributes);
+            collectedStarlight = 0;
+            setChanged();
         }
     }
 
-    /** Starlight the held crystal collects from the sky this tick. */
-    private double calculateSkyCollection(@Nonnull Level level) {
-        CrystalAttributes attributes = heldCrystal.getItem() instanceof CrystalAttributeItem item
-                ? item.getAttributes(heldCrystal) : null;
-        double crystalRate = attributes != null
-                ? CrystalCalculations.getCollectorCrystalCollectionRate(attributes, null) : DEFAULT_CRYSTAL_RATE;
-        return BASE_COLLECTION_RATE * crystalRate
-                * CelestialHandler.getStarlightDistributionFactor(level)
-                * CelestialHandler.getAttunementBonus(level, attunedConstellation);
+    private void collectStarlight(@Nonnull ServerLevel level, @Nonnull IWeakConstellation constellation,
+                                  @Nonnull CrystalAttributes attributes) {
+        double distribution = CelestialHandler.getAttunementBonus(level, constellation.getRegistryName());
+        collectedStarlight += BASE_COLLECTION_RATE
+                * (0.25 + 0.75 * DayTimeHelper.getCurrentDaytimeDistribution(level))
+                * CrystalCalculations.getCrystalCollectionRate(attributes)
+                * distribution
+                * (1 + 0.5 * SkyCollectionHelper.getSkyNoiseDistribution(level, worldPosition));
     }
 
-    /**
-     * Delegates to the {@link ConstellationEffectRegistry} to apply the effect
-     * registered for this pedestal's attuned constellation.
-     */
-    private void applyConstellationEffect(@Nonnull ServerLevel level) {
-        if (attunedConstellation == null) return;
-
-        IConstellation cst = ConstellationRegistry.getConstellation(attunedConstellation);
-        if (!(cst instanceof IWeakConstellation weak)) {
-            AstralSorcery.log.debug("Ritual pedestal: no weak constellation for {}", attunedConstellation);
+    private void doRitualEffect(@Nonnull ServerLevel level, @Nonnull ConstellationEffect ritual,
+                                @Nonnull CrystalAttributes attributes) {
+        if (!ritual.getConfig().enabled.get()) return;
+        BlockPos center = ritualLinkTo != null ? ritualLinkTo : worldPosition;
+        ConstellationEffectProperties properties = createProperties(ritual);
+        if (ritual instanceof ConstellationEffectStatus status) {
+            status.runStatusEffect(level, center, properties);
             return;
         }
+        if (ritual.needsChunkToBeLoaded() && !level.isLoaded(center)) return;
 
-        ConstellationEffectProvider provider = ConstellationEffectRegistry.getProvider(weak);
-        if (provider == null) {
-            AstralSorcery.log.debug("Ritual pedestal: no effect provider for {}", attunedConstellation);
-            return;
+        double cost = STARLIGHT_COST
+                * CrystalCalculations.getRitualCostReductionFactor(attributes, ritual.getConstellation())
+                / Math.max(1, (getMirrorCount() - 1) * 0.33);
+        double executions = Math.atan(collectedStarlight / cost * properties.getPotency() / 10)
+                * EXECUTIONS_AT_FULL_POWER * properties.getEffectAmplifier();
+        if (properties.isCorrupted()) {
+            executions *= Math.max(level.random.nextDouble() * 1.4, 0.1);
         }
-
-        ConstellationEffectProperties properties = provider.provideProperties().setSize(effectRange);
-        provider.tick(level, worldPosition, properties);
+        new PartialEffectExecutor((float) executions)
+                .executeAll(() -> ritual.playEffect(level, center, properties));
     }
+
+    /** Range and strength the ritual has with the crystal and the lenses it has at the moment. */
+    @Nonnull
+    private ConstellationEffectProperties createProperties(@Nonnull ConstellationEffect ritual) {
+        ConstellationEffectProperties properties = ritual.createProperties(getMirrorCount());
+        IMinorConstellation trait = getRitualTrait();
+        if (trait != null) {
+            trait.affectConstellationEffect(properties);
+        }
+        CrystalAttributes attributes = getAttributes();
+        if (attributes != null) {
+            properties.multiplySize(
+                    CrystalCalculations.getRitualEffectRangeFactor(attributes, ritual.getConstellation()));
+        }
+        return properties;
+    }
+
+    private void updateLinkTile(@Nonnull ServerLevel level) {
+        BlockEntityRitualLink anchor = TileUtils.getTileAt(level, worldPosition.offset(RITUAL_ANCHOR_OFFSET),
+                BlockEntityRitualLink.class, true);
+        BlockPos link = anchor != null ? anchor.getLinkedTo() : null;
+        if (!Objects.equals(link, ritualLinkTo)) {
+            ritualLinkTo = link;
+            markForUpdate();
+        }
+    }
+
+    private void updateBlockConfigurations(@Nonnull ServerLevel level) {
+        boolean changed = false;
+        for (BlockPos offset : CIRCLE_OFFSETS) {
+            BlockPos pos = worldPosition.offset(offset);
+            if (!level.isLoaded(pos)) continue;
+            BlockState state = level.getBlockState(pos);
+            changed |= state.isAir() ? offsetConfigurations.remove(offset) != null
+                    : !state.equals(offsetConfigurations.put(offset, state));
+        }
+        if (changed) {
+            setChanged();
+        }
+    }
+
+    // =========================================================================
+    // Starlight and lenses
+    // =========================================================================
+
+    @Override
+    public void receiveStarlight(double amount, @Nullable ResourceLocation constellation) {
+        if (effect != null && effect.getConstellation().getRegistryName().equals(constellation)) {
+            collectedStarlight += amount / 2;
+            findNextMirror(effect.getConstellation());
+        }
+    }
+
+    /** Lenses at the marks only count while their light reaches the pedestal. */
+    private void updateMirrors(@Nonnull ServerLevel level) {
+        StarlightGraph graph = WorldNetworkHandler.getOrCreate(level).getGraph();
+        boolean changed = false;
+        for (Map.Entry<BlockPos, Boolean> mirror : offsetMirrors.entrySet()) {
+            boolean connected = graph.getLinksFrom(worldPosition.offset(mirror.getKey())).stream()
+                    .anyMatch(link -> link.getTo().equals(worldPosition) && link.isOpen());
+            changed |= mirror.setValue(connected) != connected;
+        }
+        if (changed) {
+            markForUpdate();
+        }
+    }
+
+    /** The marks are always at the same places for the same pedestal and constellation. */
+    private void findNextMirror(@Nonnull IWeakConstellation constellation) {
+        Level level = getLevel();
+        if (level == null || offsetMirrors.size() >= MAX_MIRROR_COUNT) return;
+        long seed = 3451968351053166105L | worldPosition.asLong() * 31L
+                | (long) (constellation.getSimpleName().hashCode() * 31);
+        RandomSource random = RandomSource.create(seed);
+        for (int i = 0; i < 100; i++) {
+            BlockPos offset = CIRCLE_OFFSETS.get(random.nextInt(CIRCLE_OFFSETS.size()));
+            if (!offsetMirrors.containsKey(offset) && isFarFromMirrors(offset)
+                    && new RaytraceAssist(worldPosition, worldPosition.offset(offset)).isClear(level)) {
+                offsetMirrors.put(offset, false);
+                markForUpdate();
+                return;
+            }
+        }
+    }
+
+    private boolean isFarFromMirrors(@Nonnull BlockPos offset) {
+        Vector3 from = new Vector3(0.5, 0.7, 0.5);
+        Vector3 direction = new Vector3(offset).add(0.5, 0.5, 0.5).subtract(from);
+        for (BlockPos mirror : offsetMirrors.keySet()) {
+            Vector3 other = new Vector3(mirror).add(0.5, 0.5, 0.5);
+            if (from.distanceSquared(other) <= MIN_MIRROR_DISTANCE_SQ
+                    || Math.toDegrees(other.subtract(from).angle(direction)) <= MIN_MIRROR_ANGLE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // =========================================================================
+    // State
+    // =========================================================================
 
     @Nonnull
     @Override
@@ -173,114 +321,224 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         return StructuresAS.getRitualPedestal();
     }
 
-    // ========================================================================
-    // IStarlightReceiver implementation
-    // ========================================================================
-
-    @Override
-    public void receiveStarlight(double amount, @Nullable ResourceLocation constellation) {
-        storeStarlight(amount);
-    }
-
-    private void storeStarlight(double amount) {
-        double space = STARLIGHT_CAPACITY - storedStarlight;
-        if (space > 0) {
-            storedStarlight += Math.min(amount, space);
-            setChanged();
-        }
-    }
-
-
-
     @Nonnull
     @Override
     public BlockPos getLocationPos() {
         return getBlockPos();
     }
 
-    @Nonnull
-    public ItemStack getHeldCrystal() {
-        return heldCrystal;
+    public boolean isWorking() {
+        return working;
     }
 
-    public void setHeldCrystal(@Nonnull ItemStack stack) {
-        this.heldCrystal = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
-        // Extract attuned constellation from the crystal when placed
-        if (!stack.isEmpty() && stack.getItem() instanceof ConstellationItem cItem) {
-            IWeakConstellation cst = cItem.getAttunedConstellation(stack);
-            this.attunedConstellation = cst != null ? cst.getRegistryName() : null;
-        } else {
-            this.attunedConstellation = null;
-        }
+    /** From 0 to 1, rises slowly when the ritual starts. */
+    public float getWorkProgress() {
+        return (float) workAnimation / WORK_ANIMATION_TIME;
+    }
+
+    /** Marks relative to the pedestal, and whether a lens enhances the ritual from there. */
+    @Nonnull
+    public Map<BlockPos, Boolean> getMirrors() {
+        return Collections.unmodifiableMap(offsetMirrors);
+    }
+
+    public int getMirrorCount() {
+        return (int) offsetMirrors.values().stream().filter(connected -> connected).count();
+    }
+
+    /** Where the ritual takes place if not here. */
+    @Nullable
+    public BlockPos getRitualLinkTo() {
+        return ritualLinkTo;
+    }
+
+    /** Blocks that stand around the pedestal. */
+    @Nonnull
+    public Set<BlockState> getConfiguredBlockStates() {
+        return Set.copyOf(offsetConfigurations.values());
+    }
+
+    public void setOwner(@Nullable UUID owner) {
+        this.owner = owner;
         markForUpdate();
     }
 
     @Nullable
-    public ResourceLocation getAttunedConstellation() {
-        return attunedConstellation;
+    public Player getOwner() {
+        Level level = getLevel();
+        return owner != null && level != null ? level.getPlayerByUUID(owner) : null;
     }
 
-    public void setAttunedConstellation(@Nullable ResourceLocation constellation) {
-        this.attunedConstellation = constellation;
-        markForUpdate();
+    @Nonnull
+    public ItemStack getCurrentCrystal() {
+        return inventory.getStackInSlot(0);
     }
 
-    public boolean isRitualActive() {
-        return ritualActive;
+    /**
+     * Places the crystal, or takes out the one that is there if the stack is empty.
+     *
+     * @return what the player has afterwards
+     */
+    @Nonnull
+    public ItemStack tryPlaceCrystal(@Nonnull ItemStack crystal) {
+        ItemStack current = getCurrentCrystal();
+        if (crystal.isEmpty()) {
+            inventory.setStackInSlot(0, ItemStack.EMPTY);
+            return current;
+        }
+        if (!current.isEmpty() || !isRitualCrystal(crystal)) {
+            return crystal;
+        }
+        inventory.setStackInSlot(0, crystal.copyWithCount(1));
+        return crystal.copyWithCount(crystal.getCount() - 1);
     }
 
-    public int getEffectRange() {
-        return effectRange;
+    @Nullable
+    public IWeakConstellation getRitualConstellation() {
+        ItemStack crystal = getCurrentCrystal();
+        return crystal.getItem() instanceof ConstellationItem item ? item.getAttunedConstellation(crystal) : null;
     }
 
-    public void setEffectRange(int range) {
-        this.effectRange = Math.max(1, range);
+    @Nullable
+    public IMinorConstellation getRitualTrait() {
+        ItemStack crystal = getCurrentCrystal();
+        return crystal.getItem() instanceof ConstellationItem item ? item.getTraitConstellation(crystal) : null;
+    }
+
+    @Nullable
+    @Override
+    public CrystalAttributes getAttributes() {
+        ItemStack crystal = getCurrentCrystal();
+        return crystal.getItem() instanceof CrystalAttributeItem item ? item.getAttributes(crystal) : null;
+    }
+
+    @Override
+    public void setAttributes(@Nullable CrystalAttributes attributes) {
+        ItemStack crystal = getCurrentCrystal();
+        if (crystal.getItem() instanceof CrystalAttributeItem item) {
+            item.setAttributes(crystal, attributes);
+            markForUpdate();
+        }
+    }
+
+    // =========================================================================
+    // Area preview
+    // =========================================================================
+
+    @Nullable
+    @Override
+    public Color getEffectColor() {
+        IWeakConstellation constellation = getRitualConstellation();
+        return constellation != null ? constellation.getConstellationColor() : null;
+    }
+
+    @Nonnull
+    @Override
+    public Vec3 getEffectPosition() {
+        return Vec3.atCenterOf(ritualLinkTo != null ? ritualLinkTo : worldPosition);
+    }
+
+    @Override
+    public float getRadius() {
+        ConstellationEffect ritual = ConstellationEffectRegistry.createInstance(getRitualConstellation());
+        return working && ritual != null ? (float) createProperties(ritual).getSize() * 1.3F : 0F;
+    }
+
+    @Override
+    public boolean providesEffect() {
+        return working && !isRemoved();
+    }
+
+    // =========================================================================
+    // Inventory and NBT
+    // =========================================================================
+
+    @Nonnull
+    @Override
+    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, @Nullable Direction side) {
+        if (!remove && inventory.hasCapability(cap, side)) {
+            return inventory.getCapability().cast();
+        }
+        return super.getCapability(cap, side);
+    }
+
+    @Nonnull
+    @Override
+    public AABB getRenderBoundingBox() {
+        return new AABB(worldPosition).inflate(3);
     }
 
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
-        this.heldCrystal = compound.contains("heldCrystal")
-                ? ItemStack.of(compound.getCompound("heldCrystal"))
-                : ItemStack.EMPTY;
-        if (compound.contains("attunedConstellation")) {
-            this.attunedConstellation = ResourceLocation.tryParse(
-                    compound.getString("attunedConstellation"));
+        if (compound.contains("heldCrystal")) {
+            // Pedestals from before the original ritual was restored
+            inventory.setStackInSlot(0, ItemStack.of(compound.getCompound("heldCrystal")));
         } else {
-            this.attunedConstellation = null;
+            inventory = inventory.deserialize(compound.getCompound("inventory"));
         }
-        this.ritualActive = compound.getBoolean("ritualActive");
+        owner = compound.hasUUID("ownerUUID") ? compound.getUUID("ownerUUID") : null;
+        ritualLinkTo = NBTHelper.readFromSubTag(compound, "ritualLinkTo", NBTHelper::readBlockPosFromNBT);
+        working = compound.getBoolean("working");
+        offsetMirrors.clear();
+        for (Tag stored : compound.getList("mirrors", Tag.TAG_COMPOUND)) {
+            CompoundTag mirror = (CompoundTag) stored;
+            offsetMirrors.put(NBTHelper.readBlockPosFromNBT(mirror), mirror.getBoolean("connect"));
+        }
     }
 
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
-        if (!heldCrystal.isEmpty()) {
-            CompoundTag crystalTag = new CompoundTag();
-            heldCrystal.save(crystalTag);
-            compound.put("heldCrystal", crystalTag);
+        compound.put("inventory", inventory.serialize());
+        if (owner != null) {
+            compound.putUUID("ownerUUID", owner);
         }
-        ResourceLocation ac = attunedConstellation;
-        if (ac != null) {
-            compound.putString("attunedConstellation", ac.toString());
+        BlockPos link = ritualLinkTo;
+        if (link != null) {
+            NBTHelper.setAsSubTag(compound, "ritualLinkTo", tag -> NBTHelper.writeBlockPosToNBT(link, tag));
         }
-        compound.putBoolean("ritualActive", ritualActive);
+        compound.putBoolean("working", working);
+        ListTag mirrors = new ListTag();
+        offsetMirrors.forEach((offset, connected) -> {
+            CompoundTag mirror = new CompoundTag();
+            NBTHelper.writeBlockPosToNBT(offset, mirror);
+            mirror.putBoolean("connect", connected);
+            mirrors.add(mirror);
+        });
+        compound.put("mirrors", mirrors);
     }
 
     @Override
     public void readSaveNBT(@Nonnull CompoundTag compound) {
         super.readSaveNBT(compound);
-        this.ritualActive = compound.getBoolean("ritualActive");
-        this.effectRange = compound.contains("effectRange")
-                ? compound.getInt("effectRange") : defaultEffectRange();
-        this.storedStarlight = compound.getDouble("storedStarlight");
+        offsetConfigurations.clear();
+        for (Tag stored : compound.getList("blockConfiguration", Tag.TAG_COMPOUND)) {
+            CompoundTag block = (CompoundTag) stored;
+            offsetConfigurations.put(NBTHelper.readBlockPosFromNBT(block), NbtUtils.readBlockState(
+                    BuiltInRegistries.BLOCK.asLookup(), block.getCompound("state")));
+        }
+        effect = working ? ConstellationEffectRegistry.createInstance(getRitualConstellation()) : null;
+        if (effect != null) {
+            effect.readFromNBT(compound.getCompound("effect"));
+        }
     }
 
     @Override
     public void writeSaveNBT(@Nonnull CompoundTag compound) {
         super.writeSaveNBT(compound);
-        compound.putBoolean("ritualActive", ritualActive);
-        compound.putInt("effectRange", effectRange);
-        compound.putDouble("storedStarlight", storedStarlight);
+        ListTag blocks = new ListTag();
+        offsetConfigurations.forEach((offset, state) -> {
+            CompoundTag block = new CompoundTag();
+            NBTHelper.writeBlockPosToNBT(offset, block);
+            block.put("state", NbtUtils.writeBlockState(state));
+            blocks.add(block);
+        });
+        compound.put("blockConfiguration", blocks);
+        if (effect != null) {
+            CompoundTag data = new CompoundTag();
+            effect.writeToNBT(data);
+            compound.put("effect", data);
+        }
     }
 }

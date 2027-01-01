@@ -25,6 +25,7 @@ import hellfirepvp.astralsorcery.common.crystal.property.PropertySize;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertyToolDurability;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertyToolEfficiency;
 
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
@@ -86,6 +87,7 @@ public class CrystalPropertiesAS {
     public static class Sources {
 
         public static PropertySource<IWeakConstellation, AttunedSourceInstance> SOURCE_COLLECTOR_CRYSTAL;
+        public static PropertySource<IWeakConstellation, AttunedSourceInstance> SOURCE_RITUAL_PEDESTAL;
     }
 
     // =========================================================================
@@ -107,12 +109,8 @@ public class CrystalPropertiesAS {
         Usages.USE_TOOL_DURABILITY     = new PropertyUsage(AstralSorcery.key("tool.durability"));
         Usages.USE_TOOL_EFFECTIVENESS  = new PropertyUsage(AstralSorcery.key("tool.effectiveness"));
 
-        Sources.SOURCE_COLLECTOR_CRYSTAL = new PropertySource<>(AstralSorcery.key("crystal_network")) {
-            @Override
-            public AttunedSourceInstance createInstance(@Nullable IWeakConstellation constellation) {
-                return new AttunedSourceInstance(this, constellation);
-            }
-        };
+        Sources.SOURCE_COLLECTOR_CRYSTAL = attunedSource("crystal_network");
+        Sources.SOURCE_RITUAL_PEDESTAL = attunedSource("ritual_network");
 
         CrystalPropertyRegistry reg = CrystalPropertyRegistry.INSTANCE;
 
@@ -161,6 +159,16 @@ public class CrystalPropertiesAS {
                 .addProperty(Properties.PROPERTY_PURITY, 2)
                 .addProperty(Properties.PROPERTY_COLLECTOR_COLLECTION_RATE, 2)
                 .build();
+    }
+
+    @Nonnull
+    private static PropertySource<IWeakConstellation, AttunedSourceInstance> attunedSource(@Nonnull String name) {
+        return new PropertySource<>(AstralSorcery.key(name)) {
+            @Override
+            public AttunedSourceInstance createInstance(@Nullable IWeakConstellation constellation) {
+                return new AttunedSourceInstance(this, constellation);
+            }
+        };
     }
 
     private static <T extends CrystalProperty> T register(CrystalPropertyRegistry reg, T prop) {

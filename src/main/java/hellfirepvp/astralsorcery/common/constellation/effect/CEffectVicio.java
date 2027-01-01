@@ -1,75 +1,59 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.constellation.effect;
 
+import hellfirepvp.astralsorcery.common.event.helper.EventHelperTemporaryFlight;
+import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nonnull;
-import java.util.List;
 
-/**
- * Constellation effect for <em>Vicio</em> (Major — Movement / Speed).
- *
- * <p>When focused on a Ritual Pedestal this effect:
- * <ul>
- *   <li>Grants Speed II to all players within the area</li>
- *   <li>Grants Jump Boost II to all players within the area</li>
- * </ul>
- *
- * <p>Potency scales the amplifier levels of both buffs.</p>
- */
-public class CEffectVicio extends ConstellationEffectProvider {
+/** Lets players fly. Corrupted, it keeps everyone on the ground. */
+public class CEffectVicio extends ConstellationEffect implements ConstellationEffectStatus {
 
-    private static final double DEFAULT_RANGE = 16.0;
-
-    /** Duration of the movement buffs in ticks. */
-    private static final int BUFF_DURATION = 100;
-
-    /** Base amplifier for speed and jump (0-indexed: 1 = level II). */
-    private static final int BASE_AMPLIFIER = 1;
+    public static final Config CONFIG = new Config("vicio", 24, 16);
 
     public CEffectVicio() {
-        super("vicio");
+        super(ConstellationsAS.VICIO);
     }
 
     @Override
-    public void tick(@Nonnull Level level, @Nonnull BlockPos pos,
-                     @Nonnull ConstellationEffectProperties properties) {
-        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
+    public void playEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
+                           @Nonnull ConstellationEffectProperties properties) {}
+
+    @Override
+    public void runStatusEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
+                                @Nonnull ConstellationEffectProperties properties) {
+        AABB area = getArea(pos, properties);
+        if (!properties.isCorrupted()) {
+            for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, area)) {
+                EventHelperTemporaryFlight.allowFlight(player);
+                if (!player.getAbilities().mayfly) {
+                    player.getAbilities().mayfly = true;
+                    player.onUpdateAbilities();
+                }
+            }
             return;
         }
-
-        AABB area = createArea(pos, properties);
-        double potency = properties.getPotency();
-
-        applyMovementBuffs(serverLevel, area, potency);
-    }
-
-    /**
-     * Grant Speed and Jump Boost to all players inside the area.
-     */
-    private void applyMovementBuffs(@Nonnull ServerLevel level, @Nonnull AABB area,
-                                    double potency) {
-        int amplifier = potency >= 2.0 ? BASE_AMPLIFIER + 1 : BASE_AMPLIFIER;
-        List<Player> players = level.getEntitiesOfClass(Player.class, area);
-        for (Player player : players) {
-            player.addEffect(new MobEffectInstance(
-                    MobEffects.MOVEMENT_SPEED, BUFF_DURATION, amplifier, true, false));
-            player.addEffect(new MobEffectInstance(
-                    MobEffects.JUMP, BUFF_DURATION, amplifier, true, false));
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, area)) {
+            if (entity instanceof ServerPlayer player && player.gameMode.isSurvival()
+                    && player.getAbilities().mayfly) {
+                player.getAbilities().mayfly = false;
+                player.getAbilities().flying = false;
+                player.onUpdateAbilities();
+            }
+            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 9));
+            entity.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 200, 9));
         }
     }
 
     @Nonnull
     @Override
-    public ConstellationEffectProperties provideProperties() {
-        return new ConstellationEffectProperties(DEFAULT_RANGE);
+    public Config getConfig() {
+        return CONFIG;
     }
 }

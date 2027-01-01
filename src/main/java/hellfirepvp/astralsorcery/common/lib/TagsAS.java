@@ -1,10 +1,13 @@
 package hellfirepvp.astralsorcery.common.lib;
 
+import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.base.Mods;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
@@ -23,6 +26,13 @@ public class TagsAS {
         public static final TagKey<Block> ORES = blockTagForge("ores");
 
         private Blocks() {}
+    }
+
+    public static class EntityTypes {
+
+        /** Entities that are there for technical reasons, and which effects that change entities have to spare. */
+        public static final TagKey<EntityType<?>> TECHNICAL =
+                TagKey.create(Registries.ENTITY_TYPE, AstralSorcery.key("technical"));
     }
 
     public static class Items {

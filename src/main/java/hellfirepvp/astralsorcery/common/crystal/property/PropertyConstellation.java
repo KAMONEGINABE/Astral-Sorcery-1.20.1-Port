@@ -12,6 +12,7 @@ import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.crystal.CalculationContext;
 import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
 import hellfirepvp.astralsorcery.common.crystal.calc.AttunedSourceInstance;
+import hellfirepvp.astralsorcery.common.crystal.calc.PropertySource;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchProgression;
 import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
@@ -29,13 +30,19 @@ public class PropertyConstellation extends CrystalProperty {
         super(AstralSorcery.key("constellation." + cst.getSimpleName()));
         this.cst = cst;
         this.setRequiredResearch(ResearchProgression.ATTUNEMENT);
-        this.addUsage(this::isAttunedCollector);
-        this.addModifier((value, originalValue, propertyLevel, context) ->
-                isAttunedCollector(context) ? value * (1.0 + 0.3 * propertyLevel) : value);
+        addBonus(CrystalPropertiesAS.Sources.SOURCE_COLLECTOR_CRYSTAL, 0.3);
+        addBonus(CrystalPropertiesAS.Sources.SOURCE_RITUAL_PEDESTAL, 0.35);
     }
 
-    private boolean isAttunedCollector(CalculationContext context) {
-        return context.isSource(CrystalPropertiesAS.Sources.SOURCE_COLLECTOR_CRYSTAL)
+    /** Makes crystals that are attuned to this constellation work better where the source uses them. */
+    private void addBonus(PropertySource<?, ?> source, double bonusPerLevel) {
+        this.addUsage(context -> isAttuned(context, source));
+        this.addModifier((value, originalValue, propertyLevel, context) ->
+                isAttuned(context, source) ? value * (1.0 + bonusPerLevel * propertyLevel) : value);
+    }
+
+    private boolean isAttuned(CalculationContext context, PropertySource<?, ?> source) {
+        return context.isSource(source)
                 && cst.equals(context.<AttunedSourceInstance>getSource().getAttunedConstellation());
     }
 

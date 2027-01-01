@@ -1,6 +1,6 @@
 package hellfirepvp.astralsorcery.common.constellation;
 
-import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProvider;
+import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffect;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffectRegistry;
@@ -20,8 +20,8 @@ import javax.annotation.Nullable;
 public interface IWeakConstellation extends IConstellation {
 
     @Nullable
-    default ConstellationEffectProvider getConstellationEffect() {
-        return ConstellationEffectRegistry.getProvider(this);
+    default ConstellationEffect createRitualEffect() {
+        return ConstellationEffectRegistry.createInstance(this);
     }
 
     @Nullable
