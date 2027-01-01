@@ -252,7 +252,7 @@ public class RitualGameTests {
     }
 
     /** Breaks what is around it except for the structure, and blocks like those that stand close to it. */
-    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    @GameTest(template = PLATFORM, batch = "ritual_evorsio", timeoutTicks = 200)
     public void testEvorsio(GameTestHelper helper) {
         placeRitual(helper, ALONE, ConstellationsAS.EVORSIO);
         BlockPos broken = ALONE.offset(2, 4, 2);
