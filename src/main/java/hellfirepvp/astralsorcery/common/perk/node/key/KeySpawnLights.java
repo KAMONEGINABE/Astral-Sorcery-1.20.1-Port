@@ -1,91 +1,76 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.node.key;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
+import hellfirepvp.astralsorcery.common.data.config.base.ConfigEntry;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.perk.node.KeyPerk;
+import hellfirepvp.astralsorcery.common.perk.tick.PlayerTickPerk;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityIlluminator;
+import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nonnull;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+public class KeySpawnLights
+extends KeyPerk
+implements PlayerTickPerk {
+    private static final int defaultLightSpawnRate = 15;
+    private static final int defaultLightSpawnRadius = 5;
+    private static final int defaultChargeCost = 60;
+    public static final Config CONFIG = new Config("key.spawn_lights");
 
-/**
- * Key perk that places FlareLight blocks in dark areas near the player.
- * Every 15 ticks, places one FlareLight in a dark air block within 5 blocks.
- * Tracks placed positions per player; removes the oldest when the cap is reached,
- * and removes all on perk deallocation — prevents permanent world pollution.
- */
-public class KeySpawnLights extends KeyPerk {
-
-    private static final int TICK_RATE  = 15;
-    private static final int RADIUS     = 5;
-    private static final int MAX_LIGHTS = 32;
-
-    // Server-side only: tracks recently placed light positions per player.
-    private static final Map<UUID, Deque<BlockPos>> placedLights = new ConcurrentHashMap<>();
-
-    public KeySpawnLights(int x, int y) {
-        super(AstralSorcery.key("key_spawn_lights"), x, y);
+    public KeySpawnLights(ResourceLocation name, float x, float y) {
+        super(name, x, y);
     }
 
     @Override
-    public boolean hasTickEffect() {
-        return true;
-    }
-
-    @Override
-    public void onPlayerTick(@Nonnull Player player) {
-        if (!(player.level() instanceof ServerLevel level)) return;
-        if (player.tickCount % TICK_RATE != 0) return;
-
-        var rand = level.getRandom();
-        int attempts = 4;
-        while (attempts-- > 0) {
-            int dx = rand.nextIntBetweenInclusive(-RADIUS, RADIUS);
-            int dy = rand.nextIntBetweenInclusive(-2, 2);
-            int dz = rand.nextIntBetweenInclusive(-RADIUS, RADIUS);
-            BlockPos pos = player.blockPosition().offset(dx, dy, dz);
-            BlockState current = level.getBlockState(pos);
-            if (current.isAir() && level.getRawBrightness(pos, 0) < 8) {
-                level.setBlockAndUpdate(pos, BlocksAS.FLARE_LIGHT.get().defaultBlockState());
-
-                Deque<BlockPos> queue = placedLights.computeIfAbsent(
-                        player.getUUID(), id -> new ArrayDeque<>());
-
-                // Evict oldest if cap reached
-                if (queue.size() >= MAX_LIGHTS) {
-                    BlockPos oldest = queue.pollFirst();
-                    if (oldest != null && level.getBlockState(oldest).getBlock()
-                            == BlocksAS.FLARE_LIGHT.get()) {
-                        level.setBlock(oldest, Blocks.AIR.defaultBlockState(), 3);
+    public void onPlayerTick(Player player, LogicalSide side) {
+        if (side.isServer()) {
+            PlayerProgress prog = ResearchHelper.getProgress(player, side);
+            if (!prog.isValid() || !prog.doPerkAbilities()) {
+                return;
+            }
+            int spawnRate = Math.max(CONFIG.lightSpawnRate.get(), 1);
+            if (player.tickCount % spawnRate == 0) {
+                for (int attempts = 4; attempts > 0; --attempts) {
+                    int radius = CONFIG.lightSpawnRadius.get();
+                    BlockPos pos = player.blockPosition().offset(rand.nextInt(radius) * (rand.nextBoolean() ? 1 : -1), rand.nextInt(radius) * (rand.nextBoolean() ? 1 : -1), rand.nextInt(radius) * (rand.nextBoolean() ? 1 : -1));
+                    if (ChunkUtils.executeWithChunk(player.level(), pos, () -> {
+                        if (BlockEntityIlluminator.ILLUMINATOR_CHECK.test(player.level(), pos, player.level().getBlockState(pos)) && AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCost.get(), true)) {
+                            if (player.level().setBlockAndUpdate(pos, BlocksAS.FLARE_LIGHT.get().defaultBlockState())) {
+                                AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCost.get(), false);
+                                return true;
+                            }
+                            return false;
+                        }
+                        return false;
+                    }, false)) {
+                        return;
                     }
                 }
-                queue.addLast(pos.immutable());
-                break;
             }
         }
     }
 
-    @Override
-    public void onDeallocate(@Nonnull Player player) {
-        super.onDeallocate(player);
-        if (!(player.level() instanceof ServerLevel level)) return;
-        Deque<BlockPos> queue = placedLights.remove(player.getUUID());
-        if (queue == null) return;
-        for (BlockPos pos : queue) {
-            if (level.getBlockState(pos).getBlock() == BlocksAS.FLARE_LIGHT.get()) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-            }
+    public static class Config
+    extends ConfigEntry {
+        private ForgeConfigSpec.IntValue lightSpawnRate;
+        private ForgeConfigSpec.IntValue lightSpawnRadius;
+        private ForgeConfigSpec.IntValue chargeCost;
+
+        private Config(String section) {
+            super(section);
+        }
+
+        @Override
+        public void createEntries(ForgeConfigSpec.Builder cfgBuilder) {
+            this.lightSpawnRate = cfgBuilder.comment("Defines the rate in ticks a position to spawn a light in is attempted to be found near the player").defineInRange("lightSpawnRate", 15, 4, 1000);
+            this.lightSpawnRadius = cfgBuilder.comment("Defines the radius around the player the perk will search for a suitable position").defineInRange("lightSpawnRadius", 5, 2, 10);
+            this.chargeCost = cfgBuilder.comment("Defines the amount of starlight charge consumed per spawned light.").defineInRange("chargeCost", 60, 1, 500);
         }
     }
 }

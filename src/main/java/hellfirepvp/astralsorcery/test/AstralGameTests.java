@@ -33,7 +33,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -63,7 +62,6 @@ import java.util.Set;
  * <ol>
  *   <li>Starlight network — {@code maxNodeConnections}, {@code transmissionLossPerBlock}</li>
  *   <li>Crystal growth — config range validation</li>
- *   <li>Perk dimensions — {@code perksWorkInAllDimensions} gate logic</li>
  *   <li>Lightwell — receiver wiring</li>
  *   <li>World generation — config range validation, Y bounds</li>
  *   <li>Gateway — starlight buffer cycle, cap, NBT sync to client</li>
@@ -122,10 +120,6 @@ public class AstralGameTests {
         // Perks
         assertInRange(helper, "maxPerkLevel",
                 CommonConfig.CONFIG.maxPerkLevel.get(), 10, 100);
-        assertPositive(helper, "perkExpMultiplier",
-                CommonConfig.CONFIG.perkExpMultiplier.get());
-        assertPositive(helper, "perkEffectMultiplier",
-                CommonConfig.CONFIG.perkEffectMultiplier.get());
 
         // World generation
         helper.assertTrue(
@@ -253,40 +247,6 @@ public class AstralGameTests {
 
             helper.succeed();
         });
-    }
-
-    // ========================================================================
-    // System 3: Perk dimensions — perksWorkInAllDimensions gate
-    // ========================================================================
-
-    /**
-     * Verifies the perk dimension gate condition used in PerkAttributeHelper
-     * and PerkTree: perks always apply in the overworld; in the Nether they only
-     * apply when {@code perksWorkInAllDimensions=true}.
-     */
-    @GameTest(template = PLATFORM)
-    public void testPerkDimensionGateLogic(GameTestHelper helper) {
-        boolean allDims = CommonConfig.CONFIG.perksWorkInAllDimensions.get();
-
-        ResourceKey<Level> overworld = Level.OVERWORLD;
-        ResourceKey<Level> nether = Level.NETHER;
-
-        // Gate condition: apply = allDims || dim.equals(OVERWORLD)
-        boolean applyInOverworld = allDims || overworld.equals(Level.OVERWORLD);
-        boolean applyInNether = allDims || nether.equals(Level.OVERWORLD);
-
-        helper.assertTrue(applyInOverworld,
-                "Perks must always apply in the overworld regardless of perksWorkInAllDimensions");
-
-        if (allDims) {
-            helper.assertTrue(applyInNether,
-                    "Perks must apply in nether when perksWorkInAllDimensions=true");
-        } else {
-            helper.assertTrue(!applyInNether,
-                    "Perks must NOT apply in nether when perksWorkInAllDimensions=false");
-        }
-
-        helper.succeed();
     }
 
     // ========================================================================

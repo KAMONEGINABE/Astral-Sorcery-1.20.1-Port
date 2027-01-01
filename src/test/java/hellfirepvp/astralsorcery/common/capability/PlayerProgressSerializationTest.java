@@ -25,8 +25,7 @@ class PlayerProgressSerializationTest {
         assertFalse(loaded.wasOnceAttuned());
         assertNull(loaded.getAttunedConstellation());
         assertTrue(loaded.getDiscoveredConstellations().isEmpty());
-        assertEquals(0, loaded.getPerkPoints());
-        assertEquals(0L, loaded.getPerkExp());
+        assertEquals(0, loaded.getPerkData().getPerkExp());
     }
 
     @Test
@@ -37,8 +36,6 @@ class PlayerProgressSerializationTest {
         original.discoverConstellation(new ResourceLocation("astralsorcery", "discidia"));
         original.discoverConstellation(new ResourceLocation("astralsorcery", "armara"));
         original.discoverConstellation(new ResourceLocation("astralsorcery", "vicio"));
-        original.setPerkPoints(7);
-        original.setPerkExp(12500L);
 
         // Serialize
         CompoundTag nbt = original.writeToNBT();
@@ -59,8 +56,6 @@ class PlayerProgressSerializationTest {
         assertTrue(loaded.hasDiscovered(new ResourceLocation("astralsorcery", "armara")));
         assertTrue(loaded.hasDiscovered(new ResourceLocation("astralsorcery", "vicio")));
         assertFalse(loaded.hasDiscovered(new ResourceLocation("astralsorcery", "evorsio")));
-        assertEquals(7, loaded.getPerkPoints());
-        assertEquals(12500L, loaded.getPerkExp());
     }
 
     @Test
@@ -69,8 +64,6 @@ class PlayerProgressSerializationTest {
         source.setTierReached(ProgressionTier.TRAIT_CRAFT);
         source.setAttunedConstellation(new ResourceLocation("astralsorcery", "evorsio"));
         source.discoverConstellation(new ResourceLocation("astralsorcery", "evorsio"));
-        source.setPerkPoints(3);
-        source.setPerkExp(5000L);
 
         PlayerProgress target = new PlayerProgress();
         target.copyFrom(source);
@@ -81,8 +74,6 @@ class PlayerProgressSerializationTest {
         assertNotNull(copiedAttuned);
         assertEquals("astralsorcery:evorsio", copiedAttuned.toString());
         assertEquals(1, target.getDiscoveredConstellations().size());
-        assertEquals(3, target.getPerkPoints());
-        assertEquals(5000L, target.getPerkExp());
     }
 
     @Test
@@ -95,29 +86,6 @@ class PlayerProgressSerializationTest {
 
         assertEquals(ProgressionTier.DISCOVERY, loaded.getTierReached(),
                 "Invalid tier ordinal should default to DISCOVERY");
-    }
-
-    @Test
-    void testPerkAllocationRoundtrip() {
-        PlayerProgress original = new PlayerProgress();
-        original.setTierReached(ProgressionTier.ATTUNEMENT);
-        original.allocatePerk(new ResourceLocation("astralsorcery", "perk_root_aevitas"));
-        original.allocatePerk(new ResourceLocation("astralsorcery", "perk_aevitas_regen_1"));
-        original.allocatePerk(new ResourceLocation("astralsorcery", "perk_aevitas_life_1"));
-        original.setPerkPoints(2);
-        original.setPerkExp(3200L);
-
-        CompoundTag nbt = original.writeToNBT();
-        PlayerProgress loaded = new PlayerProgress();
-        loaded.readFromNBT(nbt);
-
-        assertEquals(3, loaded.getAllocatedPerks().size());
-        assertTrue(loaded.hasPerkAllocated(new ResourceLocation("astralsorcery", "perk_root_aevitas")));
-        assertTrue(loaded.hasPerkAllocated(new ResourceLocation("astralsorcery", "perk_aevitas_regen_1")));
-        assertTrue(loaded.hasPerkAllocated(new ResourceLocation("astralsorcery", "perk_aevitas_life_1")));
-        assertFalse(loaded.hasPerkAllocated(new ResourceLocation("astralsorcery", "perk_nonexistent")));
-        assertEquals(2, loaded.getPerkPoints());
-        assertEquals(3200L, loaded.getPerkExp());
     }
 
     @Test
@@ -173,15 +141,15 @@ class PlayerProgressSerializationTest {
     }
 
     @Test
-    void respawningKeepsResearchAndSeals() {
+    void respawningKeepsResearchAndSettings() {
         ResourceLocation key = new ResourceLocation("astralsorcery", "some_key");
         PlayerProgress original = new PlayerProgress();
         original.unlockResearch(key);
-        original.sealPerk(key);
+        original.setUsePerkAbilities(false);
 
         PlayerProgress respawned = new PlayerProgress();
         respawned.copyFrom(original);
         assertTrue(respawned.hasResearch(key));
-        assertTrue(respawned.isPerkSealed(key));
+        assertFalse(respawned.doPerkAbilities());
     }
 }

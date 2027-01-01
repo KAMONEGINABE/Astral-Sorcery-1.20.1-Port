@@ -1,92 +1,69 @@
 package hellfirepvp.astralsorcery.common.perk.reader;
 
-import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
-import hellfirepvp.astralsorcery.common.perk.type.AttributeTypeRegistry;
+import com.google.common.collect.Maps;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeMap;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
-import net.minecraft.resources.ResourceLocation;
+import java.util.Map;
+import javax.annotation.Nullable;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
-
-/**
- * Client-side helper that resolves the correct {@link PerkAttributeReader} for each
- * attribute type and returns formatted {@link PerkStatistic}s for the perk tree UI.
- *
- * <p>Readers can be overridden per-type via {@link Builder#overrideReader}
- * for special display cases (e.g. the telescope perk tree showing unmodified values).</p>
- *
- * <p>1.16 → 1.20: PerkAttributeMap removed; player's allocated perk set is
- * read directly from {@link ResearchHelper} on the client side.</p>
- */
 @OnlyIn(Dist.CLIENT)
 public class PerkAttributeInterpreter {
-
-    private final Map<PerkAttributeType, PerkAttributeReader> readerOverrides = new HashMap<>();
-    @Nonnull
+    private final Map<PerkAttributeType, PerkAttributeReader> attributeReaderOverrides = Maps.newHashMap();
+    private PerkAttributeMap attributeMap;
     private final Player player;
-    @Nonnull
-    private final Set<ResourceLocation> allocated;
 
-    private PerkAttributeInterpreter(@Nonnull Player player) {
+    private PerkAttributeInterpreter(PerkAttributeMap attributeMap, Player player) {
+        this.attributeMap = attributeMap;
         this.player = player;
-        this.allocated = ResearchHelper.getClientProgress().getAllocatedPerks();
     }
 
-    /**
-     * Returns a statistic for the given attribute type, or null if no reader is
-     * registered for it.
-     */
+    public static PerkAttributeInterpreter defaultInterpreter(Player player) {
+        return new Builder(player).build();
+    }
+
     @Nullable
-    public PerkStatistic getValue(@Nonnull PerkAttributeType type) {
-        PerkAttributeReader reader = readerOverrides.getOrDefault(type,
-                AttributeTypeRegistry.getReader(type));
-        if (reader == null) {
-            return null;
+    public PerkStatistic getValue(PerkAttributeType type) {
+        if (this.attributeReaderOverrides.containsKey(type)) {
+            return this.attributeReaderOverrides.get(type).getStatistics(this.attributeMap, this.player);
         }
-        return reader.getStatistics(player, allocated);
+        PerkAttributeReader reader = type.getReader();
+        if (reader != null) {
+            return reader.getStatistics(this.attributeMap, this.player);
+        }
+        return null;
     }
 
-    // ---- Builder ----
-
-    @OnlyIn(Dist.CLIENT)
     public static class Builder {
+        private final PerkAttributeInterpreter reader;
 
-        @Nonnull
-        private final PerkAttributeInterpreter interpreter;
-
-        private Builder(@Nonnull Player player) {
-            this.interpreter = new PerkAttributeInterpreter(player);
+        private Builder(Player player) {
+            this.reader = new PerkAttributeInterpreter(null, player);
         }
 
-        @Nonnull
-        public static Builder newBuilder(@Nonnull Player player) {
+        public static Builder newBuilder(Player player) {
             return new Builder(player);
         }
 
-        @Nonnull
-        public Builder overrideReader(@Nonnull PerkAttributeType type,
-                                       @Nonnull PerkAttributeReader reader) {
-            interpreter.readerOverrides.put(type, reader);
+        public Builder overrideAttributeMap(PerkAttributeMap map) {
+            this.reader.attributeMap = map;
             return this;
         }
 
-        @Nonnull
-        public PerkAttributeInterpreter build() {
-            return interpreter;
+        public Builder overrideReader(PerkAttributeType type, PerkAttributeReader reader) {
+            this.reader.attributeReaderOverrides.put(type, reader);
+            return this;
         }
-    }
 
-    /**
-     * Convenience factory for a default interpreter using the player's current allocations.
-     */
-    @Nonnull
-    public static PerkAttributeInterpreter defaultInterpreter(@Nonnull Player player) {
-        return Builder.newBuilder(player).build();
+        public PerkAttributeInterpreter build() {
+            if (this.reader.attributeMap == null) {
+                this.reader.attributeMap = PerkAttributeHelper.getOrCreateMap(this.reader.player, LogicalSide.CLIENT);
+            }
+            return this.reader;
+        }
     }
 }

@@ -13,12 +13,13 @@ import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstella
 import hellfirepvp.astralsorcery.common.network.play.client.PktEngraveGlass;
 import hellfirepvp.astralsorcery.common.network.play.client.PktGatewayTeleport;
 import hellfirepvp.astralsorcery.common.network.play.client.PktObservatoryUpdate;
-import hellfirepvp.astralsorcery.common.network.play.client.PktPerkAllocate;
-import hellfirepvp.astralsorcery.common.network.play.client.PktPerkDeallocate;
-import hellfirepvp.astralsorcery.common.network.play.client.PktPerkSealAction;
+import hellfirepvp.astralsorcery.common.network.play.client.PktPerkGemModification;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestGatewayList;
+import hellfirepvp.astralsorcery.common.network.play.client.PktRequestPerkSealAction;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestSeed;
+import hellfirepvp.astralsorcery.common.network.play.client.PktToggleClientOption;
+import hellfirepvp.astralsorcery.common.network.play.client.PktUnlockPerk;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
 import hellfirepvp.astralsorcery.common.network.play.server.PktLightning;
 import hellfirepvp.astralsorcery.common.network.play.server.PktLiquidLine;
@@ -31,7 +32,9 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConfig;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConstellation;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncGatewayList;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncKnowledgeFragments;
-import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkData;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncModifierSource;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkActivity;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkTree;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPlayerProgress;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncResearch;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncSeed;
@@ -65,7 +68,7 @@ import java.util.function.Supplier;
  */
 public class PacketChannel {
 
-    private static final String PROTOCOL_VERSION = "8";
+    private static final String PROTOCOL_VERSION = "9";
 
     /**
      * The mod's network channel. All custom packets are sent and received through this.
@@ -109,10 +112,10 @@ public class PacketChannel {
                 PktParticleEvent::decode,
                 PktParticleEvent::handle);
 
-        register(PktSyncPerkData.class,
-                PktSyncPerkData::encode,
-                PktSyncPerkData::decode,
-                PktSyncPerkData::handle);
+        register(PktSyncPerkTree.class,
+                PktSyncPerkTree::encode,
+                PktSyncPerkTree::decode,
+                PktSyncPerkTree::handle);
 
         register(PktAltarCraftingUpdate.class,
                 PktAltarCraftingUpdate::encode,
@@ -130,15 +133,15 @@ public class PacketChannel {
                 PktRequestProgress::decode,
                 PktRequestProgress::handle);
 
-        register(PktPerkAllocate.class,
-                PktPerkAllocate::encode,
-                PktPerkAllocate::decode,
-                PktPerkAllocate::handle);
+        register(PktUnlockPerk.class,
+                PktUnlockPerk::encode,
+                PktUnlockPerk::decode,
+                PktUnlockPerk::handle);
 
-        register(PktPerkDeallocate.class,
-                PktPerkDeallocate::encode,
-                PktPerkDeallocate::decode,
-                PktPerkDeallocate::handle);
+        register(PktPerkGemModification.class,
+                PktPerkGemModification::encode,
+                PktPerkGemModification::decode,
+                PktPerkGemModification::handle);
 
         register(PktGatewayTeleport.class,
                 PktGatewayTeleport::encode,
@@ -211,10 +214,25 @@ public class PacketChannel {
                 PktSyncKnowledgeFragments::decode,
                 PktSyncKnowledgeFragments::handle);
 
-        register(PktPerkSealAction.class,
-                PktPerkSealAction::encode,
-                PktPerkSealAction::decode,
-                PktPerkSealAction::handle);
+        register(PktRequestPerkSealAction.class,
+                PktRequestPerkSealAction::encode,
+                PktRequestPerkSealAction::decode,
+                PktRequestPerkSealAction::handle);
+
+        register(PktToggleClientOption.class,
+                PktToggleClientOption::encode,
+                PktToggleClientOption::decode,
+                PktToggleClientOption::handle);
+
+        register(PktSyncPerkActivity.class,
+                PktSyncPerkActivity::encode,
+                PktSyncPerkActivity::decode,
+                PktSyncPerkActivity::handle);
+
+        register(PktSyncModifierSource.class,
+                PktSyncModifierSource::encode,
+                PktSyncModifierSource::decode,
+                PktSyncModifierSource::handle);
 
         register(PktEngraveGlass.class,
                 PktEngraveGlass::encode,

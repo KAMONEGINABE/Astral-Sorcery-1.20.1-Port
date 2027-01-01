@@ -1,69 +1,68 @@
 package hellfirepvp.astralsorcery.common.perk.reader;
 
-import hellfirepvp.astralsorcery.common.perk.effect.PerkAttributeHelper;
-import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.event.AttributeEvent;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeMap;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.LogicalSide;
+import org.apache.commons.lang3.tuple.Pair;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.Set;
-
-/**
- * Reader for flat (absolute) perk attributes (e.g., +3 armor).
- * Displays the total value with a sign prefix.
- *
- * <p>1.16 → 1.20: PerkAttributeMap replaced by {@link PerkAttributeHelper};
- * I18n replaced by Component.</p>
- */
-public class ReaderFlatAttribute extends PerkAttributeReader {
-
+public class ReaderFlatAttribute
+extends PerkAttributeReader {
     private final double defaultValue;
     private boolean formatAsDecimal = false;
 
-    public ReaderFlatAttribute(@Nonnull PerkAttributeType type, double defaultValue) {
+    public ReaderFlatAttribute(PerkAttributeType type, double defaultValue) {
         super(type);
         this.defaultValue = defaultValue;
     }
 
-    @SuppressWarnings("unchecked")
     public <T extends ReaderFlatAttribute> T formatAsDecimal() {
         this.formatAsDecimal = true;
-        return (T) this;
+        return (T)(this);
     }
 
     @Override
-    public double getDefaultValue(@Nonnull Player player, @Nonnull LogicalSide side) {
-        return defaultValue;
+    public double getDefaultValue(PerkAttributeMap statMap, Player player, LogicalSide side) {
+        return this.defaultValue;
     }
 
     @Override
-    public double getModifierValueForMode(@Nonnull Player player,
-                                          @Nonnull Set<ResourceLocation> allocated,
-                                          @Nonnull LogicalSide side,
-                                          @Nonnull ModifierType mode) {
-        return PerkAttributeHelper.computeValue(player, allocated, getType().getKey(), defaultValue) - defaultValue;
+    public double getModifierValueForMode(PerkAttributeMap statMap, Player player, LogicalSide side, ModifierType mode) {
+        return statMap.getModifier(player, ResearchHelper.getProgress(player, side), getType(), mode);
     }
 
-    @Nullable
     @Override
     @OnlyIn(Dist.CLIENT)
-    public PerkStatistic getStatistics(@Nonnull Player player,
-                                       @Nonnull Set<ResourceLocation> allocated) {
-        double value = PerkAttributeHelper.computeValue(player, allocated, getType().getKey(), defaultValue);
-        String display = formatForDisplay(value);
-        return new PerkStatistic(getType(), display, "", "");
+    public PerkStatistic getStatistics(PerkAttributeMap statMap, Player player) {
+        String limitStr = "";
+        Double limit = null;
+        if (PerkAttributeLimiter.hasLimit(getType())) {
+            Pair<Double, Double> limits = PerkAttributeLimiter.getLimit(getType());
+            limit = (Double)limits.getRight();
+            limitStr = I18n.get("perk.reader.astralsorcery.limit.default", (Object[])new Object[]{Mth.floor((double)limit)});
+        }
+        double value = statMap.modifyValue(player, ResearchHelper.getProgress(player, LogicalSide.CLIENT), getType(), (float)getDefaultValue(statMap, player, LogicalSide.CLIENT));
+        String postProcess = "";
+        double post = AttributeEvent.postProcessModded(player, getType(), value);
+        if (Math.abs(value - post) > 1.0E-4 && (limit == null || Math.abs(post - limit) > 1.0E-4)) {
+            if (Math.abs(post) >= 1.0E-4) {
+                postProcess = I18n.get("perk.reader.astralsorcery.postprocess.default", (Object[])new Object[]{formatForDisplay(post)});
+            }
+            value = post;
+        }
+        return new PerkStatistic(getType(), formatForDisplay(value), limitStr, postProcess);
     }
 
-    private String formatForDisplay(double value) {
-        if (formatAsDecimal) {
-            return (value >= 0 ? "+" : "") + formatDecimal(value);
-        }
-        int intVal = (int) Math.round(value);
-        return (intVal >= 0 ? "+" : "") + intVal;
+    protected String formatForDisplay(double value) {
+        String valueStr = this.formatAsDecimal ? ReaderFlatAttribute.formatDecimal(value) : String.valueOf(Mth.floor((double)value));
+        return (value >= 0.0 ? "+" : "") + valueStr;
     }
 }

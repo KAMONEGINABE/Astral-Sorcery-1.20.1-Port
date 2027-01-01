@@ -1,146 +1,117 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk;
 
-import hellfirepvp.astralsorcery.client.event.ClientRenderEventHandler;
-import hellfirepvp.astralsorcery.common.event.EventHandlerServerTick;
 import hellfirepvp.astralsorcery.common.util.entity.EntityUtils;
+import hellfirepvp.astralsorcery.common.util.tick.ITickHandler;
 import hellfirepvp.astralsorcery.common.util.tick.TimeoutListContainer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nonnull;
 import java.util.UUID;
+import java.util.function.Consumer;
 
-/**
- * Manages per-player per-perk cooldowns using tick-based timeouts.
- * Both server and client sides maintain independent containers.
- *
- * <p>1.16 → 1.20: ObserverLib ITickHandler → port's ITickHandler / TickManager;
- * getUniqueID → getUUID; getEntityWorld().isRemote → level().isClientSide();
- * PerkTree.PERK_TREE.getPerk(side, key) → PerkTree.getPerk(key).</p>
- */
-public final class PerkCooldownHelper {
+public class PerkCooldownHelper {
+    private static final TimeoutListContainer<UUID, ResourceLocation> perkCooldowns = new TimeoutListContainer<UUID, ResourceLocation>(new PerkTimeoutHandler(LogicalSide.SERVER), TickEvent.Type.SERVER);
+    private static final TimeoutListContainer<UUID, ResourceLocation> perkCooldownsClient = new TimeoutListContainer<UUID, ResourceLocation>(new PerkTimeoutHandler(LogicalSide.CLIENT), TickEvent.Type.CLIENT);
 
-    private static final TimeoutListContainer<UUID, ResourceLocation> SERVER_COOLDOWNS =
-            new TimeoutListContainer<>(new PerkTimeoutHandler(LogicalSide.SERVER),
-                    TickEvent.Type.SERVER);
-
-    private static final TimeoutListContainer<UUID, ResourceLocation> CLIENT_COOLDOWNS =
-            new TimeoutListContainer<>(new PerkTimeoutHandler(LogicalSide.CLIENT),
-                    TickEvent.Type.CLIENT);
-
-    private PerkCooldownHelper() {}
-
-    /**
-     * Registers the cooldown containers with their respective tick managers.
-     * Must be called once during mod initialisation (after both sides are set up).
-     */
-    public static void registerTickHandlers() {
-        EventHandlerServerTick.SERVER_TICK_MANAGER.register(SERVER_COOLDOWNS);
-        registerClientHandlers();
+    private PerkCooldownHelper() {
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void registerClientHandlers() {
-        ClientRenderEventHandler.CLIENT_TICK_MANAGER.register(CLIENT_COOLDOWNS);
+    public static void attachTickListeners(Consumer<ITickHandler> registrar) {
+        registrar.accept(perkCooldowns);
     }
 
-    // =========================================================================
-    // Cache management
-    // =========================================================================
-
-    public static void clearCache(@Nonnull LogicalSide side) {
-        getContainer(side).clear();
+    public static void attachClientTickListeners(Consumer<ITickHandler> registrar) {
+        registrar.accept(perkCooldownsClient);
     }
 
-    public static void removeAllCooldowns(@Nonnull Player player, @Nonnull LogicalSide side) {
-        UUID id = player.getUUID();
-        TimeoutListContainer<UUID, ResourceLocation> container = getContainer(side);
-        if (container.hasList(id)) container.removeList(id);
-    }
-
-    public static void removePerkCooldowns(@Nonnull LogicalSide side, @Nonnull AbstractPerk perk) {
-        if (!(perk instanceof CooldownPerk)) return;
-        getContainer(side).removeList(key -> key.equals(perk.getKey()));
-    }
-
-    // =========================================================================
-    // Query / mutation
-    // =========================================================================
-
-    public static boolean isCooldownActive(@Nonnull Player player, @Nonnull AbstractPerk perk) {
-        if (!(perk instanceof CooldownPerk)) return false;
-        TimeoutListContainer<UUID, ResourceLocation> container =
-                player.level().isClientSide() ? CLIENT_COOLDOWNS : SERVER_COOLDOWNS;
-        UUID id = player.getUUID();
-        return container.hasList(id) && container.getOrCreateList(id).contains(perk.getKey());
-    }
-
-    public static void setCooldown(@Nonnull Player player, @Nonnull AbstractPerk perk, int ticks) {
-        if (!(perk instanceof CooldownPerk)) return;
-        getContainerFor(player).getOrCreateList(player.getUUID()).setOrAddTimeout(ticks, perk.getKey());
-    }
-
-    public static void forceSetCooldown(@Nonnull Player player, @Nonnull AbstractPerk perk, int ticks) {
-        if (!(perk instanceof CooldownPerk)) return;
-        var list = getContainerFor(player).getOrCreateList(player.getUUID());
-        if (!list.setTimeout(ticks, perk.getKey())) {
-            list.setOrAddTimeout(ticks, perk.getKey());
+    public static void clearCache(LogicalSide side) {
+        if (side.isClient()) {
+            perkCooldownsClient.clear();
+        } else {
+            perkCooldowns.clear();
         }
     }
 
-    public static int getActiveCooldown(@Nonnull Player player, @Nonnull AbstractPerk perk) {
-        if (!(perk instanceof CooldownPerk)) return -1;
-        UUID id = player.getUUID();
-        var container = getContainerFor(player);
-        if (!container.hasList(id)) return -1;
-        return container.getOrCreateList(id).getTimeout(perk.getKey());
+    public static void removeAllCooldowns(Player player, LogicalSide side) {
+        UUID playerUUID = player.getUUID();
+        if (side.isClient()) {
+            if (perkCooldownsClient.hasList(playerUUID)) {
+                perkCooldownsClient.removeList(playerUUID);
+            }
+        } else if (perkCooldowns.hasList(playerUUID)) {
+            perkCooldowns.removeList(playerUUID);
+        }
     }
 
-    // =========================================================================
-    // Helpers
-    // =========================================================================
-
-    private static TimeoutListContainer<UUID, ResourceLocation> getContainer(@Nonnull LogicalSide side) {
-        return side.isClient() ? CLIENT_COOLDOWNS : SERVER_COOLDOWNS;
+    public static void removePerkCooldowns(LogicalSide side, AbstractPerk perk) {
+        if (!(perk instanceof CooldownPerk)) {
+            return;
+        }
+        TimeoutListContainer<UUID, ResourceLocation> container = side.isClient() ? perkCooldownsClient : perkCooldowns;
+        container.removeList(key -> key.equals(perk.getRegistryName()));
     }
 
-    private static TimeoutListContainer<UUID, ResourceLocation> getContainerFor(@Nonnull Player player) {
-        return player.level().isClientSide() ? CLIENT_COOLDOWNS : SERVER_COOLDOWNS;
+    public static boolean isCooldownActiveForPlayer(Player player, AbstractPerk perk) {
+        if (!(perk instanceof CooldownPerk)) {
+            return false;
+        }
+        TimeoutListContainer<UUID, ResourceLocation> container = player.level().isClientSide ? perkCooldownsClient : perkCooldowns;
+        UUID playerUUID = player.getUUID();
+        return container.hasList(playerUUID) && container.getOrCreateList(playerUUID).contains(perk.getRegistryName());
     }
 
-    // =========================================================================
-    // Timeout delegate — fires onCooldownTimeout when a perk cooldown expires
-    // =========================================================================
+    public static void setCooldownActiveForPlayer(Player player, AbstractPerk perk, int cooldownTicks) {
+        if (!(perk instanceof CooldownPerk)) {
+            return;
+        }
+        TimeoutListContainer<UUID, ResourceLocation> container = player.level().isClientSide ? perkCooldownsClient : perkCooldowns;
+        UUID playerUUID = player.getUUID();
+        container.getOrCreateList(playerUUID).setOrAddTimeout(cooldownTicks, perk.getRegistryName());
+    }
 
-    private static final class PerkTimeoutHandler
-            implements TimeoutListContainer.ContainerTimeoutDelegate<UUID, ResourceLocation> {
+    public static void forceSetCooldownForPlayer(Player player, AbstractPerk perk, int cooldownTicks) {
+        UUID playerUUID;
+        if (!(perk instanceof CooldownPerk)) {
+            return;
+        }
+        TimeoutListContainer<UUID, ResourceLocation> container = player.level().isClientSide ? perkCooldownsClient : perkCooldowns;
+        if (!container.getOrCreateList(playerUUID = player.getUUID()).setTimeout(cooldownTicks, perk.getRegistryName())) {
+            PerkCooldownHelper.setCooldownActiveForPlayer(player, perk, cooldownTicks);
+        }
+    }
 
+    public static int getActiveCooldownForPlayer(Player player, AbstractPerk perk) {
+        UUID playerUUID;
+        if (!(perk instanceof CooldownPerk)) {
+            return -1;
+        }
+        TimeoutListContainer<UUID, ResourceLocation> container = player.level().isClientSide ? perkCooldownsClient : perkCooldowns;
+        if (!container.hasList(playerUUID = player.getUUID())) {
+            return -1;
+        }
+        return container.getOrCreateList(playerUUID).getTimeout(perk.getRegistryName());
+    }
+
+    public static class PerkTimeoutHandler
+    implements TimeoutListContainer.ContainerTimeoutDelegate<UUID, ResourceLocation> {
         private final LogicalSide side;
 
-        PerkTimeoutHandler(@Nonnull LogicalSide side) {
+        public PerkTimeoutHandler(LogicalSide side) {
             this.side = side;
         }
 
         @Override
-        public void onContainerTimeout(UUID playerUUID, ResourceLocation perkKey) {
-            Player player = side.isClient()
-                    ? EntityUtils.getPlayerClient(playerUUID)
+        public void onContainerTimeout(UUID playerUUID, ResourceLocation key) {
+            Player player = this.side.isClient() ? EntityUtils.getPlayerClient(playerUUID)
                     : EntityUtils.getPlayerServer(playerUUID);
-            if (player == null) return;
-            AbstractPerk perk = PerkTree.getPerk(perkKey);
-            if (perk instanceof CooldownPerk cd) {
-                cd.onCooldownTimeout(player);
+            if (player != null) {
+                PerkTree.PERK_TREE.getPerk(this.side, key).ifPresent(perk -> {
+                    if (perk instanceof CooldownPerk) {
+                        ((CooldownPerk)(perk)).onCooldownTimeout(player);
+                    }
+                });
             }
         }
     }

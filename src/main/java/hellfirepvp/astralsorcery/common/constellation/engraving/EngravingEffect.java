@@ -3,7 +3,7 @@ package hellfirepvp.astralsorcery.common.constellation.engraving;
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.lib.EffectsAS;
 import hellfirepvp.astralsorcery.common.perk.DynamicModifierHelper;
-import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import net.minecraft.ChatFormatting;

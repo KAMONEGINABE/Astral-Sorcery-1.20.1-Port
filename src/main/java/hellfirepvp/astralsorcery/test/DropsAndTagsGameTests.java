@@ -1,15 +1,12 @@
 package hellfirepvp.astralsorcery.test;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
-import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.TagsAS;
+import hellfirepvp.astralsorcery.common.perk.node.key.KeyVoidTrash;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
@@ -32,7 +29,6 @@ import java.util.List;
 public class DropsAndTagsGameTests {
 
     private static final String PLATFORM = "astralgametests.platform";
-    private static final ResourceLocation VOID_TRASH = AstralSorcery.key("key_void_trash");
 
     /** Silk touch used to drop several ore blocks for one, which could be repeated forever. */
     @GameTest(template = PLATFORM)
@@ -48,14 +44,16 @@ public class DropsAndTagsGameTests {
 
     @GameTest(template = PLATFORM)
     public void testVoidTrashPerkVoidsMinedCobblestone(GameTestHelper helper) {
-        Player player = helper.makeMockPlayer();
-        PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-        helper.assertTrue(progress != null, "Player should have progress data");
+        CrystalGameTests.withPlayer(helper, ItemStack.EMPTY, player -> assertTrashIsVoided(helper, player));
+        helper.succeed();
+    }
+
+    private static void assertTrashIsVoided(GameTestHelper helper, Player player) {
         ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
         helper.assertTrue(getDrops(helper, Blocks.STONE, player, pickaxe).get(0).is(Items.COBBLESTONE),
                 "Cobblestone should drop without the perk");
 
-        progress.allocatePerk(VOID_TRASH);
+        PerkGameTests.allocate(player, KeyVoidTrash.class);
         int ores = 0;
         for (int i = 0; i < 1000; i++) {
             for (ItemStack drop : getDrops(helper, Blocks.STONE, player, pickaxe)) {
@@ -65,7 +63,6 @@ public class DropsAndTagsGameTests {
         }
         helper.assertTrue(ores > 0 && ores < 100, "About 2 percent should turn into ore, was " + ores);
         helper.assertTrue(!getDrops(helper, Blocks.DIAMOND_ORE, player, pickaxe).isEmpty(), "Other drops are kept");
-        helper.succeed();
     }
 
     @GameTest(template = PLATFORM)

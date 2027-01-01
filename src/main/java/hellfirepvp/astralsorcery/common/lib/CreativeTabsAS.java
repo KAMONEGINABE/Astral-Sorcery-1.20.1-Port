@@ -66,7 +66,6 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.ILLUMINATION_WAND.get());
         output.accept(ItemsAS.LINKING_TOOL.get());
         output.accept(ItemsAS.HAND_TELESCOPE.get());
-        output.accept(ItemsAS.SHIFTING_STONE.get());
         output.accept(ItemsAS.CHISEL.get());
         output.accept(ItemsAS.RESONATOR.get());
         output.accept(ItemsAS.TOME.get());

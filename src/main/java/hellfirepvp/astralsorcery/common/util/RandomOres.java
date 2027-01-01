@@ -29,6 +29,20 @@ public final class RandomOres {
                     .add(Tags.Blocks.ORES_DIAMOND, 40)
                     .build());
 
+    /** The perk that turns stone into ore finds the same ores. */
+    public static final RandomOres STONE_ENRICHMENT = MINERALIS_RITUAL;
+
+    public static final RandomOres VOID_TRASH_REWARD = new RandomOres(
+            SimpleWeightedRandomList.<TagKey<Block>>builder()
+                    .add(Tags.Blocks.ORES_COAL, 5200)
+                    .add(Tags.Blocks.ORES_IRON, 2500)
+                    .add(Tags.Blocks.ORES_GOLD, 550)
+                    .add(Tags.Blocks.ORES_LAPIS, 360)
+                    .add(Tags.Blocks.ORES_REDSTONE, 700)
+                    .add(Tags.Blocks.ORES_DIAMOND, 120)
+                    .add(Tags.Blocks.ORES_EMERALD, 100)
+                    .build());
+
     private final SimpleWeightedRandomList<TagKey<Block>> ores;
 
     private RandomOres(@Nonnull SimpleWeightedRandomList<TagKey<Block>> ores) {

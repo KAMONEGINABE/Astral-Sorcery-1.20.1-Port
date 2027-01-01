@@ -2,7 +2,7 @@ package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.common.constellation.engraving.EngravingEffect;
 import hellfirepvp.astralsorcery.common.constellation.engraving.EngravingEffectRegistry;
-import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -27,11 +27,11 @@ public final class EngravingEffectsAS {
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.AEVITAS.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.REGENERATION, 0, 3))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.MENDING, 1, 1))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MAX_HEALTH,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_HEALTH,
                         ModifierType.ADDITION, 1F, 3F)
                         .addApplicableCategory(EnchantmentCategory.WEARABLE)
                         .formatResultAsInteger())
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_LIFE_STEAL,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ATTACK_LIFE_LEECH,
                         ModifierType.ADDITION, 2F, 4F)
                         .addApplicableCategory(EnchantmentCategory.WEAPON)
                         .addApplicableCategory(EnchantmentCategory.BOW)
@@ -44,7 +44,14 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.ALL_DAMAGE_PROTECTION, 2, 5))
                 .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ARMOR,
                         ModifierType.STACKING_MULTIPLY, 1.05F, 1.1F)
-                        .addApplicableCategory(EnchantmentCategory.WEARABLE)));
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_DODGE,
+                        ModifierType.ADDITION, 5F, 10F)
+                        .addApplicableCategory(EnchantmentCategory.WEAPON)
+                        .addApplicableCategory(EnchantmentCategory.BOW)
+                        .addApplicableCategory(EnchantmentCategory.CROSSBOW)
+                        .addApplicableCategory(EnchantmentCategory.TRIDENT)
+                        .formatResultAsInteger()));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.DISCIDIA.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.DAMAGE_BOOST, 0, 3))
@@ -52,17 +59,21 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.POWER_ARROWS, 3, 7))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.CHANNELING, 1, 1)
                         .setIgnoreCompatibility())
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_CRIT_CHANCE,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_CRIT_CHANCE,
                         ModifierType.ADDITION, 3F, 6F)
                         .addApplicableCategory(EnchantmentCategory.WEARABLE))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ATTACK_DAMAGE,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MELEE_DAMAGE,
                         ModifierType.STACKING_MULTIPLY, 1.05F, 1.2F)
-                        .addApplicableCategory(EnchantmentCategory.WEAPON)));
+                        .addApplicableCategory(EnchantmentCategory.WEAPON))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_PROJ_DAMAGE,
+                        ModifierType.STACKING_MULTIPLY, 1.05F, 1.2F)
+                        .addApplicableCategory(EnchantmentCategory.BOW)
+                        .addApplicableCategory(EnchantmentCategory.CROSSBOW)));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.EVORSIO.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.DIG_SPEED, 1, 3))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.BLOCK_EFFICIENCY, 3, 6))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MINING_SPEED,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_HARVEST_SPEED,
                         ModifierType.ADDED_MULTIPLY, 0.1F, 0.25F)
                         .addApplicableCategory(EnchantmentCategory.DIGGER)));
 
@@ -77,7 +88,7 @@ public final class EngravingEffectsAS {
                         .addApplicableCategory(EnchantmentCategory.BOW)
                         .addApplicableCategory(EnchantmentCategory.CROSSBOW)
                         .addApplicableCategory(EnchantmentCategory.TRIDENT))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MOVEMENT_SPEED,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MOVESPEED,
                         ModifierType.STACKING_MULTIPLY, 1.05F, 1.1F)
                         .addApplicableCategory(EnchantmentCategory.ARMOR_FEET)));
 
@@ -86,7 +97,7 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.SATURATION, 1, 5))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.SILK_TOUCH, 1, 1))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.LOYALTY, 2, 4))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MAX_HEALTH,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_HEALTH,
                         ModifierType.ADDITION, 1F, 2F)
                         .addApplicableCategory(EnchantmentCategory.WEARABLE)
                         .formatResultAsInteger())
@@ -101,13 +112,13 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.FIRE_ASPECT, 1, 3))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.FLAMING_ARROWS, 1, 2))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> EnchantmentsAS.SCORCHING_HEAT.get(), 1, 1))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_CRIT_CHANCE,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_CRIT_CHANCE,
                         ModifierType.ADDED_MULTIPLY, 0.1F, 0.2F)
                         .addApplicableCategory(EnchantmentCategory.WEAPON)
                         .addApplicableCategory(EnchantmentCategory.BOW)
                         .addApplicableCategory(EnchantmentCategory.CROSSBOW)
                         .addApplicableCategory(EnchantmentCategory.TRIDENT))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_CRIT_MULTIPLIER,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_CRIT_MULTIPLIER,
                         ModifierType.ADDED_MULTIPLY, 0.1F, 0.2F)
                         .addApplicableCategory(EnchantmentCategory.WEARABLE)));
 
@@ -117,22 +128,30 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.DIG_SPEED, 2, 3))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.BLOCK_FORTUNE, 4, 6))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.MOB_LOOTING, 3, 6))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_EXPERIENCE,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EXP,
                         ModifierType.STACKING_MULTIPLY, 1.1F, 1.2F)
                         .addApplicableCategory(EnchantmentCategory.ARMOR_HEAD))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_PERK_EFFECT,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EFFECT,
                         ModifierType.STACKING_MULTIPLY, 1.04F, 1.08F)
                         .addApplicableCategory(EnchantmentCategory.ARMOR_FEET)
                         .addApplicableCategory(EnchantmentCategory.ARMOR_CHEST)
-                        .addApplicableCategory(EnchantmentCategory.ARMOR_LEGS)));
+                        .addApplicableCategory(EnchantmentCategory.ARMOR_LEGS))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_COOLDOWN_REDUCTION,
+                        ModifierType.ADDED_MULTIPLY, 0.1F, 0.2F)
+                        .addApplicableCategory(EnchantmentCategory.DIGGER)
+                        .addApplicableCategory(EnchantmentCategory.TRIDENT)
+                        .addApplicableCategory(EnchantmentCategory.BOW)
+                        .addApplicableCategory(EnchantmentCategory.CROSSBOW)
+                        .addApplicableCategory(EnchantmentCategory.FISHING_ROD)
+                        .addApplicableCategory(EnchantmentCategory.WEAPON)));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.LUCERNA.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.NIGHT_VISION, 0, 0))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> EnchantmentsAS.NIGHT_VISION.get(), 1, 1))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_MAX,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_MAXIMUM,
                         ModifierType.ADDED_MULTIPLY, 0.15F, 0.3F)
                         .addApplicableCategory(EnchantmentCategory.WEARABLE))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_REGEN,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_REGENERATION,
                         ModifierType.STACKING_MULTIPLY, 1.2F, 1.3F)
                         .addApplicableCategory(EnchantmentCategory.DIGGER)
                         .addApplicableCategory(EnchantmentCategory.WEAPON)
@@ -143,19 +162,32 @@ public final class EngravingEffectsAS {
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.MINERALIS.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.DIG_SPEED, 0, 2))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.BLOCK_FORTUNE, 1, 3))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MINING_SPEED,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_HARVEST_SPEED,
                         ModifierType.ADDED_MULTIPLY, 0.1F, 0.2F)
-                        .addApplicableCategory(EnchantmentCategory.WEARABLE)));
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MINING_SIZE,
+                        ModifierType.ADDITION, 1F, 1F)
+                        .addApplicableCategory(EnchantmentCategory.DIGGER)
+                        .formatResultAsInteger()));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.OCTANS.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.WATER_BREATHING, 1, 3))
-                .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.RESPIRATION, 2, 4)));
+                .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.RESPIRATION, 2, 4))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_SWIMSPEED,
+                        ModifierType.ADDED_MULTIPLY, 0.05F, 0.08F)
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE)));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.PELOTRIO.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.ABSORPTION, 1, 4))
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.REGENERATION, 2, 4))
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.FISHING_SPEED, 3, 5))
-                .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.INFINITY_ARROWS, 1, 1)));
+                .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.INFINITY_ARROWS, 1, 1))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_DODGE,
+                        ModifierType.ADDED_MULTIPLY, 0.05F, 0.15F)
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_POTION_DURATION,
+                        ModifierType.ADDED_MULTIPLY, 0.15F, 0.2F)
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE)));
 
         // Minor constellations
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.ALCARA.getRegistryName())
@@ -168,7 +200,18 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.FISHING_LUCK, 3, 6)
                         .setIgnoreCompatibility())
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.SILK_TOUCH, 1, 1))
-                .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.QUICK_CHARGE, 1, 4)));
+                .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.QUICK_CHARGE, 1, 4))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_RAMPAGE_DURATION,
+                        ModifierType.STACKING_MULTIPLY, 1.15F, 1.3F)
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_BLEED_CHANCE,
+                        ModifierType.STACKING_MULTIPLY, 1.2F, 1.4F)
+                        .addApplicableCategory(EnchantmentCategory.WEAPON)
+                        .addApplicableCategory(EnchantmentCategory.TRIDENT))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_PROJ_SPEED,
+                        ModifierType.STACKING_MULTIPLY, 1.25F, 1.5F)
+                        .addApplicableCategory(EnchantmentCategory.BOW)
+                        .addApplicableCategory(EnchantmentCategory.CROSSBOW)));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.GELU.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.DAMAGE_RESISTANCE, 1, 2))
@@ -181,12 +224,15 @@ public final class EngravingEffectsAS {
                         ModifierType.ADDITION, 1F, 2F)
                         .addApplicableCategory(EnchantmentCategory.DIGGER)
                         .formatResultAsInteger())
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_CRIT_MULTIPLIER,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_CRIT_MULTIPLIER,
                         ModifierType.STACKING_MULTIPLY, 1.1F, 1.2F)
                         .addApplicableCategory(EnchantmentCategory.WEAPON)
                         .addApplicableCategory(EnchantmentCategory.TRIDENT)
                         .addApplicableCategory(EnchantmentCategory.BOW)
-                        .addApplicableCategory(EnchantmentCategory.CROSSBOW)));
+                        .addApplicableCategory(EnchantmentCategory.CROSSBOW))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_ENCH_EFFECT,
+                        ModifierType.ADDED_MULTIPLY, 0.05F, 0.1F)
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE)));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.ULTERIA.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.ABSORPTION, 0, 4))
@@ -201,9 +247,19 @@ public final class EngravingEffectsAS {
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.PROJECTILE_PROTECTION, 4, 6)
                         .setIgnoreCompatibility())
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.MULTISHOT, 1, 1))
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_ALL_ELEMENTAL_RESIST,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_ALL_ELEMENTAL_RESIST,
                         ModifierType.ADDED_MULTIPLY, 0.05F, 0.15F)
-                        .addApplicableCategory(EnchantmentCategory.WEARABLE)));
+                        .addApplicableCategory(EnchantmentCategory.WEARABLE))
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_THORNS,
+                        ModifierType.ADDITION, 10F, 20F)
+                        .addApplicableCategory(EnchantmentCategory.WEAPON)
+                        .addApplicableCategory(EnchantmentCategory.TRIDENT)
+                        .formatResultAsInteger())
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_INC_DODGE,
+                        ModifierType.ADDITION, 10F, 20F)
+                        .addApplicableCategory(EnchantmentCategory.BOW)
+                        .addApplicableCategory(EnchantmentCategory.CROSSBOW)
+                        .formatResultAsInteger()));
 
         EngravingEffectRegistry.register(new EngravingEffect(ConstellationsAS.VORUX.getRegistryName())
                 .addEffect(new EngravingEffect.PotionEffect(() -> MobEffects.DAMAGE_BOOST, 2, 3))
@@ -221,7 +277,7 @@ public final class EngravingEffectsAS {
                         .setIgnoreCompatibility())
                 .addEffect(new EngravingEffect.EnchantmentEffect(() -> Enchantments.PIERCING, 3, 6)
                         .setIgnoreCompatibility())
-                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MOVEMENT_SPEED,
+                .addEffect(new EngravingEffect.ModifierEffect(() -> PerkAttributeTypesAS.ATTR_TYPE_MOVESPEED,
                         ModifierType.ADDED_MULTIPLY, 0.05F, 0.1F)
                         .addApplicableCategory(EnchantmentCategory.WEARABLE)));
     }

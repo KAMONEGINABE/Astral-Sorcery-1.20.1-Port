@@ -1,393 +1,347 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk;
 
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
-import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
-
+import com.google.common.collect.Lists;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import hellfirepvp.astralsorcery.common.data.research.PerkAllocationType;
+import hellfirepvp.astralsorcery.common.data.research.PlayerPerkData;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.perk.source.ModifierManager;
+import hellfirepvp.astralsorcery.common.perk.source.ModifierSource;
+import hellfirepvp.astralsorcery.common.perk.tree.PerkTreePoint;
+import hellfirepvp.astralsorcery.common.util.CacheEventBus;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Random;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.LogicalSide;
+import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.ModList;
 
-/**
- * Base class for all perks in the Astral Sorcery perk tree.
- *
- * <p>Each perk has:
- * <ul>
- *   <li>A unique {@link ResourceLocation} key</li>
- *   <li>A position in the tree ({@link PerkTreePoint})</li>
- *   <li>A category determining its visual style and importance</li>
- *   <li>A list of attribute modifiers applied when allocated</li>
- *   <li>Connections to adjacent perks in the tree</li>
- * </ul>
- *
- * <p>Subclasses override {@link #onAllocate(Player)}, {@link #onDeallocate(Player)},
- * and optionally {@link #onPlayerTick(Player)} for custom behavior.</p>
- *
- * <p>1.16 -> 1.20 changes: PlayerEntity -> Player, CompoundNBT -> CompoundTag</p>
- */
-public abstract class AbstractPerk {
+public class AbstractPerk
+implements ModifierSource {
+    protected static final Random rand = new Random();
+    public static final PerkCategory CATEGORY_BASE = new PerkCategory("base", ChatFormatting.WHITE);
+    public static final PerkCategory CATEGORY_ROOT = new PerkCategory("root", ChatFormatting.WHITE);
+    public static final PerkCategory CATEGORY_MAJOR = new PerkCategory("major", ChatFormatting.WHITE);
+    public static final PerkCategory CATEGORY_KEY = new PerkCategory("key", ChatFormatting.GOLD);
+    public static final PerkCategory CATEGORY_EPIPHANY = new PerkCategory("epiphany", ChatFormatting.GOLD);
+    public static final PerkCategory CATEGORY_FOCUS = new PerkCategory("focus", ChatFormatting.GOLD);
+    private final ResourceLocation registryName;
+    private final CacheEventBus busWrapper;
+    protected final Point2D.Float offset;
+    private String unlocalizedKey;
+    private PerkCategory category = CATEGORY_BASE;
+    private boolean hiddenUnlessAllocated = false;
+    private PerkTreePoint<? extends AbstractPerk> treePoint = null;
+    private ResourceLocation customPerkType = null;
+    private List<MutableComponent> tooltipCache = null;
+    private boolean cacheTooltip = true;
+
+    public AbstractPerk(ResourceLocation name, float x, float y) {
+        this.registryName = name;
+        this.busWrapper = CacheEventBus.of(MinecraftForge.EVENT_BUS);
+        this.offset = new Point2D.Float(x, y);
+        this.unlocalizedKey = String.format("perk.%s.%s", name.getNamespace(), name.getPath());
+    }
+
+    protected PerkTreePoint<? extends AbstractPerk> initPerkTreePoint() {
+        return new PerkTreePoint<AbstractPerk>(this, getOffset());
+    }
+
+    protected void invalidate(LogicalSide side) {
+        this.busWrapper.unregisterAll();
+        PerkCooldownHelper.removePerkCooldowns(side, this);
+    }
+
+    protected void validate(LogicalSide side) {
+        attachListeners(side, this.busWrapper);
+    }
+
+    protected void attachListeners(LogicalSide side, IEventBus bus) {
+    }
 
     @Nonnull
-    private final ResourceLocation key;
-    @Nonnull
-    private final PerkTreePoint treePoint;
-    @Nonnull
-    private final PerkCategory category;
+    public Point2D.Float getOffset() {
+        return this.offset;
+    }
 
-    @Nonnull
-    private final List<PerkAttributeModifier> modifiers = new ArrayList<>();
-    @Nonnull
-    private final Set<ResourceLocation> adjacentPerks = new LinkedHashSet<>();
+    public final PerkTreePoint<? extends AbstractPerk> getPoint() {
+        if (this.treePoint == null) {
+            this.treePoint = initPerkTreePoint();
+        }
+        return this.treePoint;
+    }
+
+    public ResourceLocation getRegistryName() {
+        return this.registryName;
+    }
+
+    public <T> T setCategory(PerkCategory category) {
+        this.category = category;
+        return (T)this;
+    }
+
+    public <T> T setHiddenUnlessAllocated(boolean hiddenUnlessAllocated) {
+        this.hiddenUnlessAllocated = hiddenUnlessAllocated;
+        return (T)this;
+    }
+
+    @Override
+    public boolean canApplySource(Player player, LogicalSide dist) {
+        return !ResearchHelper.getProgress(player, dist).getPerkData().isPerkSealed(this);
+    }
+
+    @Override
+    public final void onApply(Player player, LogicalSide dist) {
+        applyPerkLogic(player, dist);
+    }
+
+    @Override
+    public final void onRemove(Player player, LogicalSide dist) {
+        removePerkLogic(player, dist);
+    }
+
+    protected void applyPerkLogic(Player player, LogicalSide dist) {
+    }
+
+    protected void removePerkLogic(Player player, LogicalSide dist) {
+    }
+
+    protected LogicalSide getSide(Entity entity) {
+        return entity.level().isClientSide() ? LogicalSide.CLIENT : LogicalSide.SERVER;
+    }
 
     @Nullable
-    private ResourceLocation requiredConstellation = null;
-
-    private boolean enabled = true;
-
-    protected AbstractPerk(@Nonnull ResourceLocation key,
-                           int treeX, int treeY,
-                           @Nonnull PerkCategory category) {
-        this.key = key;
-        this.treePoint = new PerkTreePoint(key, treeX, treeY);
-        this.category = category;
+    public CompoundTag getPerkData(Player player, LogicalSide dist) {
+        return ResearchHelper.getProgress(player, dist).getPerkData().getData(this);
     }
 
-    // ========================================================================
-    // Identity & position
-    // ========================================================================
-
-    @Nonnull
-    public ResourceLocation getKey() {
-        return key;
+    public void onUnlockPerkServer(@Nullable Player player, PerkAllocationType allocationType, PlayerProgress progress, CompoundTag dataStorage) {
     }
 
-    @Nonnull
-    public PerkTreePoint getTreePoint() {
-        return treePoint;
+    public void onRemovePerkServer(Player player, PerkAllocationType allocationType, PlayerProgress progress, CompoundTag dataStorage) {
+    }
+
+    public <T extends AbstractPerk> T setName(String name) {
+        this.unlocalizedKey = name;
+        return (T)this;
     }
 
     @Nonnull
     public PerkCategory getCategory() {
-        return category;
+        return this.category;
     }
 
-    /**
-     * Convenience: tree X position from tree point.
-     */
-    public int getX() {
-        return treePoint.getOffsetX();
-    }
-
-    /**
-     * Convenience: tree Y position from tree point.
-     */
-    public int getY() {
-        return treePoint.getOffsetY();
-    }
-
-    /**
-     * Get the display name of this perk (translated).
-     */
-    @Nonnull
-    public Component getName() {
-        return Component.translatable("perk.astralsorcery.name." + key.getPath());
-    }
-
-    /**
-     * Get tooltip description lines for this perk (modifier descriptions).
-     */
-    @Nonnull
-    public List<Component> getTooltipDescription() {
-        List<Component> lines = new ArrayList<>();
-        for (PerkAttributeModifier mod : modifiers) {
-            lines.add(mod.getDescription());
+    public AllocationStatus getPerkStatus(@Nullable Player player, LogicalSide side) {
+        if (player == null) {
+            return AllocationStatus.UNALLOCATED;
         }
-        return lines;
-    }
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    // ========================================================================
-    // Constellation requirement
-    // ========================================================================
-
-    @Nullable
-    public ResourceLocation getRequiredConstellation() {
-        return requiredConstellation;
-    }
-
-    /**
-     * Sets a constellation requirement for this perk.
-     * The player must be attuned to this constellation to allocate it.
-     *
-     * @param constellation constellation key, or null for no requirement
-     * @return this perk (for builder chaining)
-     */
-    @Nonnull
-    public AbstractPerk setRequiredConstellation(@Nullable ResourceLocation constellation) {
-        this.requiredConstellation = constellation;
-        return this;
-    }
-
-    // ========================================================================
-    // Modifiers
-    // ========================================================================
-
-    /**
-     * Adds an attribute modifier that is applied when this perk is allocated.
-     *
-     * @param modifier the modifier to add
-     * @return this perk (for builder chaining)
-     */
-    @Nonnull
-    public AbstractPerk addModifier(@Nonnull PerkAttributeModifier modifier) {
-        this.modifiers.add(modifier);
-        return this;
-    }
-
-    /**
-     * Gets all attribute modifiers for this perk.
-     */
-    @Nonnull
-    public List<PerkAttributeModifier> getModifiers() {
-        return Collections.unmodifiableList(modifiers);
-    }
-
-    /**
-     * Gets modifiers scaled for a specific player (e.g., based on perk level).
-     * Override in subclasses for dynamic modifier scaling.
-     *
-     * @param player the player the modifiers will be applied to
-     * @return the effective modifiers for the player
-     */
-    @Nonnull
-    public List<PerkAttributeModifier> getEffectiveModifiers(@Nonnull Player player) {
-        return getModifiers();
-    }
-
-    // ========================================================================
-    // Adjacency (tree edges)
-    // ========================================================================
-
-    /**
-     * Adds an adjacent perk connection. Tree edges are bidirectional —
-     * call on both perks when building the tree.
-     *
-     * @param adjacentKey the key of the adjacent perk
-     * @return this perk (for builder chaining)
-     */
-    @Nonnull
-    public AbstractPerk addAdjacent(@Nonnull ResourceLocation adjacentKey) {
-        this.adjacentPerks.add(adjacentKey);
-        return this;
-    }
-
-    @Nonnull
-    public Set<ResourceLocation> getAdjacentPerks() {
-        return Collections.unmodifiableSet(adjacentPerks);
-    }
-
-    /**
-     * Whether this perk is adjacent to the perk with the given key.
-     */
-    public boolean isAdjacentTo(@Nonnull ResourceLocation other) {
-        return adjacentPerks.contains(other);
-    }
-
-    // ========================================================================
-    // Lifecycle callbacks
-    // ========================================================================
-
-    /**
-     * Called when a player allocates (unlocks) this perk.
-     * Override for custom allocation effects.
-     *
-     * @param player the player allocating the perk
-     */
-    public void onAllocate(@Nonnull Player player) {
-        if (player instanceof ServerPlayer serverPlayer
-                && serverPlayer.level() instanceof ServerLevel serverLevel) {
-            PacketChannel.sendToAllTracking(
-                    new PktPlayEffect(PktPlayEffect.EffectType.PERK_ACTIVATE, serverPlayer.blockPosition()),
-                    serverLevel, serverPlayer.blockPosition());
+        PlayerProgress progress = ResearchHelper.getProgress(player, side);
+        if (!progress.isValid()) {
+            return AllocationStatus.UNALLOCATED;
         }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (perkData.hasPerkAllocation(this, PerkAllocationType.UNLOCKED)) {
+            return AllocationStatus.ALLOCATED;
+        }
+        if (perkData.hasPerkAllocation(this)) {
+            return AllocationStatus.GRANTED;
+        }
+        return mayUnlockPerk(progress, player) ? AllocationStatus.UNLOCKABLE : AllocationStatus.UNALLOCATED;
     }
 
-    /**
-     * Called when a player deallocates (refunds) this perk.
-     * Override for custom deallocation cleanup.
-     *
-     * @param player the player deallocating the perk
-     */
-    public void onDeallocate(@Nonnull Player player) {}
-
-    /**
-     * Called every server tick for each player who has this perk allocated.
-     * Override for perks with ongoing effects (regeneration, etc.).
-     *
-     * @param player the player with this perk
-     */
-    public void onPlayerTick(@Nonnull Player player) {}
-
-    /**
-     * Whether this perk ticks (has an onPlayerTick override).
-     * Override to return true if the perk needs per-tick processing.
-     */
-    public boolean hasTickEffect() {
+    public boolean mayUnlockPerk(PlayerProgress progress, Player player) {
+        PlayerPerkData perkData = progress.getPerkData();
+        if (!perkData.hasFreeAllocationPoint(player, getSide(player))) {
+            return false;
+        }
+        for (AbstractPerk otherPerks : PerkTree.PERK_TREE.getConnectedPerks(getSide(player), this)) {
+            if (!perkData.hasPerkAllocation(otherPerks, PerkAllocationType.UNLOCKED)) continue;
+            return true;
+        }
         return false;
     }
 
-    // ========================================================================
-    // NBT serialization (for perk tree data, not player allocation)
-    // ========================================================================
+    @OnlyIn(Dist.CLIENT)
+    public boolean isVisible(PlayerProgress progress, Player player) {
+        return !this.hiddenUnlessAllocated || progress.getPerkData().hasPerkAllocation(this);
+    }
+
+    public MutableComponent getName() {
+        return Component.translatable(this.unlocalizedKey + ".name").withStyle(getCategory().getTextFormatting());
+    }
 
     @Nonnull
-    public CompoundTag writeToNBT() {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("key", key.toString());
-        tag.put("treePoint", treePoint.writeToNBT());
-        tag.putString("category", category.getSerializedName());
-        tag.putBoolean("enabled", enabled);
-
-        if (requiredConstellation != null) {
-            tag.putString("requiredConstellation", requiredConstellation.toString());
+    @OnlyIn(Dist.CLIENT)
+    public Collection<MutableComponent> getDescription() {
+        ArrayList<MutableComponent> toolTip = new ArrayList<MutableComponent>();
+        if (I18n.exists((this.unlocalizedKey + ".desc.1"))) {
+            int count = 1;
+            while (I18n.exists((this.unlocalizedKey + ".desc." + count))) {
+                toolTip.add(Component.translatable(this.unlocalizedKey + ".desc." + count));
+                ++count;
+            }
+            toolTip.add(Component.literal(""));
+        } else if (I18n.exists((this.unlocalizedKey + ".desc"))) {
+            toolTip.add(Component.translatable(this.unlocalizedKey + ".desc"));
+            toolTip.add(Component.literal(""));
         }
-
-        ListTag modList = new ListTag();
-        for (PerkAttributeModifier mod : modifiers) {
-            modList.add(mod.writeToNBT());
-        }
-        tag.put("modifiers", modList);
-
-        ListTag adjList = new ListTag();
-        for (ResourceLocation adj : adjacentPerks) {
-            CompoundTag adjTag = new CompoundTag();
-            adjTag.putString("key", adj.toString());
-            adjList.add(adjTag);
-        }
-        tag.put("adjacent", adjList);
-
-        return tag;
+        return toolTip;
     }
 
-    /**
-     * Reads perk data from NBT into this perk instance.
-     * Used when loading the perk tree from saved data.
-     */
-    public void readFromNBT(@Nonnull CompoundTag tag) {
-        this.enabled = tag.getBoolean("enabled");
+    protected void disableTooltipCaching() {
+        this.cacheTooltip = false;
+        this.tooltipCache = null;
+    }
 
-        if (tag.contains("requiredConstellation")) {
-            this.requiredConstellation = ResourceLocation.tryParse(tag.getString("requiredConstellation"));
+    @OnlyIn(Dist.CLIENT)
+    public final Collection<MutableComponent> getLocalizedTooltip() {
+        if (this.cacheTooltip && this.tooltipCache != null) {
+            return this.tooltipCache;
         }
-
-        this.modifiers.clear();
-        if (tag.contains("modifiers")) {
-            ListTag modList = tag.getList("modifiers", Tag.TAG_COMPOUND);
-            for (int i = 0; i < modList.size(); i++) {
-                modifiers.add(PerkAttributeModifier.readFromNBT(modList.getCompound(i)));
+        this.tooltipCache = Lists.newArrayList();
+        if (!(this instanceof ProgressGatedPerk) || ((ProgressGatedPerk)this).canSeeClient()) {
+            this.tooltipCache.add(getName());
+            int prevLength = this.tooltipCache.size();
+            boolean shouldAdd = addLocalizedTooltip(this.tooltipCache);
+            if (shouldAdd && prevLength != this.tooltipCache.size()) {
+                this.tooltipCache.add(Component.literal(""));
             }
+            this.tooltipCache.addAll(getDescription());
+        } else {
+            this.tooltipCache.add(Component.translatable("perk.info.astralsorcery.missing_progress").withStyle(ChatFormatting.RED));
         }
+        return this.tooltipCache;
+    }
 
-        this.adjacentPerks.clear();
-        if (tag.contains("adjacent")) {
-            ListTag adjList = tag.getList("adjacent", Tag.TAG_COMPOUND);
-            for (int i = 0; i < adjList.size(); i++) {
-                ResourceLocation adjKey = ResourceLocation.tryParse(adjList.getCompound(i).getString("key"));
-                if (adjKey != null) adjacentPerks.add(adjKey);
-            }
+    @OnlyIn(Dist.CLIENT)
+    public boolean addLocalizedTooltip(Collection<MutableComponent> tooltip) {
+        return false;
+    }
+
+    @Nullable
+    @OnlyIn(Dist.CLIENT)
+    public Collection<MutableComponent> getSource() {
+        String modid = getRegistryName().getNamespace();
+        ModContainer mod = ModList.get().getModContainerById(modid).orElse(null);
+        if (mod != null) {
+            return Lists.newArrayList(Component.literal(mod.getModInfo().getDisplayName()));
         }
+        return null;
+    }
+
+    public void clearCaches(LogicalSide side) {
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public void clearClientTextCaches() {
+        this.tooltipCache = null;
     }
 
     @Override
+    public ResourceLocation getProviderName() {
+        return ModifierManager.PERK_PROVIDER_KEY;
+    }
+
+    @Override
+    public boolean isEqual(ModifierSource other) {
+        return equals(other);
+    }
+
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof AbstractPerk other)) return false;
-        return key.equals(other.key);
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof AbstractPerk)) {
+            return false;
+        }
+        AbstractPerk that = (AbstractPerk)o;
+        return Objects.equals(getRegistryName(), that.getRegistryName());
     }
 
-    @Override
     public int hashCode() {
-        return key.hashCode();
+        return Objects.hash(getRegistryName());
     }
 
-    @Override
-    public String toString() {
-        return getClass().getSimpleName() + "[" + key + " (" + category + ")]";
+    public void deserializeData(JsonObject perkData) {
     }
 
-    // ========================================================================
-    // Perk categories
-    // ========================================================================
+    public void serializeData(JsonObject perkData) {
+    }
 
-    /**
-     * Visual/gameplay category for a perk node in the tree.
-     */
-    public enum PerkCategory implements net.minecraft.util.StringRepresentable {
+    @Nullable
+    public final ResourceLocation getCustomPerkType() {
+        return this.customPerkType;
+    }
 
-        /** Root node for a constellation. One per constellation. */
-        ROOT("root"),
+    public final void setCustomPerkType(ResourceLocation customPerkType) {
+        this.customPerkType = customPerkType;
+    }
 
-        /** Key milestone perk — major benefits, limited count. */
-        KEY("key"),
+    public final JsonObject serializePerk() {
+        JsonObject data = new JsonObject();
+        data.addProperty("registry_name", getRegistryName().toString());
+        if (getCustomPerkType() != null) {
+            data.addProperty("perk_class", getCustomPerkType().toString());
+        }
+        data.addProperty("x", (Number)Float.valueOf(getOffset().x));
+        data.addProperty("y", (Number)Float.valueOf(getOffset().y));
+        data.addProperty("name", this.unlocalizedKey);
+        data.addProperty("hiddenUnlessAllocated", Boolean.valueOf(this.hiddenUnlessAllocated));
+        JsonObject perkData = new JsonObject();
+        serializeData(perkData);
+        data.add("data", (JsonElement)perkData);
+        return data;
+    }
 
-        /** Major stat perk — significant bonuses. */
-        MAJOR("major"),
+    public static class PerkCategory {
+        private final MutableComponent name;
+        private final ChatFormatting color;
 
-        /** Small stat perk — minor bonuses, many available. */
-        SMALL("small"),
-
-        /** Focus perk — constellation-specific bonuses. */
-        FOCUS("focus"),
-
-        /** Gem socket perk — accepts a perk gem for custom bonuses. */
-        GEM_SOCKET("gem_socket");
-
-        private final String serializedName;
-
-        PerkCategory(@Nonnull String serializedName) {
-            this.serializedName = serializedName;
+        public PerkCategory(@Nonnull String unlocName, @Nonnull ChatFormatting color) {
+            this.name = Component.translatable("perk.category.astralsorcery." + unlocName + ".name");
+            this.color = color;
         }
 
-        @Override
-        @Nonnull
-        public String getSerializedName() {
-            return serializedName;
+        public ChatFormatting getTextFormatting() {
+            return this.color;
         }
 
-        @Nonnull
-        public static PerkCategory fromString(@Nonnull String name) {
-            for (PerkCategory cat : values()) {
-                if (cat.serializedName.equalsIgnoreCase(name)) {
-                    return cat;
-                }
+        public MutableComponent getName() {
+            return this.name;
+        }
+
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
             }
-            return SMALL;
+            if (o == null || getClass() != o.getClass()) {
+                return false;
+            }
+            PerkCategory that = (PerkCategory)o;
+            return Objects.equals(this.name, that.name);
+        }
+
+        public int hashCode() {
+            return Objects.hash(this.name);
         }
     }
 }

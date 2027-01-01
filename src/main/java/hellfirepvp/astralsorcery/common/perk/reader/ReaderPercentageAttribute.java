@@ -1,65 +1,71 @@
 package hellfirepvp.astralsorcery.common.perk.reader;
 
-import hellfirepvp.astralsorcery.common.perk.effect.PerkAttributeHelper;
-import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.event.AttributeEvent;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeMap;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.LogicalSide;
+import org.apache.commons.lang3.tuple.Pair;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.Set;
-
-/**
- * Reader for multiplicative percentage attributes that are displayed
- * as raw percentages (e.g., "135%" total armor multiplier).
- *
- * <p>Unlike {@link ReaderAddedPercentage}, this shows the full computed
- * value rather than the delta from default.</p>
- *
- * <p>1.16 → 1.20: PerkAttributeMap replaced by {@link PerkAttributeHelper}.</p>
- */
-public class ReaderPercentageAttribute extends PerkAttributeReader {
-
+public class ReaderPercentageAttribute
+extends PerkAttributeReader {
     private double defaultValue;
 
-    public ReaderPercentageAttribute(@Nonnull PerkAttributeType type) {
+    public ReaderPercentageAttribute(PerkAttributeType type) {
         super(type);
         this.defaultValue = type.isMultiplicative() ? 1.0 : 0.0;
     }
 
-    @SuppressWarnings("unchecked")
     public <T extends ReaderPercentageAttribute> T setDefaultValue(float defaultValue) {
         if (!getType().isMultiplicative()) {
             this.defaultValue = defaultValue;
         }
-        return (T) this;
+        return (T)(this);
     }
 
     @Override
-    public double getDefaultValue(@Nonnull Player player, @Nonnull LogicalSide side) {
-        return defaultValue;
+    public double getDefaultValue(PerkAttributeMap statMap, Player player, LogicalSide side) {
+        return this.defaultValue;
     }
 
     @Override
-    public double getModifierValueForMode(@Nonnull Player player,
-                                          @Nonnull Set<ResourceLocation> allocated,
-                                          @Nonnull LogicalSide side,
-                                          @Nonnull ModifierType mode) {
-        return PerkAttributeHelper.computeValue(player, allocated, getType().getKey(), defaultValue) - defaultValue;
+    public double getModifierValueForMode(PerkAttributeMap statMap, Player player, LogicalSide side, ModifierType mode) {
+        return statMap.getModifier(player, ResearchHelper.getProgress(player, side), getType(), mode);
     }
 
-    @Nullable
     @Override
     @OnlyIn(Dist.CLIENT)
-    public PerkStatistic getStatistics(@Nonnull Player player,
-                                       @Nonnull Set<ResourceLocation> allocated) {
-        double computed = PerkAttributeHelper.computeValue(player, allocated, getType().getKey(), defaultValue);
-        int rounded = (int) Math.round(computed * 100);
-        String strOut = rounded + "%";
-        return new PerkStatistic(getType(), strOut, "", "");
+    public PerkStatistic getStatistics(PerkAttributeMap statMap, Player player) {
+        String limitStr = "";
+        Double limit = null;
+        if (PerkAttributeLimiter.hasLimit(getType())) {
+            Pair<Double, Double> limits = PerkAttributeLimiter.getLimit(getType());
+            limit = (Double)limits.getRight();
+            limitStr = I18n.get("perk.reader.astralsorcery.limit.percent", (Object[])new Object[]{Mth.floor((double)(limit * 100.0))});
+        }
+        double value = statMap.modifyValue(player, ResearchHelper.getProgress(player, LogicalSide.CLIENT), getType(), (float)getDefaultValue(statMap, player, LogicalSide.CLIENT));
+        String postProcess = "";
+        double postValue = AttributeEvent.postProcessModded(player, getType(), value);
+        if (Math.abs(value - postValue) > 1.0E-4 && (limit == null || Math.abs(postValue - limit) > 1.0E-4)) {
+            if (Math.abs(postValue) >= 1.0E-4) {
+                postProcess = I18n.get("perk.reader.astralsorcery.postprocess.default", (Object[])new Object[]{formatForDisplay(postValue)});
+            }
+            value = postValue;
+        }
+        if (getType().isMultiplicative()) {
+            value -= 1.0;
+        }
+        return new PerkStatistic(getType(), formatForDisplay(value), limitStr, postProcess);
+    }
+
+    protected String formatForDisplay(double value) {
+        return ((value *= 100.0) >= 0.0 ? "+" : "") + ReaderPercentageAttribute.formatDecimal(value) + "%";
     }
 }

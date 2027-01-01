@@ -1,6 +1,11 @@
 package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.perk.PerkConverter;
+import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
+import hellfirepvp.astralsorcery.common.perk.reader.PerkAttributeReader;
+import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
+import hellfirepvp.astralsorcery.common.registry.internal.ContentRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -19,14 +24,10 @@ public class RegistriesAS {
             customKey("engraving_effect");
     public static final ResourceKey<Registry<Object>> REGISTRY_STRUCTURE_TYPES =
             customKey("structure_types");
-    public static final ResourceKey<Registry<Object>> REGISTRY_PERK_ATTRIBUTE_TYPES =
-            customKey("perk_attribute_types");
-    public static final ResourceKey<Registry<Object>> REGISTRY_PERK_ATTRIBUTE_CONVERTERS =
-            customKey("perk_attribute_converters");
-    public static final ResourceKey<Registry<Object>> REGISTRY_PERK_CUSTOM_MODIFIERS =
-            customKey("perk_attribute_custom_modifiers");
-    public static final ResourceKey<Registry<Object>> REGISTRY_PERK_ATTRIBUTE_READERS =
-            customKey("perk_attribute_readers");
+    public static final ContentRegistry<PerkAttributeType> REGISTRY_PERK_ATTRIBUTE_TYPES = new ContentRegistry<>();
+    public static final ContentRegistry<PerkConverter> REGISTRY_PERK_ATTRIBUTE_CONVERTERS = new ContentRegistry<>();
+    public static final ContentRegistry<PerkAttributeModifier> REGISTRY_PERK_CUSTOM_MODIFIERS = new ContentRegistry<>();
+    public static final ContentRegistry<PerkAttributeReader> REGISTRY_PERK_ATTRIBUTE_READERS = new ContentRegistry<>();
     public static final ResourceKey<Registry<Object>> REGISTRY_CRYSTAL_PROPERTIES =
             customKey("attribute_crystal_properties");
     public static final ResourceKey<Registry<Object>> REGISTRY_CRYSTAL_USAGES =

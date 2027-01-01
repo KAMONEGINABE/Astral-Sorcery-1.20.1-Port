@@ -1,5 +1,7 @@
 package hellfirepvp.astralsorcery.common.capability;
 
+import net.minecraft.server.level.ServerPlayer;
+import hellfirepvp.astralsorcery.common.perk.PerkEffectHelper;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.world.ChunkFluidEntry;
@@ -85,6 +87,10 @@ public class CapabilitySetup {
                 newData.copyFrom(oldData);
             });
         });
+
+        if (original instanceof ServerPlayer oldServerPlayer && newPlayer instanceof ServerPlayer newServerPlayer) {
+            PerkEffectHelper.onPlayerCloneEvent(oldServerPlayer, newServerPlayer);
+        }
 
         original.invalidateCaps();
     }

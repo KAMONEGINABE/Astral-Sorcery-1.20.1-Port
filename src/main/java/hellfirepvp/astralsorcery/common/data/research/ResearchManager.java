@@ -5,11 +5,23 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncModifierSource;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkActivity;
+import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
+import hellfirepvp.astralsorcery.common.perk.PerkEffectHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkTree;
+import hellfirepvp.astralsorcery.common.perk.node.RootPerk;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Static utility for mutating and syncing player progression state.
@@ -100,20 +112,40 @@ public final class ResearchManager {
     }
 
     /**
-     * Sets the player's attuned constellation and marks them as once-attuned.
-     * Also ensures the constellation is discovered and grants the ATTUNEMENT tier.
-     * Syncs the updated progress to the client in one packet.
+     * Attunes a player to a constellation, or to none. The perks they had are gone, as is their perk
+     * experience; they get the perk in the middle of the constellation's part of the tree.
      */
-    public static void attuneTo(@Nonnull ServerPlayer player,
-                                @Nonnull ResourceLocation constellationKey) {
+    public static boolean setAttunedConstellation(@Nonnull ServerPlayer player,
+                                                  @Nullable IMajorConstellation constellation) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid() || constellation != null && !progress.hasDiscovered(constellation.getRegistryName())) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        removeAllAllocatedPerks(progress, player);
+        perkData.setExp(0);
+        progress.setAttunedConstellation(constellation == null ? null : constellation.getRegistryName());
+        RootPerk root = PerkTree.PERK_TREE.getRootPerk(LogicalSide.SERVER, progress.getAttunedConstellation());
+        if (root != null) {
+            doApplyPerk(progress, perkData, player, root, PlayerPerkAllocation.unlock());
+        }
+        if (constellation != null) {
+            AstralAdvancementTriggers.ATTUNE_SELF.trigger(player, constellation);
+        }
+        sync(player);
+        return true;
+    }
+
+    /**
+     * What the attunement altar does to a player.
+     */
+    public static void attuneTo(@Nonnull ServerPlayer player, @Nonnull ResourceLocation constellationKey) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
         if (progress == null) return;
-        progress.setAttunedConstellation(constellationKey);
         progress.discoverConstellation(constellationKey);
         grantTier(player, ProgressionTier.ATTUNEMENT);
-        IConstellation cst = ConstellationRegistry.getConstellation(constellationKey);
-        if (cst instanceof IMajorConstellation major) {
-            AstralAdvancementTriggers.ATTUNE_SELF.trigger(player, major);
+        if (ConstellationRegistry.getConstellation(constellationKey) instanceof IMajorConstellation major) {
+            setAttunedConstellation(player, major);
         }
         sync(player);
     }
@@ -169,10 +201,227 @@ public final class ResearchManager {
         return true;
     }
 
-    public static boolean setExp(@Nonnull ServerPlayer player, long exp) {
-        PlayerProgress progress = PlayerProgressManager.getProgress(player);
-        if (progress == null) return false;
-        progress.setPerkExp(Math.max(0, exp));
+    public static boolean setPerkData(ServerPlayer player, @Nonnull AbstractPerk perk, CompoundTag previousData, CompoundTag newData) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (!perkData.hasPerkAllocation(perk)) {
+            return false;
+        }
+        PerkEffectHelper.modifySource(player, LogicalSide.SERVER, perk, PerkEffectHelper.Action.REMOVE);
+        progress.getPerkData().updatePerkData(perk, newData);
+        PerkEffectHelper.modifySource(player, LogicalSide.SERVER, perk, PerkEffectHelper.Action.ADD);
+        PacketChannel.sendToPlayer(PktSyncPerkActivity.changeData(perk.getRegistryName(), previousData, newData), player);
+        sync(player);
+        return true;
+    }
+
+    public static boolean applyPerk(ServerPlayer player, @Nonnull AbstractPerk perk, PlayerPerkAllocation allocation) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (allocation.getType() == PerkAllocationType.UNLOCKED && !perkData.hasFreeAllocationPoint(player, LogicalSide.SERVER)) {
+            return false;
+        }
+        if (!doApplyPerk(progress, perkData, player, perk, allocation)) {
+            return false;
+        }
+        sync(player);
+        return true;
+    }
+
+    public static boolean applyPerkSeal(ServerPlayer player, @Nonnull AbstractPerk perk) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (!perkData.hasPerkAllocation(perk)) {
+            return false;
+        }
+        if (perkData.isPerkSealed(perk)) {
+            return false;
+        }
+        if (!perkData.canSealPerk(perk)) {
+            return false;
+        }
+        PerkEffectHelper.modifySource(player, LogicalSide.SERVER, perk, PerkEffectHelper.Action.REMOVE);
+        PacketChannel.sendToPlayer(PktSyncModifierSource.remove(perk), player);
+        if (!perkData.sealPerk(perk)) {
+            return false;
+        }
+        sync(player);
+        return true;
+    }
+
+    public static boolean breakPerkSeal(ServerPlayer player, @Nonnull AbstractPerk perk) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (!perkData.isPerkSealed(perk)) {
+            return false;
+        }
+        if (!perkData.breakSeal(perk)) {
+            return false;
+        }
+        PerkEffectHelper.modifySource(player, LogicalSide.SERVER, perk, PerkEffectHelper.Action.ADD);
+        sync(player);
+        PacketChannel.sendToPlayer(PktSyncModifierSource.add(perk), player);
+        return true;
+    }
+
+    public static boolean grantFreePerkPoint(ServerPlayer player, ResourceLocation token) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        if (!progress.getPerkData().grantFreeAllocationPoint(token)) {
+            return false;
+        }
+        sync(player);
+        return true;
+    }
+
+    public static boolean revokeFreePoint(ServerPlayer player, ResourceLocation token) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        if (!progress.getPerkData().tryRevokeAllocationPoint(token)) {
+            return false;
+        }
+        sync(player);
+        return true;
+    }
+
+    public static boolean forceApplyPerk(ServerPlayer player, @Nonnull AbstractPerk perk, PlayerPerkAllocation allocation) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (!doApplyPerk(progress, perkData, player, perk, allocation)) {
+            return false;
+        }
+        sync(player);
+        return true;
+    }
+
+    public static boolean removePerk(ServerPlayer player, AbstractPerk perk, PlayerPerkAllocation allocation) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        PlayerPerkData perkData = progress.getPerkData();
+        if (!perkData.hasPerkAllocation(perk, allocation.getType())) {
+            return false;
+        }
+        if (!doRemovePerk(progress, player, LogicalSide.SERVER, perk, allocation, true)) {
+            return false;
+        }
+        sync(player);
+        return true;
+    }
+
+    public static boolean resetPerks(ServerPlayer player) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        removeAllAllocatedPerks(progress, player);
+        sync(player);
+        return true;
+    }
+
+    private static void removeAllAllocatedPerks(PlayerProgress progress, ServerPlayer player) {
+        PlayerPerkData perkData = progress.getPerkData();
+        ArrayList<AbstractPerk> allocatedPerks = new ArrayList<AbstractPerk>(perkData.getAllocatedPerks(PerkAllocationType.UNLOCKED));
+        ArrayList<AbstractPerk> syncRemovable = new ArrayList<AbstractPerk>();
+        for (AbstractPerk perk : allocatedPerks) {
+            if (!doRemovePerk(progress, player, LogicalSide.SERVER, perk, PlayerPerkAllocation.unlock(), false)) continue;
+            syncRemovable.add(perk);
+        }
+        List<ResourceLocation> removals = syncRemovable.stream().map(AbstractPerk::getRegistryName).collect(Collectors.toList());
+        PacketChannel.sendToPlayer(PktSyncPerkActivity.remove(removals), player);
+    }
+
+    private static boolean doRemovePerk(PlayerProgress progress, ServerPlayer player, LogicalSide side, AbstractPerk perk, PlayerPerkAllocation allocation, boolean sync) {
+        CompoundTag data;
+        PlayerPerkData perkData = progress.getPerkData();
+        if (perkData.hasPerkAllocation(perk, allocation.getType()) && (data = perkData.getData(perk)) != null) {
+            PerkRemovalResult actualResult;
+            PerkRemovalResult removeResult = perkData.removePerkAllocation(perk, allocation, true);
+            if (removeResult.isFailure()) {
+                return false;
+            }
+            if (removeResult.removesPerk()) {
+                PerkEffectHelper.modifySource(player, side, perk, PerkEffectHelper.Action.REMOVE);
+            }
+            if (removeResult.removesAllocationType()) {
+                perk.onRemovePerkServer(player, allocation.getType(), progress, data);
+            }
+            if ((actualResult = perkData.removePerkAllocation(perk, allocation, false)).removesPerk() && sync) {
+                PacketChannel.sendToPlayer(PktSyncModifierSource.remove(perk), player);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean doApplyPerk(PlayerProgress progress, PlayerPerkData perkData, ServerPlayer player, AbstractPerk perk, PlayerPerkAllocation allocation) {
+        if (!perkData.applyPerkAllocation(perk, allocation, true)) {
+            return false;
+        }
+        if (perkData.hasPerkAllocation(perk)) {
+            if (!perkData.hasPerkAllocation(perk, allocation.getType())) {
+                CompoundTag data = perkData.getData(perk);
+                perk.onUnlockPerkServer(player, allocation.getType(), progress, data);
+            }
+            return perkData.applyPerkAllocation(perk, allocation, false);
+        }
+        CompoundTag data = new CompoundTag();
+        perk.onUnlockPerkServer(player, allocation.getType(), progress, data);
+        perkData.applyPerkAllocation(perk, allocation, false);
+        perkData.updatePerkData(perk, data);
+        PerkEffectHelper.modifySource(player, LogicalSide.SERVER, perk, PerkEffectHelper.Action.ADD);
+        PacketChannel.sendToPlayer(PktSyncModifierSource.add(perk), player);
+        return true;
+    }
+
+    public static boolean togglePerkAbilities(ServerPlayer player) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        progress.setUsePerkAbilities(!progress.doPerkAbilities());
+        sync(player);
+        return true;
+    }
+
+    public static boolean setExp(ServerPlayer player, long exp) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        progress.getPerkData().setExp(exp);
+        AstralAdvancementTriggers.PERK_LEVEL.trigger(player);
+        sync(player);
+        return true;
+    }
+
+    public static boolean modifyExp(ServerPlayer player, double exp) {
+        PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+        if (!progress.isValid()) {
+            return false;
+        }
+        progress.getPerkData().modifyExp(exp, player);
+        AstralAdvancementTriggers.PERK_LEVEL.trigger(player);
         sync(player);
         return true;
     }
@@ -180,14 +429,12 @@ public final class ResearchManager {
     public static void wipeProgress(@Nonnull ServerPlayer player) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
         if (progress == null) return;
-        hellfirepvp.astralsorcery.common.perk.effect.PerkAttributeHelper.removeAllVanillaModifiers(player);
+        resetPerks(player);
         progress.setTierReached(ProgressionTier.DISCOVERY);
         progress.setAttunedConstellation(null);
         progress.setOnceAttuned(false);
         progress.clearDiscoveredConstellations();
-        progress.clearAllocatedPerks();
-        progress.setPerkExp(0);
-        progress.setPerkPoints(0);
+        progress.getPerkData().clear();
         progress.setUnlockedResearch(java.util.Collections.emptyList());
         progress.forceGainResearch(ResearchProgression.DISCOVERY);
         sync(player);

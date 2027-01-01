@@ -8,20 +8,21 @@
 package hellfirepvp.astralsorcery.common.cmd;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandConstellation;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandMaximizeAll;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandProgress;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandSerialize;
+import hellfirepvp.astralsorcery.common.data.research.PlayerPerkData;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPlayerProgress;
-import hellfirepvp.astralsorcery.common.perk.PerkLevelManager;
+import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 
@@ -53,7 +55,7 @@ public class CommandAstralSorcery {
                 .then(buildProgress())
                 .then(buildReset())
                 .then(buildAttune())
-                .then(buildPerkExp())
+                .then(buildExp())
                 .then(buildNetwork())
                 .then(CommandConstellation.register())
                 .then(CommandMaximizeAll.register())
@@ -77,9 +79,9 @@ public class CommandAstralSorcery {
                         return 0;
                     }
 
-                    int level = PerkLevelManager.getLevelFromExp(progress.getPerkExp());
-                    int totalPoints = PerkLevelManager.getPerkPointsForLevel(level);
-                    int spent = progress.getAllocatedPerks().size();
+                    PlayerPerkData perkData = progress.getPerkData();
+                    int level = perkData.getPerkLevel(player, LogicalSide.SERVER);
+                    int available = perkData.getAvailablePerkPoints(player, LogicalSide.SERVER);
                     ResourceLocation attunement = progress.getAttunedConstellation();
 
                     ctx.getSource().sendSuccess(() -> Component.literal(
@@ -89,9 +91,9 @@ public class CommandAstralSorcery {
                     ctx.getSource().sendSuccess(() -> Component.literal(
                             "Constellation: " + (attunement != null ? attunement.toString() : "none")), false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "Perk Level: " + level + " (exp: " + progress.getPerkExp() + ")"), false);
+                            "Perk Level: " + level + " (exp: " + (long) perkData.getPerkExp() + ")"), false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "Perk Points: " + spent + "/" + totalPoints + " allocated"), false);
+                            "Perk Points: " + available + " available"), false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
                             "Constellations discovered: " + progress.getDiscoveredConstellations().size()),
                             false);
@@ -140,34 +142,25 @@ public class CommandAstralSorcery {
         return 1;
     }
 
-    // ---- /astralsorcery perkexp <amount> [player] ----
+    // ---- /astralsorcery exp <player> <exp> ----
 
     @Nonnull
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildPerkExp() {
-        return Commands.literal("perkexp")
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildExp() {
+        return Commands.literal("exp")
                 .requires(src -> src.hasPermission(2))
-                .then(Commands.argument("amount", IntegerArgumentType.integer(0))
-                        .executes(ctx -> doPerkExp(ctx.getSource(),
-                                ctx.getSource().getPlayerOrException(),
-                                IntegerArgumentType.getInteger(ctx, "amount")))
-                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
-                                .executes(ctx -> doPerkExp(ctx.getSource(),
-                                        net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"),
-                                        IntegerArgumentType.getInteger(ctx, "amount")))));
+                .then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("exp", LongArgumentType.longArg(0))
+                                .executes(ctx -> doExp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
+                                        LongArgumentType.getLong(ctx, "exp")))));
     }
 
-    private static int doPerkExp(CommandSourceStack src, ServerPlayer target, int amount) {
-        PlayerProgress progress = PlayerProgressHelper.getProgress(target);
-        if (progress == null) {
-            src.sendFailure(Component.literal("No progress data found."));
+    private static int doExp(CommandSourceStack src, ServerPlayer target, long exp) {
+        if (!ResearchManager.setExp(target, exp)) {
+            src.sendFailure(Component.literal("Failed! Player specified doesn't seem to have a research progress!"));
             return 0;
         }
-        long newExp = progress.getPerkExp() + amount;
-        progress.setPerkExp(newExp);
-        int newLevel = PerkLevelManager.getLevelFromExp(newExp);
-        PacketChannel.sendToPlayer(new PktSyncPlayerProgress(progress), target);
-        src.sendSuccess(() -> Component.literal("Added " + amount + " perk exp to " + target.getGameProfile().getName()
-                + ". Now level " + newLevel + " (total: " + newExp + ")"), true);
+        src.sendSuccess(() -> Component.literal("Success! Player exp has been set to " + exp)
+                .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
 

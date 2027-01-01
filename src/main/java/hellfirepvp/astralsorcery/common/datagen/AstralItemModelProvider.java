@@ -33,7 +33,6 @@ public class AstralItemModelProvider extends ItemModelProvider {
         simpleItem("infused_glass");
         simpleItem("resonating_gem");
         simpleItem("formation_stone");
-        simpleItem("shifting_stone");
 
         // Perk gems
         simpleItem("perk_gem_day");

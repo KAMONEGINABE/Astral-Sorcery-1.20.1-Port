@@ -15,9 +15,12 @@
         "MixinLivingEntity",
         "MixinServerGamePacketListener",
         "MixinWorld",
+        "accessor.CombatTrackerAccessor",
         "accessor.FloatingTicksAccessor",
+        "accessor.MobEffectInstanceAccessor",
         "accessor.ServerItemCooldownsAccessor",
-        "accessor.LevelSkyDarkenAccessor"
+        "accessor.LevelSkyDarkenAccessor",
+        "accessor.ThrownTridentAccessor"
     ],
     "client": [
         "client.MixinClientWorld"

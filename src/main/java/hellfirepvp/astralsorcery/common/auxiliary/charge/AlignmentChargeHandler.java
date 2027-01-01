@@ -7,16 +7,15 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.auxiliary.charge;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.event.AttributeEvent;
 import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
-import hellfirepvp.astralsorcery.common.perk.PerkTree;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightCharge;
-import hellfirepvp.astralsorcery.common.perk.effect.PerkAttributeHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
+import hellfirepvp.astralsorcery.common.perk.node.key.KeyChargeBalancing;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -27,7 +26,6 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -56,10 +54,25 @@ public class AlignmentChargeHandler {
     private static final Map<LogicalSide, Map<UUID, Float>> currentCharge = new HashMap<>();
 
     // Cached once after registry freeze; avoids a PerkTree map lookup every tick per player.
-    @Nullable
-    private static AbstractPerk cachedChargeBalancingPerk = null;
 
     private AlignmentChargeHandler() {}
+
+    public void updateMaximum(Player player, LogicalSide side) {
+        float cap = PerkAttributeHelper.getOrCreateMap(player, side).modifyValue(player,
+                ResearchHelper.getProgress(player, side), PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_MAXIMUM,
+                MAX_CHARGE);
+        cap = Math.max(0F, AttributeEvent.postProcessModded(player,
+                PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_MAXIMUM, cap));
+        maximumCharge.computeIfAbsent(side, s -> new HashMap<>()).put(player.getUUID(), cap);
+        if (getCurrentCharge(player, side) > cap) {
+            currentCharge.computeIfAbsent(side, s -> new HashMap<>()).put(player.getUUID(), cap);
+        }
+    }
+
+    public void receiveCharge(Player player, float charge, float maximum) {
+        maximumCharge.computeIfAbsent(LogicalSide.CLIENT, s -> new HashMap<>()).put(player.getUUID(), maximum);
+        currentCharge.computeIfAbsent(LogicalSide.CLIENT, s -> new HashMap<>()).put(player.getUUID(), charge);
+    }
 
     // ---- Query ----
 
@@ -123,66 +136,32 @@ public class AlignmentChargeHandler {
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
 
-        Player player = event.player;
-        LogicalSide side = event.side;
-
-        // Recompute perk-modified max charge every 100 ticks on server
-        if (side == LogicalSide.SERVER && player.tickCount % 100 == 0) {
-            PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-            if (progress != null && !progress.getAllocatedPerks().isEmpty()) {
-                float modifiedMax = (float) PerkAttributeHelper.computeValue(
-                        player, progress.getAllocatedPerks(),
-                        PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_MAX.getKey(),
-                        MAX_CHARGE);
-                maximumCharge.computeIfAbsent(side, s -> new java.util.HashMap<>())
-                        .put(player.getUUID(), Math.max(modifiedMax, 1F));
-            }
-        }
-
+        if (!(event.player instanceof ServerPlayer player)) return;
+        LogicalSide side = LogicalSide.SERVER;
         float current = getCurrentCharge(player, side);
         float max = getMaximumCharge(player, side);
         if (current >= max) return;
 
         Level level = player.level();
-        float regenPerTick = max / (6F * 20F);
-
-        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, player.blockPosition().getX(), player.blockPosition().getZ());
+        PlayerProgress progress = ResearchHelper.getProgress(player, side);
+        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, player.blockPosition().getX(),
+                player.blockPosition().getZ());
         boolean underground = surfaceY > player.blockPosition().getY() + 1;
-
         float dayMultiplier = underground ? 0.85F : 0.3F + 0.7F * DayTimeHelper.getCurrentDaytimeDistribution(level);
         float caveMultiplier = underground ? 0.25F : 1F;
-
-        regenPerTick *= dayMultiplier;
-        regenPerTick *= caveMultiplier;
-
-        // Apply perk regen multiplier after environment scaling
-        if (side == LogicalSide.SERVER) {
-            PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-            if (progress != null && !progress.getAllocatedPerks().isEmpty()) {
-                regenPerTick = (float) PerkAttributeHelper.computeValue(
-                        player, progress.getAllocatedPerks(),
-                        PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_REGEN.getKey(),
-                        regenPerTick);
-                regenPerTick = Math.max(regenPerTick, 0F);
-
-                // KeyChargeBalancing: +25% regen — resolved once and cached.
-                if (cachedChargeBalancingPerk == null) {
-                    cachedChargeBalancingPerk = PerkTree.getPerk(AstralSorcery.key("key_charge_balancing"));
-                }
-                if (cachedChargeBalancingPerk != null && progress.hasPerkAllocated(cachedChargeBalancingPerk)) {
-                    regenPerTick *= 1.25F;
-                }
-            }
+        if (progress.getPerkData().hasPerkEffect(perk -> perk instanceof KeyChargeBalancing)) {
+            dayMultiplier = 0.6F + dayMultiplier * 0.4F;
+            caveMultiplier = 0.6F + caveMultiplier * 0.4F;
         }
+        float regenPerTick = max / 120F * dayMultiplier * caveMultiplier;
+        regenPerTick = PerkAttributeHelper.getOrCreateMap(player, side).modifyValue(player, progress,
+                PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_REGENERATION, regenPerTick);
+        regenPerTick = AttributeEvent.postProcessModded(player,
+                PerkAttributeTypesAS.ATTR_TYPE_ALIGNMENT_CHARGE_REGENERATION, regenPerTick);
 
         current = Math.min(current + regenPerTick, max);
         currentCharge.computeIfAbsent(side, s -> new HashMap<>()).put(player.getUUID(), current);
-
-        if (side == LogicalSide.SERVER && player instanceof ServerPlayer serverPlayer
-                && player.tickCount % 20 == 0) {
-            PacketChannel.sendToPlayer(
-                    new PktSyncStarlightCharge(current, max, regenPerTick > 0 && current < max),
-                    serverPlayer);
-        }
+        PacketChannel.sendToPlayer(new PktSyncStarlightCharge(current, max, regenPerTick > 0 && current < max),
+                player);
     }
 }

@@ -7,6 +7,14 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.event;
 
+import net.minecraftforge.fml.LogicalSide;
+import hellfirepvp.astralsorcery.common.perk.source.ModifierManager;
+import hellfirepvp.astralsorcery.common.perk.PerkLevelManager;
+import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
+import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkTree;
+import hellfirepvp.astralsorcery.common.perk.PerkEffectHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import hellfirepvp.astralsorcery.client.effect.EffectManager;
 import hellfirepvp.astralsorcery.client.input.KeyBindingsAS;
@@ -65,11 +73,18 @@ public class ClientRenderEventHandler {
         hellfirepvp.astralsorcery.client.effect.AttunementCameraEffect.INSTANCE.tick();
     }
 
-    /** The next world has another seed, and with it another sky. */
+    /** The next world has another seed, and with it another sky, and maybe other perks. */
     @SubscribeEvent
     public void onLogout(@Nonnull ClientPlayerNetworkEvent.LoggingOut event) {
         WorldSeedCache.clearClient();
         SkyHandler.getInstance().clientClearCache();
+        PerkEffectHelper.clientClearAllPerks();
+        PerkTree.PERK_TREE.clearCache(LogicalSide.CLIENT);
+        PerkAttributeHelper.clearClient();
+        PerkAttributeType.clearCache(LogicalSide.CLIENT);
+        PerkCooldownHelper.clearCache(LogicalSide.CLIENT);
+        PerkLevelManager.clearCache(LogicalSide.CLIENT);
+        ModifierManager.clearClientCache();
     }
 
     @SubscribeEvent

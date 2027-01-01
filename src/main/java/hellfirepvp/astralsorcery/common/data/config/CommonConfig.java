@@ -7,6 +7,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.data.config;
 
+import hellfirepvp.astralsorcery.common.registry.RegistryPerks;
 import hellfirepvp.astralsorcery.common.auxiliary.TileAcceleration;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
 import hellfirepvp.astralsorcery.common.util.log.LogCategory;
@@ -75,15 +76,6 @@ public final class CommonConfig {
     /** Maximum perk level a player can reach. */
     public final ForgeConfigSpec.IntValue maxPerkLevel;
 
-    /** XP multiplier for perk leveling (1.0 = normal, 2.0 = double speed). */
-    public final ForgeConfigSpec.DoubleValue perkExpMultiplier;
-
-    /** Global perk effect multiplier (scales all perk bonuses). */
-    public final ForgeConfigSpec.DoubleValue perkEffectMultiplier;
-
-    /** Whether perks work in all dimensions or only the overworld. */
-    public final ForgeConfigSpec.BooleanValue perksWorkInAllDimensions;
-
     // ========================================================================
     // Rituals
     // ========================================================================
@@ -93,7 +85,6 @@ public final class CommonConfig {
 
     /** Block entities that the mod never speeds up. */
     public final ForgeConfigSpec.ConfigValue<List<? extends String>> tileAccelerationBlacklist;
-    public final ForgeConfigSpec.IntValue miningSizeChargeCost;
     public final ForgeConfigSpec.IntValue flareAmbientSpawnChance;
     public final ForgeConfigSpec.BooleanValue flareAttackBats;
     public final ForgeConfigSpec.BooleanValue flareAttackPhantoms;
@@ -213,19 +204,7 @@ public final class CommonConfig {
         maxPerkLevel = builder
                 .comment("Maximum level a player can reach in the perk system")
                 .defineInRange("maxLevel", 40, 10, 100);
-        perkExpMultiplier = builder
-                .comment("XP gain multiplier for perk leveling")
-                .defineInRange("expMultiplier", 1.0, 0.1, 10.0);
-        perkEffectMultiplier = builder
-                .comment("Global scaling factor for all perk attribute bonuses")
-                .defineInRange("effectMultiplier", 1.0, 0.1, 5.0);
-        perksWorkInAllDimensions = builder
-                .comment("Whether perks apply in all dimensions (false = overworld only)")
-                .define("allDimensions", true);
-        miningSizeChargeCost = builder
-                .comment("Alignment charge used for every block that is mined in addition to the one that was mined "
-                        + "by the player")
-                .defineInRange("miningSizeChargeCost", 2, 1, 500);
+        RegistryPerks.initConfig(entry -> entry.accept(builder));
         builder.pop();
 
         // --- Flares ---

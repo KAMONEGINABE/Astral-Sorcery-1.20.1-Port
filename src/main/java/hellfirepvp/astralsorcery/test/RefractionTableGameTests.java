@@ -76,7 +76,7 @@ public class RefractionTableGameTests {
         helper.assertTrue(sword.getEnchantmentLevel(Enchantments.SHARPNESS) >= 3, "Discidia");
         helper.assertTrue(sword.getEnchantmentLevel(Enchantments.MENDING) == 1, "Aevitas");
         helper.assertTrue(sword.getEnchantmentLevel(Enchantments.MOB_LOOTING) >= 3, "Horologium");
-        helper.assertTrue(DynamicModifierHelper.getStaticModifiers(sword).size() == 2, "Attack damage and life steal");
+        helper.assertTrue(DynamicModifierHelper.getStaticModifiers(sword).size() == 3, "Attack damage, life leech and cooldown");
         helper.assertFalse(map.canAffect(new ItemStack(Items.STICK)), "Does nothing for sticks");
 
         ItemStack book = map.applyEffects(new ItemStack(Items.BOOK));

@@ -33,8 +33,7 @@ import hellfirepvp.astralsorcery.common.event.EventHandlerInteract;
 import hellfirepvp.astralsorcery.common.event.EventHandlerMantleTick;
 import hellfirepvp.astralsorcery.common.event.EventHandlerMining;
 import hellfirepvp.astralsorcery.common.event.EventHandlerMisc;
-import hellfirepvp.astralsorcery.common.event.EventHandlerPerkCombat;
-import hellfirepvp.astralsorcery.common.event.EventHandlerPerkEffects;
+import hellfirepvp.astralsorcery.common.event.EventHandlerPerks;
 import hellfirepvp.astralsorcery.common.event.EventHandlerServerTick;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperDamageCancelling;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperInvulnerability;
@@ -58,19 +57,25 @@ import hellfirepvp.astralsorcery.common.lib.IngredientSerializersAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.LootAS;
 import hellfirepvp.astralsorcery.common.lib.MenuTypesAS;
-import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
-import hellfirepvp.astralsorcery.common.lib.PerkCustomModifiersAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeSerializersAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.loot.GlobalLootModifierAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.perk.PerkTreeData;
-import hellfirepvp.astralsorcery.common.perk.effect.PerkEffectHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter;
+import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
+import hellfirepvp.astralsorcery.common.perk.data.PerkTypeHandler;
+import hellfirepvp.astralsorcery.common.perk.source.ModifierManager;
+import hellfirepvp.astralsorcery.common.perk.tick.PerkTickHelper;
+import hellfirepvp.astralsorcery.common.registry.RegistryPerkAttributeReaders;
+import hellfirepvp.astralsorcery.common.registry.RegistryPerkAttributeTypes;
+import hellfirepvp.astralsorcery.common.registry.RegistryPerkConverters;
+import hellfirepvp.astralsorcery.common.registry.RegistryPerkCustomModifiers;
 import hellfirepvp.astralsorcery.common.registry.RegistryResearch;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkRegistry;
 import hellfirepvp.astralsorcery.common.util.BlockDropCaptureAssist;
 import hellfirepvp.astralsorcery.common.util.collision.CollisionManager;
+import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
 import hellfirepvp.astralsorcery.common.world.WorldGenerationAS;
 import hellfirepvp.astralsorcery.common.world.structure.StructureTypesAS;
 import net.minecraft.world.level.GameRules;
@@ -146,8 +151,9 @@ public class CommonProxy {
         // Starlight network tick + player sync events
         forgeBus.register(new StarlightNetworkRegistry());
 
-        // Perk effect tick + attribute modifier events
-        forgeBus.register(new PerkEffectHelper());
+        // Loads the perk tree, and applies the perks of players
+        forgeBus.register(new EventHandlerPerks());
+        PerkAttributeLimiter.attachListeners(forgeBus);
 
         // Mob effect event hooks (EffectCheatDeath death cancel, EffectDropModifier loot)
         forgeBus.register(new EventHandlerEffects());
@@ -158,13 +164,7 @@ public class CommonProxy {
         // Celestial events (shooting stars, starlight distribution)
         forgeBus.register(new EventHandlerCelestial());
 
-        // Perk combat effects (damage, crit, life steal, elemental resist)
-        forgeBus.register(new EventHandlerPerkCombat());
-
-        // Perk gameplay effects (knockback cancel, rampage, magnet drops, tree fell, etc.)
-        forgeBus.register(new EventHandlerPerkEffects());
-
-        // Mining perk effects (break speed, auto-smelt, exp bonus)
+        // Drops smelted by the Scorching Heat enchantment
         forgeBus.register(new EventHandlerMining());
 
         // Server tick handling (transmutation decay, starlight network per-dim tick)
@@ -209,6 +209,10 @@ public class CommonProxy {
         EventHelperSpawnDeny.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
         EventHelperTemporaryFlight.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
         PlayerAffectionFlags.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER);
+        PerkCooldownHelper.attachTickListeners(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
+        EventHandlerServerTick.SERVER_TICK_MANAGER.register(ModifierManager.INSTANCE);
+        EventHandlerServerTick.SERVER_TICK_MANAGER.register(PerkTickHelper.INSTANCE);
+        EventHandlerServerTick.SERVER_TICK_MANAGER.register(ServerScheduler.INSTANCE);
         CollisionManager.init();
     }
 
@@ -229,16 +233,19 @@ public class CommonProxy {
             net.minecraftforge.common.crafting.CraftingHelper.register(
                     hellfirepvp.astralsorcery.AstralSorcery.key("fluid"),
                     IngredientSerializersAS.FLUID_SERIALIZER);
-            PerkAttributeTypesAS.init();
-            PerkCustomModifiersAS.init();
             ConstellationsAS.init();
+            PerkTypeHandler.init();
+            ModifierManager.init();
+            RegistryPerkAttributeTypes.init();
+            RegistryPerkConverters.init();
+            RegistryPerkCustomModifiers.init();
+            RegistryPerkAttributeReaders.init();
             CrystalPropertiesAS.init();
             EngravingEffectsAS.init();
             ConstellationEffectRegistry.init();
             MantleEffectRegistry.init();
             AstralAdvancementTriggers.init();
             RegistryResearch.init();
-            PerkTreeData.buildTree();
             LiquidStarlightCraftingRegistry.INSTANCE.init();
             AttunementCraftingRegistry.INSTANCE.init();
             WorldMeltableRegistry.INSTANCE.init();

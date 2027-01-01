@@ -1,165 +1,77 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter;
-import hellfirepvp.astralsorcery.common.perk.type.AttributeTypeRegistry;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraftforge.common.ForgeMod;
+import net.minecraft.resources.ResourceLocation;
 
-/**
- * Registry constants for all built-in perk attribute types.
- *
- * <p>Types that map to vanilla {@link Attributes} are applied directly
- * to the player's attribute instances. Custom types (crit chance,
- * starlight collection, etc.) are queried programmatically by the
- * perk effect system.</p>
- *
- * <p>Call {@link #init()} during common setup to register all types.</p>
- */
-public final class PerkAttributeTypesAS {
-
-    private PerkAttributeTypesAS() {}
-
-    // ---- Vanilla-backed attribute types ----
-
+public class PerkAttributeTypesAS {
+    public static final ResourceLocation KEY_ATTR_TYPE_MELEE_DAMAGE = AstralSorcery.key("meleeattackdamage");
+    public static final ResourceLocation KEY_ATTR_TYPE_PROJ_DAMAGE = AstralSorcery.key("projectileattackdamage");
+    public static final ResourceLocation KEY_ATTR_TYPE_PROJ_SPEED = AstralSorcery.key("projectilespeed");
+    public static final ResourceLocation KEY_ATTR_TYPE_HEALTH = AstralSorcery.key("maxhealth");
+    public static final ResourceLocation KEY_ATTR_TYPE_MOVESPEED = AstralSorcery.key("movespeed");
+    public static final ResourceLocation KEY_ATTR_TYPE_SWIMSPEED = AstralSorcery.key("swimspeed");
+    public static final ResourceLocation KEY_ATTR_TYPE_ARMOR = AstralSorcery.key("armor");
+    public static final ResourceLocation KEY_ATTR_TYPE_ARMOR_TOUGHNESS = AstralSorcery.key("armortoughness");
+    public static final ResourceLocation KEY_ATTR_TYPE_ATTACK_SPEED = AstralSorcery.key("attackspeed");
+    public static final ResourceLocation KEY_ATTR_TYPE_REACH = AstralSorcery.key("reach");
+    public static final ResourceLocation KEY_ATTR_TYPE_LUCK = AstralSorcery.key("luck");
+    public static final ResourceLocation KEY_ATTR_TYPE_LIFE_RECOVERY = AstralSorcery.key("liferecovery");
+    public static final ResourceLocation KEY_ATTR_TYPE_POTION_DURATION = AstralSorcery.key("potionduration");
+    public static final ResourceLocation KEY_ATTR_TYPE_BLEED_DURATION = AstralSorcery.key("bleedduration");
+    public static final ResourceLocation KEY_ATTR_TYPE_BLEED_STACKS = AstralSorcery.key("bleedamount");
+    public static final ResourceLocation KEY_ATTR_TYPE_BLEED_CHANCE = AstralSorcery.key("bleedchance");
+    public static final ResourceLocation KEY_ATTR_TYPE_RAMPAGE_DURATION = AstralSorcery.key("rampageduration");
+    public static final ResourceLocation KEY_ATTR_TYPE_ATTACK_LIFE_LEECH = AstralSorcery.key("lifeleech");
+    public static final ResourceLocation KEY_ATTR_TYPE_ALIGNMENT_CHARGE_REGENERATION = AstralSorcery.key("chargeregeneration");
+    public static final ResourceLocation KEY_ATTR_TYPE_ALIGNMENT_CHARGE_MAXIMUM = AstralSorcery.key("chargecap");
+    public static final ResourceLocation KEY_ATTR_TYPE_MINING_SIZE = AstralSorcery.key("miningsize");
+    public static final ResourceLocation KEY_ATTR_TYPE_ARC_CHAINS = AstralSorcery.key("archops");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_PERK_EFFECT = AstralSorcery.key("perkeffect");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_HARVEST_SPEED = AstralSorcery.key("harvestspeed");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_CRIT_CHANCE = AstralSorcery.key("critchance");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_CRIT_MULTIPLIER = AstralSorcery.key("critmulti");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_ALL_ELEMENTAL_RESIST = AstralSorcery.key("allres");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_PERK_EXP = AstralSorcery.key("expgain");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_DODGE = AstralSorcery.key("dodge");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_THORNS = AstralSorcery.key("thorns");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_THORNS_RANGED = AstralSorcery.key("rangedthorns");
+    public static final ResourceLocation KEY_ATTR_TYPE_INC_ENCH_EFFECT = AstralSorcery.key("dynenchantmenteffect");
+    public static final ResourceLocation KEY_ATTR_TYPE_COOLDOWN_REDUCTION = AstralSorcery.key("cooldown_reduction");
+    public static PerkAttributeType ATTR_TYPE_MELEE_DAMAGE;
+    public static PerkAttributeType ATTR_TYPE_PROJ_DAMAGE;
+    public static PerkAttributeType ATTR_TYPE_PROJ_SPEED;
+    public static PerkAttributeType ATTR_TYPE_HEALTH;
+    public static PerkAttributeType ATTR_TYPE_MOVESPEED;
+    public static PerkAttributeType ATTR_TYPE_SWIMSPEED;
     public static PerkAttributeType ATTR_TYPE_ARMOR;
     public static PerkAttributeType ATTR_TYPE_ARMOR_TOUGHNESS;
-    public static PerkAttributeType ATTR_TYPE_ATTACK_DAMAGE;
     public static PerkAttributeType ATTR_TYPE_ATTACK_SPEED;
-    public static PerkAttributeType ATTR_TYPE_MAX_HEALTH;
-    public static PerkAttributeType ATTR_TYPE_MOVEMENT_SPEED;
-    public static PerkAttributeType ATTR_TYPE_KNOCKBACK_RESIST;
-
-    // ---- Custom attribute types (no vanilla backing) ----
-
     public static PerkAttributeType ATTR_TYPE_REACH;
-    public static PerkAttributeType ATTR_TYPE_CRIT_CHANCE;
-    public static PerkAttributeType ATTR_TYPE_CRIT_MULTIPLIER;
-    public static PerkAttributeType ATTR_TYPE_ALL_ELEMENTAL_RESIST;
-    public static PerkAttributeType ATTR_TYPE_MINING_SPEED;
-    public static PerkAttributeType ATTR_TYPE_EXPERIENCE;
-    public static PerkAttributeType ATTR_TYPE_LIFE_STEAL;
-    public static PerkAttributeType ATTR_TYPE_STARLIGHT_COLLECTION;
-    public static PerkAttributeType ATTR_TYPE_PERK_EFFECT;
+    public static PerkAttributeType ATTR_TYPE_LUCK;
+    public static PerkAttributeType ATTR_TYPE_LIFE_RECOVERY;
+    public static PerkAttributeType ATTR_TYPE_POTION_DURATION;
+    public static PerkAttributeType ATTR_TYPE_BLEED_DURATION;
+    public static PerkAttributeType ATTR_TYPE_BLEED_STACKS;
+    public static PerkAttributeType ATTR_TYPE_BLEED_CHANCE;
+    public static PerkAttributeType ATTR_TYPE_RAMPAGE_DURATION;
+    public static PerkAttributeType ATTR_TYPE_ATTACK_LIFE_LEECH;
+    public static PerkAttributeType ATTR_TYPE_ALIGNMENT_CHARGE_REGENERATION;
+    public static PerkAttributeType ATTR_TYPE_ALIGNMENT_CHARGE_MAXIMUM;
+    public static PerkAttributeType ATTR_TYPE_MINING_SIZE;
+    public static PerkAttributeType ATTR_TYPE_ARC_CHAINS;
+    public static PerkAttributeType ATTR_TYPE_INC_PERK_EFFECT;
+    public static PerkAttributeType ATTR_TYPE_INC_HARVEST_SPEED;
+    public static PerkAttributeType ATTR_TYPE_INC_CRIT_CHANCE;
+    public static PerkAttributeType ATTR_TYPE_INC_CRIT_MULTIPLIER;
+    public static PerkAttributeType ATTR_TYPE_INC_ALL_ELEMENTAL_RESIST;
+    public static PerkAttributeType ATTR_TYPE_INC_PERK_EXP;
+    public static PerkAttributeType ATTR_TYPE_INC_DODGE;
+    public static PerkAttributeType ATTR_TYPE_INC_THORNS;
+    public static PerkAttributeType ATTR_TYPE_INC_THORNS_RANGED;
+    public static PerkAttributeType ATTR_TYPE_INC_ENCH_EFFECT;
+    public static PerkAttributeType ATTR_TYPE_COOLDOWN_REDUCTION;
 
-    // ---- Alignment charge types ----
-
-    public static PerkAttributeType ATTR_TYPE_ALIGNMENT_CHARGE_MAX;
-    public static PerkAttributeType ATTR_TYPE_ALIGNMENT_CHARGE_REGEN;
-
-    /**
-     * Registers all built-in perk attribute types.
-     * Must be called once during common mod initialization.
-     */
-    public static void init() {
-        // Vanilla-backed types
-        ATTR_TYPE_ARMOR = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.armor"),
-                        () -> Attributes.ARMOR,
-                        false));
-
-        ATTR_TYPE_ARMOR_TOUGHNESS = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.armor_toughness"),
-                        () -> Attributes.ARMOR_TOUGHNESS,
-                        false));
-
-        ATTR_TYPE_ATTACK_DAMAGE = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.attack_damage"),
-                        () -> Attributes.ATTACK_DAMAGE,
-                        false));
-
-        ATTR_TYPE_ATTACK_SPEED = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.attack_speed"),
-                        () -> Attributes.ATTACK_SPEED,
-                        false));
-
-        ATTR_TYPE_MAX_HEALTH = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.max_health"),
-                        () -> Attributes.MAX_HEALTH,
-                        false));
-
-        ATTR_TYPE_MOVEMENT_SPEED = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.movement_speed"),
-                        () -> Attributes.MOVEMENT_SPEED,
-                        true));
-
-        ATTR_TYPE_KNOCKBACK_RESIST = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.knockback_resistance"),
-                        () -> Attributes.KNOCKBACK_RESISTANCE,
-                        false));
-
-        // Reach extends entity and block interaction range via Forge's reach attributes
-        ATTR_TYPE_REACH = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.reach"),
-                        () -> ForgeMod.ENTITY_REACH.get(),
-                        false));
-
-        ATTR_TYPE_CRIT_CHANCE = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.crit_chance")));
-
-        ATTR_TYPE_CRIT_MULTIPLIER = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.crit_multiplier")));
-
-        ATTR_TYPE_ALL_ELEMENTAL_RESIST = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.all_elemental_resist")));
-
-        ATTR_TYPE_MINING_SPEED = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.mining_speed")));
-
-        ATTR_TYPE_EXPERIENCE = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.experience")));
-
-        ATTR_TYPE_LIFE_STEAL = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.life_steal")));
-
-        ATTR_TYPE_STARLIGHT_COLLECTION = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.starlight_collection")));
-
-        ATTR_TYPE_PERK_EFFECT = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.perk_effect")));
-
-        ATTR_TYPE_ALIGNMENT_CHARGE_MAX = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.alignment_charge_max")));
-
-        ATTR_TYPE_ALIGNMENT_CHARGE_REGEN = AttributeTypeRegistry.register(
-                new PerkAttributeType(
-                        AstralSorcery.key("perk.attr.alignment_charge_regen")));
-
-        // Register value caps for dangerous custom attributes
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_CRIT_CHANCE.getKey(),             0.0, 0.75);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_CRIT_MULTIPLIER.getKey(),         1.0, 4.0);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_ALL_ELEMENTAL_RESIST.getKey(),    0.0, 0.60);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_LIFE_STEAL.getKey(),              0.0, 0.20);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_MINING_SPEED.getKey(),            0.0, 5.0);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_EXPERIENCE.getKey(),              0.0, 3.0);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_STARLIGHT_COLLECTION.getKey(),    0.0, 3.0);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_PERK_EFFECT.getKey(),             0.1, 3.0);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_ALIGNMENT_CHARGE_MAX.getKey(),    0.0, 10.0);
-        PerkAttributeLimiter.registerLimit(ATTR_TYPE_ALIGNMENT_CHARGE_REGEN.getKey(), 0.0, 5.0);
+    private PerkAttributeTypesAS() {
     }
 }

@@ -1,138 +1,100 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk;
 
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.util.SidedReference;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
 
-/**
- * Manages perk level calculations from experience points.
- * Each level grants one perk point for allocation in the tree.
- *
- * <p>Leveling curve: quadratic with a linear component.
- * {@code expForLevel(n) = BASE * n^2 + LINEAR * n}</p>
- *
- * <p>The maximum level caps the number of allocatable perk points,
- * preventing unlimited power scaling.</p>
- */
-public final class PerkLevelManager {
+public class PerkLevelManager {
+    private static final SidedReference<LevelData> LEVEL_DATA = new SidedReference<>();
 
-    private PerkLevelManager() {}
+    private PerkLevelManager() {
+    }
 
-    /** Base quadratic coefficient for XP curve. */
-    private static final long BASE_EXP = 150L;
+    public static void clearCache(LogicalSide side) {
+        LEVEL_DATA.setData(side, null);
+    }
 
-    /** Linear coefficient for XP curve. */
-    private static final long LINEAR_EXP = 100L;
+    @OnlyIn(Dist.CLIENT)
+    public static void receiveLevelCap(int maxLevel) {
+        LEVEL_DATA.setData(LogicalSide.CLIENT, new LevelData(maxLevel));
+    }
 
-    /** Starting perk points granted at level 0 (before any XP). */
-    private static final int STARTING_POINTS = 1;
+    public static void loadPerkLevels() {
+        LEVEL_DATA.setData(LogicalSide.SERVER, new LevelData((Integer)CommonConfig.CONFIG.maxPerkLevel.get()));
+    }
 
-    /** Default max perk level; used as fallback when config is not yet loaded (e.g., unit tests). */
-    public static final int DEFAULT_MAX_LEVEL = 40;
+    public static int getLevel(double totalExp, Player player, LogicalSide side) {
+        return PerkLevelManager.getLevel(Mth.lfloor((double)totalExp), player, side);
+    }
 
-    /** Returns the configured maximum perk level. */
-    public static int getMaxLevel() {
-        try {
-            return CommonConfig.CONFIG.maxPerkLevel.get();
-        } catch (IllegalStateException | NullPointerException e) {
-            return DEFAULT_MAX_LEVEL;
+    private static int getLevel(long totalExp, Player player, LogicalSide side) {
+        if (totalExp <= 0L) {
+            return 1;
         }
-    }
-
-    /**
-     * Computes the total experience required to reach a given level.
-     *
-     * @param level the target level (0-based)
-     * @return total cumulative experience needed
-     */
-    public static long getTotalExpForLevel(int level) {
-        if (level <= 0) return 0;
-        level = Math.min(level, getMaxLevel());
-        long total = 0;
-        for (int i = 1; i <= level; i++) {
-            total += getExpForLevelUp(i);
-        }
-        return total;
-    }
-
-    /**
-     * Gets the experience required to advance from level (n-1) to level n.
-     *
-     * @param level the level being reached (1-based)
-     * @return experience needed for this single level-up
-     */
-    public static long getExpForLevelUp(int level) {
-        if (level <= 0) return 0;
-        return BASE_EXP * (long) level * level + LINEAR_EXP * level;
-    }
-
-    /**
-     * Computes the current level from total accumulated experience.
-     *
-     * @param totalExp the player's total perk experience
-     * @return the current level (0 to maxLevel)
-     */
-    public static int getLevelFromExp(long totalExp) {
-        if (totalExp <= 0) return 0;
-        int maxLevel = getMaxLevel();
-        int level = 0;
-        long remaining = totalExp;
-        while (level < maxLevel) {
-            long needed = getExpForLevelUp(level + 1);
-            if (remaining < needed) {
-                break;
+        int levelCap = PerkLevelManager.getLevelCap(side, player);
+        return LEVEL_DATA.getData(side).map(data -> {
+            for (int i = 1; i <= levelCap; ++i) {
+                if (totalExp >= ((LevelData)data).totalExpLevelRequired.getOrDefault(i, Long.MAX_VALUE)) continue;
+                return i;
             }
-            remaining -= needed;
-            level++;
+            return levelCap;
+        }).orElse(1);
+    }
+
+    public static long getExpForLevel(int targetLevel, Player player, LogicalSide side) {
+        if (targetLevel <= 1) {
+            return 0L;
         }
-        return level;
+        int levelCap = PerkLevelManager.getLevelCap(side, player);
+        return LEVEL_DATA.getData(side).map(data -> {
+            int level = targetLevel;
+            if (level > levelCap) {
+                level = levelCap;
+            }
+            return (Long)((LevelData)data).totalExpLevelRequired.get(level);
+        }).orElse(0L);
     }
 
-    /**
-     * Gets the experience progress toward the next level as a fraction [0, 1).
-     *
-     * @param totalExp the player's total perk experience
-     * @return fractional progress, or 1.0 if at max level
-     */
-    public static float getLevelProgress(long totalExp) {
-        int level = getLevelFromExp(totalExp);
-        if (level >= getMaxLevel()) return 1.0f;
-
-        long currentLevelExp = getTotalExpForLevel(level);
-        long nextLevelExp = getExpForLevelUp(level + 1);
-        if (nextLevelExp <= 0) return 1.0f;
-
-        return (float) (totalExp - currentLevelExp) / (float) nextLevelExp;
+    public static float getNextLevelPercent(double totalExp, Player player, LogicalSide side) {
+        int level = PerkLevelManager.getLevel(totalExp, player, side);
+        if (level >= PerkLevelManager.getLevelCap(side, player)) {
+            return 1.0f;
+        }
+        return LEVEL_DATA.getData(side).map(data -> {
+            long nextLevel = ((LevelData)data).totalExpLevelRequired.getOrDefault(level, 0L);
+            long prevLevel = ((LevelData)data).totalExpLevelRequired.getOrDefault(level - 1, 0L);
+            return Float.valueOf((float)(totalExp - (double)prevLevel) / (float)(nextLevel - prevLevel));
+        }).orElse(Float.valueOf(1.0f)).floatValue();
     }
 
-    /**
-     * Gets the total number of perk points available to a player at a given level.
-     * This is STARTING_POINTS + level (one point per level-up).
-     *
-     * @param level the player's current perk level
-     * @return total perk points earned
-     */
-    public static int getPerkPointsForLevel(int level) {
-        return STARTING_POINTS + Math.min(level, getMaxLevel());
+    public static int getLevelCap(LogicalSide side, @Nullable Player player) {
+        return LEVEL_DATA.getData(side).map(data -> ((LevelData)data).levelCap).orElse(1);
     }
 
-    /**
-     * Convenience: gets the level and available perk points from a PlayerProgress.
-     *
-     * @param progress the player's progress data
-     * @return the number of unspent perk points
-     */
-    public static int getAvailablePerkPoints(@Nonnull PlayerProgress progress) {
-        int level = getLevelFromExp(progress.getPerkExp());
-        int totalPoints = getPerkPointsForLevel(level);
-        return Math.max(0, totalPoints - progress.getPerkPoints());
+    private static class LevelData {
+        private final Map<Integer, Long> totalExpLevelRequired = new HashMap<Integer, Long>();
+        private final int levelCap;
+
+        public LevelData(int levelCap) {
+            this.levelCap = levelCap;
+            buildLevelRequirements();
+        }
+
+        private void buildLevelRequirements() {
+            if (this.totalExpLevelRequired.isEmpty()) {
+                for (int i = 1; i <= this.levelCap; ++i) {
+                    long prev = this.totalExpLevelRequired.getOrDefault(i - 1, 0L);
+                    this.totalExpLevelRequired.put(i, prev + 150L + 100L * (long)Mth.floor((double)Math.pow(1.2f, i)));
+                }
+            }
+        }
     }
 }

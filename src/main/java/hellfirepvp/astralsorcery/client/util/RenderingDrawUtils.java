@@ -7,9 +7,12 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.util;
 
+import hellfirepvp.astralsorcery.AstralSorcery;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import hellfirepvp.astralsorcery.client.ClientScheduler;
 import hellfirepvp.astralsorcery.client.effect.EffectManager;
 import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
 import net.minecraft.client.Minecraft;
@@ -18,6 +21,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -39,6 +43,8 @@ import java.util.List;
  */
 @OnlyIn(Dist.CLIENT)
 public final class RenderingDrawUtils {
+
+    private static final ResourceLocation TEX_INFO_STAR = AstralSorcery.key("textures/environment/star_1.png");
 
     private RenderingDrawUtils() {}
 
@@ -279,6 +285,71 @@ public final class RenderingDrawUtils {
                                     int mouseX, int mouseY) {
         graphics.renderTooltip(Minecraft.getInstance().font, lines,
                 java.util.Optional.empty(), mouseX, mouseY);
+    }
+
+    private static final int BLUE_TOOLTIP_COLOR = 0xFF000027;
+    private static final int BLUE_TOOLTIP_FADE = 0xFF000044;
+
+    /** The mod's own dark blue tooltip. Moves to the left of x, y if it would leave the screen. */
+    public static void drawBlueTooltip(@Nonnull GuiGraphics graphics, int x, int y,
+                                       @Nonnull List<? extends Component> lines, boolean firstLineHeadline) {
+        if (lines.isEmpty()) {
+            return;
+        }
+        Font font = Minecraft.getInstance().font;
+        int width = lines.stream().mapToInt(font::width).max().orElse(0);
+        int left = x + 12;
+        if (x + 15 + width > graphics.guiWidth()) {
+            left -= width + 24;
+        }
+        int top = y - 12;
+        int headlineGap = firstLineHeadline && lines.size() > 1 ? 2 : 0;
+        drawBlueTooltipBox(graphics, left, top, width, lines.size() * 10 - 2 + headlineGap);
+
+        int lineY = top;
+        for (Component line : lines) {
+            graphics.drawString(font, line, left, lineY, 0xFFFFFFFF, false);
+            lineY += 10 + headlineGap;
+            headlineGap = 0;
+        }
+    }
+
+    /** The frame of that tooltip around the given area. */
+    public static void drawBlueTooltipBox(@Nonnull GuiGraphics graphics, int x, int y, int width, int height) {
+        int right = x + width;
+        int bottom = y + height;
+        graphics.fillGradient(x - 3, y - 4, right + 3, y - 3, BLUE_TOOLTIP_COLOR, BLUE_TOOLTIP_FADE);
+        graphics.fillGradient(x - 3, bottom + 3, right + 3, bottom + 4, BLUE_TOOLTIP_COLOR, BLUE_TOOLTIP_FADE);
+        graphics.fillGradient(x - 3, y - 3, right + 3, bottom + 3, BLUE_TOOLTIP_COLOR, BLUE_TOOLTIP_FADE);
+        graphics.fillGradient(x - 4, y - 3, x - 3, bottom + 3, BLUE_TOOLTIP_COLOR, BLUE_TOOLTIP_FADE);
+        graphics.fillGradient(right + 3, y - 3, right + 4, bottom + 3, BLUE_TOOLTIP_COLOR, BLUE_TOOLTIP_FADE);
+        graphics.fill(x - 3, y - 2, x - 2, bottom + 2, BLUE_TOOLTIP_COLOR);
+        graphics.fill(right + 2, y - 2, right + 3, bottom + 2, BLUE_TOOLTIP_COLOR);
+        graphics.fill(x - 3, y - 3, right + 3, y - 2, BLUE_TOOLTIP_COLOR);
+        graphics.fill(x - 3, bottom + 2, right + 3, bottom + 3, BLUE_TOOLTIP_COLOR);
+    }
+
+    /** The turning, pulsing star that marks a place with more information, centered on x, y. */
+    public static void drawInfoStar(@Nonnull GuiGraphics graphics, int x, int y, float size, float pTicks) {
+        float tick = ClientScheduler.getClientTick() + pTicks;
+        RenderSystem.enableBlend();
+        drawInfoStarSingle(graphics, x, y, infoStarSize(size, tick), tick * 2F);
+        drawInfoStarSingle(graphics, x, y, infoStarSize(size, tick + 45F), (tick + 22.5F) * 2F);
+        RenderSystem.disableBlend();
+    }
+
+    private static float infoStarSize(float size, float tick) {
+        return size - size / 6F * (Mth.sin((float) Math.toRadians(tick * 4F % 360F)) + 1F);
+    }
+
+    private static void drawInfoStarSingle(GuiGraphics graphics, int x, int y, float size, float degrees) {
+        PoseStack pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(x, y, 0);
+        pose.mulPose(Axis.ZP.rotationDegrees(degrees % 360F));
+        pose.scale(size / 16F, size / 16F, 1F);
+        graphics.blit(TEX_INFO_STAR, -8, -8, 0, 0, 16, 16, 16, 16);
+        pose.popPose();
     }
 
     // =========================================================================

@@ -1,20 +1,69 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.node.key;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
+import hellfirepvp.astralsorcery.common.data.config.base.ConfigEntry;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
 import hellfirepvp.astralsorcery.common.perk.node.KeyPerk;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.LogicalSide;
 
-/**
- * Key perk that instantly kills mobs below 15% max health on melee hit.
- * Logic in EventHandlerPerkEffects (LivingDamageEvent, LOW priority).
- */
-public class KeyCullingAttack extends KeyPerk {
+public class KeyCullingAttack
+extends KeyPerk {
+    private static final float defaultCullHealth = 0.15f;
+    private static final int defaultChargeCost = 250;
+    public static final Config CONFIG = new Config("key.culling");
 
-    public static final float CULL_THRESHOLD = 0.15f;
+    public KeyCullingAttack(ResourceLocation name, float x, float y) {
+        super(name, x, y);
+    }
 
-    public KeyCullingAttack(int x, int y) {
-        super(AstralSorcery.key("key_culling_attack"), x, y);
+    @Override
+    public void attachListeners(LogicalSide side, IEventBus bus) {
+        super.attachListeners(side, bus);
+        bus.addListener(EventPriority.LOW, this::onDamage);
+    }
+
+    private void onDamage(LivingDamageEvent event) {
+        DamageSource source = event.getSource();
+        if (source.getEntity() != null && source.getEntity() instanceof Player) {
+            Player player = (Player) source.getEntity();
+            LogicalSide side = getSide(player);
+            PlayerProgress prog = ResearchHelper.getProgress(player, side);
+            if (side.isServer() && prog.getPerkData().hasPerkEffect(this)) {
+                LivingEntity attacked = event.getEntity();
+                float actCull = PerkAttributeHelper.getOrCreateMap(player, side).modifyValue(player, prog, PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EFFECT, CONFIG.cullHealth.get().floatValue());
+                float lifePerc = attacked.getHealth() / attacked.getMaxHealth();
+                if (lifePerc < actCull && AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCost.get(), false)) {
+                    attacked.setHealth(0.0f);
+                    attacked.setHealth(0.0f);
+                }
+            }
+        }
+    }
+
+    public static class Config
+    extends ConfigEntry {
+        private ForgeConfigSpec.DoubleValue cullHealth;
+        private ForgeConfigSpec.IntValue chargeCost;
+
+        private Config(String section) {
+            super(section);
+        }
+
+        @Override
+        public void createEntries(ForgeConfigSpec.Builder cfgBuilder) {
+            this.cullHealth = cfgBuilder.comment("Defines the percentage at how low the entities' health as to be to then cull the entity.").defineInRange("cullHealth", (double)0.15f, (double)0.05f, 0.5);
+            this.chargeCost = cfgBuilder.comment("Defines the amount of starlight charge consumed per culling attempt.").defineInRange("chargeCost", 250, 1, 500);
+        }
     }
 }

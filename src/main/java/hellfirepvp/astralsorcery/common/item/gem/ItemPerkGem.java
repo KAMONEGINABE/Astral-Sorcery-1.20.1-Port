@@ -1,13 +1,17 @@
 package hellfirepvp.astralsorcery.common.item.gem;
 
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
+import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
 import hellfirepvp.astralsorcery.common.perk.DynamicModifierHelper;
-import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
-import hellfirepvp.astralsorcery.common.perk.node.socket.IPerkGem;
+import hellfirepvp.astralsorcery.common.perk.modifier.DynamicAttributeModifier;
+import hellfirepvp.astralsorcery.common.perk.node.socket.GemSocketItem;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -19,7 +23,7 @@ import java.util.Locale;
  * Modifiers are randomly rolled on first inventoryTick and stored in persistent NBT.
  * DAY gems get more but weaker modifiers; NIGHT fewer but stronger; SKY is balanced.
  */
-public class ItemPerkGem extends ItemAS implements IPerkGem {
+public class ItemPerkGem extends ItemAS implements GemSocketItem {
 
     private final GemType type;
 
@@ -52,8 +56,14 @@ public class ItemPerkGem extends ItemAS implements IPerkGem {
     }
 
     @Override
-    @Nonnull
-    public List<PerkAttributeModifier> getPerkModifiers(@Nonnull ItemStack stack) {
+    public <T extends AbstractPerk> boolean canBeInserted(ItemStack stack, T perk, Player player,
+                                                          PlayerProgress progress, LogicalSide side) {
+        return !getModifiers(stack, perk, player, side).isEmpty();
+    }
+
+    @Override
+    public <T extends AbstractPerk> List<DynamicAttributeModifier> getModifiers(ItemStack stack, T perk, Player player,
+                                                                                LogicalSide side) {
         return DynamicModifierHelper.getStaticModifiers(stack);
     }
 

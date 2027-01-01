@@ -8,14 +8,17 @@
 package hellfirepvp.astralsorcery.common.network.play.server;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.render.overlay.OverlayPerkExperience;
 import hellfirepvp.astralsorcery.common.capability.PlayerCapabilityProvider;
+import hellfirepvp.astralsorcery.common.data.research.PlayerPerkData;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
-
+import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.network.NetworkEvent;
 
 import javax.annotation.Nonnull;
@@ -81,12 +84,14 @@ public class PktSyncPlayerProgress {
             AstralSorcery.log.warn("Received empty progress sync packet");
             return;
         }
-        final CompoundTag progressData = msg.progressData;
-        player.getCapability(PlayerCapabilityProvider.CAPABILITY).ifPresent(progress -> {
-            progress.readFromNBT(progressData);
-            // Mirror to the static client cache so journal + perk screens can read it without capability
-            hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager.setClientProgress(progress);
-            AstralSorcery.log.debug("Synced player progress from server");
-        });
+        PlayerPerkData perkData = PlayerProgressManager.getClientProgress().getPerkData();
+        int previousLevel = perkData.getPerkLevel(player, LogicalSide.CLIENT);
+        PlayerProgress progress = new PlayerProgress();
+        progress.readFromNBT(msg.progressData, LogicalSide.CLIENT);
+        PlayerProgressManager.setClientProgress(progress);
+        player.getCapability(PlayerCapabilityProvider.CAPABILITY).ifPresent(cap -> cap.copyFrom(progress));
+        if (progress.getPerkData().getPerkLevel(player, LogicalSide.CLIENT) > previousLevel) {
+            OverlayPerkExperience.INSTANCE.revealExperience(160);
+        }
     }
 }

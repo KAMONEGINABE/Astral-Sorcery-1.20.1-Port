@@ -7,10 +7,10 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.input;
 
+import net.minecraftforge.client.settings.KeyConflictContext;
 import com.mojang.blaze3d.platform.InputConstants;
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.client.screen.ScreenPerkTree;
-import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.client.PktToggleClientOption;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -34,26 +34,14 @@ public final class KeyBindingsAS {
 
     private KeyBindingsAS() {}
 
-    private static final String CATEGORY = "key.categories." + AstralSorcery.MODID;
+    private static final String CATEGORY = "Astral Sorcery";
 
-    /**
-     * Open the Astral Tome (journal/knowledge book).
-     * Default: J
-     */
-    public static final KeyMapping KEY_JOURNAL = new KeyMapping(
-            "key.astralsorcery.journal",
+    /** Turns perks and the abilities of infused tools off and on again. */
+    public static final KeyMapping DISABLE_PERK_ABILITIES = new KeyMapping(
+            "key.astralsorcery.disable_perk_abilities",
+            KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_J,
-            CATEGORY);
-
-    /**
-     * Open the Perk Tree screen.
-     * Default: P
-     */
-    public static final KeyMapping KEY_PERK_TREE = new KeyMapping(
-            "key.astralsorcery.perk_tree",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_P,
+            GLFW.GLFW_KEY_V,
             CATEGORY);
 
     // =========================================================================
@@ -64,8 +52,7 @@ public final class KeyBindingsAS {
      * Register all keybinds. Called from ClientProxy via mod bus listener.
      */
     public static void register(@Nonnull RegisterKeyMappingsEvent event) {
-        event.register(KEY_JOURNAL);
-        event.register(KEY_PERK_TREE);
+        event.register(DISABLE_PERK_ABILITIES);
     }
 
     // =========================================================================
@@ -80,12 +67,8 @@ public final class KeyBindingsAS {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null) return;
 
-        while (KEY_JOURNAL.consumeClick()) {
-            mc.setScreen(ScreenJournalProgression.getJournalInstance());
-        }
-
-        while (KEY_PERK_TREE.consumeClick()) {
-            mc.setScreen(new ScreenPerkTree());
+        while (DISABLE_PERK_ABILITIES.consumeClick()) {
+            PacketChannel.sendToServer(new PktToggleClientOption(PktToggleClientOption.Option.DISABLE_PERK_ABILITIES));
         }
     }
 }

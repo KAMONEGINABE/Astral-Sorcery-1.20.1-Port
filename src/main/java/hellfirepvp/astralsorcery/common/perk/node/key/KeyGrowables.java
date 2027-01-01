@@ -1,52 +1,85 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.node.key;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.CropHelper;
+import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
+import hellfirepvp.astralsorcery.common.data.config.base.ConfigEntry;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
 import hellfirepvp.astralsorcery.common.perk.node.KeyPerk;
+import hellfirepvp.astralsorcery.common.perk.tick.PlayerTickPerk;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nonnull;
+public class KeyGrowables
+extends KeyPerk
+implements PlayerTickPerk {
+    private static final float defaultChanceToBonemeal = 0.3f;
+    private static final int defaultRadius = 3;
+    private static final int defaultChargeCost = 120;
+    public static final Config CONFIG = new Config("key.growable");
 
-/**
- * Key perk that accelerates crop growth in a 3-block radius around the player.
- * Every 10 ticks, attempts to bonemeal one random growable block.
- */
-public class KeyGrowables extends KeyPerk {
-
-    private static final int TICK_RATE = 10;
-    private static final int RADIUS    = 3;
-
-    public KeyGrowables(int x, int y) {
-        super(AstralSorcery.key("key_growables"), x, y);
+    public KeyGrowables(ResourceLocation name, float x, float y) {
+        super(name, x, y);
     }
 
     @Override
-    public boolean hasTickEffect() {
-        return true;
+    public void onPlayerTick(Player player, LogicalSide side) {
+        if (!side.isServer()) {
+            return;
+        }
+        PlayerProgress prog = ResearchHelper.getProgress(player, side);
+        float cChance = PerkAttributeHelper.getOrCreateMap(player, side).modifyValue(player, prog, PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EFFECT, CONFIG.chanceToBonemeal.get().floatValue());
+        if (rand.nextFloat() < cChance && AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCost.get(), true)) {
+            float fRadius = PerkAttributeHelper.getOrCreateMap(player, side).modifyValue(player, prog, PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EFFECT, CONFIG.radius.get());
+            int rRadius = Math.max(Mth.floor((float)fRadius), 1);
+            BlockPos pos = player.blockPosition().offset(rand.nextInt(rRadius * 2) + 1 - rRadius, rand.nextInt(rRadius * 2) + 1 - rRadius, rand.nextInt(rRadius * 2) + 1 - rRadius);
+            Level w = player.level();
+            PktPlayEffect pkt = null;
+            if (CropHelper.isGrowable(w, pos)) {
+                if (CropHelper.tryGrow((ServerLevel) w, pos)) {
+                    AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCost.get(), false);
+                    pkt = new PktPlayEffect(PktPlayEffect.EffectType.CROP_GROWTH, pos);
+                }
+            } else {
+                BlockState at = w.getBlockState(pos);
+                if (at.getBlock().equals(Blocks.DIRT) && w.isEmptyBlock(pos.above()) && w.setBlockAndUpdate(pos, Blocks.GRASS_BLOCK.defaultBlockState())) {
+                    AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCost.get(), false);
+                    pkt = new PktPlayEffect(PktPlayEffect.EffectType.CROP_GROWTH, pos);
+                }
+            }
+            if (pkt != null) {
+                PacketChannel.sendToNearby(pkt, (ServerLevel) w, pos, 16);
+            }
+        }
     }
 
-    @Override
-    public void onPlayerTick(@Nonnull Player player) {
-        if (!(player.level() instanceof ServerLevel level)) return;
-        if (player.tickCount % TICK_RATE != 0) return;
+    public static class Config
+    extends ConfigEntry {
+        private ForgeConfigSpec.DoubleValue chanceToBonemeal;
+        private ForgeConfigSpec.IntValue radius;
+        private ForgeConfigSpec.IntValue chargeCost;
 
-        var rand = level.getRandom();
-        if (rand.nextFloat() >= 0.30f) return;
+        private Config(String section) {
+            super(section);
+        }
 
-        int dx = rand.nextIntBetweenInclusive(-RADIUS, RADIUS);
-        int dy = rand.nextIntBetweenInclusive(-1, 1);
-        int dz = rand.nextIntBetweenInclusive(-RADIUS, RADIUS);
-        BlockPos pos = new BlockPos(player.getBlockX() + dx, player.getBlockY() + dy, player.getBlockZ() + dz);
-        BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof BonemealableBlock growable
-                && growable.isValidBonemealTarget(level, pos, state, false)) {
-            growable.performBonemeal(level, rand, pos, state);
+        @Override
+        public void createEntries(ForgeConfigSpec.Builder cfgBuilder) {
+            this.chanceToBonemeal = cfgBuilder.comment("Sets the chance to try to see if a random plant near the player gets bonemeal'd.").defineInRange("chanceToBonemeal", (double)0.3f, 0.0, 1.0);
+            this.radius = cfgBuilder.comment("Defines the radius around which the perk effect should apply around the player.").defineInRange("radius", 3, 1, 16);
+            this.chargeCost = cfgBuilder.comment("Defines the amount of starlight charge consumed per growth-attempt.").defineInRange("chargeCost", 120, 1, 500);
         }
     }
 }
