@@ -1,6 +1,7 @@
 package hellfirepvp.astralsorcery.common.lib;
 
 import java.awt.Color;
+import java.util.List;
 
 /**
  * Color constants used throughout Astral Sorcery.
@@ -15,7 +16,7 @@ public class ColorsAS {
     // Constellation tier colors (used by IConstellation.getTierRenderColor)
     public static final Color CONSTELLATION_TYPE_MAJOR = new Color(40, 67, 204);
     public static final Color CONSTELLATION_TYPE_WEAK = new Color(67, 44, 176);
-    public static final Color CONSTELLATION_TYPE_MINOR = new Color(204, 145, 52);
+    public static final Color CONSTELLATION_TYPE_MINOR = new Color(93, 25, 127);
 
     // Constellation colors (used by IConstellation.getConstellationColor)
     public static final Color CONSTELLATION_DISCIDIA = new Color(0xE01903);
@@ -43,6 +44,15 @@ public class ColorsAS {
     public static final Color ROCK_CRYSTAL = new Color(0xDDDDFF);
     public static final Color CELESTIAL_CRYSTAL = new Color(0x0088FF);
 
+    /** The crystals of the refraction table, one side after the other. */
+    private static final Color[] REFRACTION_TABLE_COLORS = {
+            new Color(0xFF0800), new Color(0xFFCC00), new Color(0x6FFF00),
+            new Color(0x00FCFF), new Color(0x0028FF), new Color(0xFF00FE),
+            new Color(0xF07800), new Color(0xB4F000), new Color(0x01F000),
+            new Color(0x007AF0), new Color(0x3900F0), new Color(0xF0007B)
+    };
+
+    public static final Color DYE_ORANGE = new Color(0xFF8C1D);
     public static final Color DEFAULT_GENERIC_PARTICLE = new Color(60, 0, 255);
     public static final Color EFFECT_BLUE_LIGHT = new Color(0x5D98D8);
     public static final Color EFFECT_BLUE_DARK = new Color(0x005ABE);
@@ -61,4 +71,9 @@ public class ColorsAS {
     // Alignment charge bar overlay
     public static final Color OVERLAY_CHARGE_MISSING = new Color(0xA20900);
     public static final Color OVERLAY_CHARGE_USAGE   = new Color(0x00B903);
+
+    /** Colors of the crystals on both sides of the refraction table. */
+    public static List<Color> getRefractionTableColors() {
+        return List.of(REFRACTION_TABLE_COLORS);
+    }
 }

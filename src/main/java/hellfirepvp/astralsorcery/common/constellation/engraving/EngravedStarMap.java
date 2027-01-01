@@ -23,12 +23,13 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.List;
 
 /**
  * Represents a star map engraved onto a glass lens or similar item.
@@ -45,6 +46,11 @@ import java.util.List;
  */
 public class EngravedStarMap {
 
+    /** How many constellations have to be drawn to engrave a glass. */
+    public static final int CONSTELLATIONS = 3;
+    /** The middle of a constellation can be put anywhere in a square of this size. */
+    public static final int GLASS_SIZE = 60;
+
     private static final Random rand = new Random();
 
     private final Map<ResourceLocation, Float> distributions;
@@ -54,6 +60,10 @@ public class EngravedStarMap {
                             List<DrawnConstellation> drawnConstellations) {
         this.distributions = distributions;
         this.drawInformation = drawnConstellations;
+    }
+
+    public static boolean isOnGlass(@Nonnull Point point) {
+        return point.x >= 0 && point.y >= 0 && point.x <= GLASS_SIZE && point.y <= GLASS_SIZE;
     }
 
     /**
@@ -139,47 +149,30 @@ public class EngravedStarMap {
     }
 
     /**
-     * Applies all eligible engraving effects from each constellation on this map
-     * to the given item stack. Each constellation's distribution score scales
-     * the effect strength.
+     * Applies everything the constellations on this map can do for the stack, stronger the better they are connected.
+     * Enchantments that have to fit to others come first, as each of them may prevent the next.
      */
     @Nonnull
     public ItemStack applyEffects(@Nonnull ItemStack stack) {
-        List<EngravingEffect.ApplicableEffect> incompatible = new ArrayList<>();
-        List<Map.Entry<EngravingEffect.ApplicableEffect, Float>> toApply = new ArrayList<>();
-
-        for (ResourceLocation key : getConstellationKeys()) {
-            IConstellation cst = ConstellationRegistry.getConstellation(key);
-            if (cst == null) continue;
-            EngravingEffect effect = cst.getEngravingEffect();
-            if (effect == null) continue;
-            float dist = distributions.getOrDefault(key, 0F);
-            for (EngravingEffect.ApplicableEffect applicable : effect.getApplicableEffects(stack)) {
-                if (applicable instanceof EngravingEffect.EnchantmentEffect ench
-                        && !ench.isIgnoreCompatibility()) {
-                    // Collect non-compat enchantments; apply only the best one later
-                    incompatible.add(applicable);
-                } else {
-                    toApply.add(Map.entry(applicable, dist));
-                }
+        List<Map.Entry<EngravingEffect.ApplicableEffect, Float>> engravings = new ArrayList<>();
+        distributions.forEach((key, distribution) -> {
+            IConstellation constellation = ConstellationRegistry.getConstellation(key);
+            EngravingEffect effect = constellation != null ? constellation.getEngravingEffect() : null;
+            if (effect != null) {
+                effect.getApplicableEffects(stack).forEach(e -> engravings.add(Map.entry(e, distribution)));
             }
-        }
-
-        // Apply exactly one non-compatibility-ignored enchantment (highest distribution wins)
-        if (!incompatible.isEmpty()) {
-            EngravingEffect.ApplicableEffect best = incompatible.get(0);
-            float bestDist = 0F;
-            for (ResourceLocation key : getConstellationKeys()) {
-                float d = distributions.getOrDefault(key, 0F);
-                if (d >= bestDist) { bestDist = d; best = incompatible.get(0); }
+        });
+        engravings.sort(Comparator.comparingInt(entry -> {
+            if (entry.getKey() instanceof EngravingEffect.EnchantmentEffect enchantment) {
+                return enchantment.isIgnoreCompatibility() ? 1 : 0;
             }
-            toApply.add(Map.entry(best, bestDist));
+            return 2;
+        }));
+        ItemStack result = stack;
+        for (Map.Entry<EngravingEffect.ApplicableEffect, Float> entry : engravings) {
+            result = entry.getKey().apply(result, entry.getValue(), rand);
         }
-
-        for (Map.Entry<EngravingEffect.ApplicableEffect, Float> entry : toApply) {
-            stack = entry.getKey().apply(stack, entry.getValue(), rand);
-        }
-        return stack;
+        return result;
     }
 
     @Nonnull

@@ -1,12 +1,12 @@
 package hellfirepvp.astralsorcery.common.constellation.engraving;
 
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
+import hellfirepvp.astralsorcery.common.lib.EffectsAS;
 import hellfirepvp.astralsorcery.common.perk.DynamicModifierHelper;
 import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
@@ -177,7 +177,7 @@ public class EngravingEffect {
             if (stack.getItem() instanceof BookItem) {
                 return toApply.isAllowedOnBooks();
             }
-            if (!toApply.canEnchant(stack)) return false;
+            if (!(stack.getItem() instanceof EnchantedBookItem) && !toApply.canEnchant(stack)) return false;
             Map<Enchantment, Integer> existing = EnchantmentHelper.getEnchantments(stack);
             for (Enchantment applied : existing.keySet()) {
                 if (toApply.equals(applied)) return false;
@@ -217,6 +217,11 @@ public class EngravingEffect {
 
     public static class PotionEffect implements ApplicableEffect {
 
+        private static final int MIN_DURATION = 3 * 60 * 20;
+        private static final int MAX_DURATION = 7 * 60 * 20;
+        /** One of this many potions also saves from death. */
+        private static final int CHEAT_DEATH_CHANCE = 30;
+
         private final Supplier<MobEffect> effect;
         private final int min, max;
 
@@ -238,24 +243,26 @@ public class EngravingEffect {
         @Override
         @Nonnull
         public ItemStack apply(@Nonnull ItemStack stack, float percent, @Nonnull Random rand) {
-            MobEffect eff = this.effect.get();
-            List<MobEffectInstance> existing = new ArrayList<>(PotionUtils.getMobEffects(stack));
-            boolean hasEff = existing.stream().anyMatch(inst -> inst.getEffect() == eff);
-            if (!hasEff) {
-                int amp = this.min + Math.round(percent * Math.max(0, this.max - this.min));
-                int dur = 3 * 60 * 20 + Math.round(rand.nextFloat() * 4 * 60 * 20);
-                existing.add(new MobEffectInstance(eff, dur, amp, true, false, true));
+            // The effects the potion has by itself stay, and don't belong to these
+            List<MobEffectInstance> effects = new ArrayList<>(PotionUtils.getCustomEffects(stack));
+            int amplifier = this.min + Math.round(percent * Math.max(0, this.max - this.min));
+            addEffect(stack, effects, this.effect.get(), amplifier, rand);
+            if (rand.nextInt(CHEAT_DEATH_CHANCE) == 0) {
+                addEffect(stack, effects, EffectsAS.EFFECT_CHEAT_DEATH.get(), 0, rand);
             }
-            // Write effects back via CustomPotionEffects NBT (PotionUtils has no setEffects in 1.20)
-            ListTag effectTags = new ListTag();
-            for (MobEffectInstance inst : existing) {
-                effectTags.add(inst.save(new CompoundTag()));
-            }
-            stack.getOrCreateTag().put("CustomPotionEffects", effectTags);
-            stack.getOrCreateTag().putInt("CustomPotionColor", 0xFF5500);
+            PotionUtils.setCustomEffects(stack, effects);
+            stack.getOrCreateTag().putInt("CustomPotionColor", ColorsAS.DYE_ORANGE.getRGB());
             stack.setHoverName(Component.translatable("potion.astralsorcery.crafted.name")
                     .withStyle(ChatFormatting.GOLD));
             return stack;
+        }
+
+        private static void addEffect(@Nonnull ItemStack stack, @Nonnull List<MobEffectInstance> effects,
+                                      @Nonnull MobEffect effect, int amplifier, @Nonnull Random rand) {
+            if (PotionUtils.getMobEffects(stack).stream().noneMatch(has -> has.getEffect() == effect)) {
+                int duration = MIN_DURATION + Math.round(rand.nextFloat() * (MAX_DURATION - MIN_DURATION));
+                effects.add(new MobEffectInstance(effect, duration, amplifier, true, false, true));
+            }
         }
     }
 }
