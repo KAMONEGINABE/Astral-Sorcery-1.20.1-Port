@@ -45,7 +45,6 @@ public abstract class AltarUpgradeRecipe extends SimpleAltarRecipe {
         if (player != null) {
             ResearchManager.informCraftedAltar(player, getUpgradedType());
             AstralAdvancementTriggers.ALTAR_CRAFT.trigger(player, this, getOutput());
-            AstralAdvancementTriggers.ALTAR_UPGRADE.trigger(player);
         }
     }
 }

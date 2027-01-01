@@ -1,24 +1,28 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:nether_star"
+      "item": "astralsorcery:tome"
     },
-    "title": "Astral Sorcery",
-    "description": "Gaze upon the stars...",
-    "background": "minecraft:textures/block/deepslate.png",
-    "show_toast": true,
-    "announce_to_chat": true
+    "title": {
+      "translate": "advancements.astralsorcery.root.title"
+    },
+    "description": {
+      "translate": "advancements.astralsorcery.root.desc"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "astralsorcery:textures/block/black_marble_raw.png"
   },
   "criteria": {
-    "requirement": {
-      "trigger": "minecraft:inventory_changed",
-      "conditions": {
-        "items": [
-          {
-            "items": ["astralsorcery:aquamarine"]
-          }
-        ]
-      }
+    "astralsorcery_present": {
+      "trigger": "minecraft:tick"
     }
-  }
+  },
+  "requirements": [
+    [
+      "astralsorcery_present"
+    ]
+  ]
 }
