@@ -373,7 +373,8 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
 
-    // Constellations lying in the world, hidden behind blocks
+    // Constellations lying in the world: depth-tested so blocks hide them, and normal alpha blended
+    // to match 1.16.5 (Blending.DEFAULT) so colors do not wash out on bright floors or in daylight.
     public static final RenderType CONSTELLATION_WORLD_STAR = createType(
             "constellation_world_star",
             DefaultVertexFormat.POSITION_COLOR_TEX,
@@ -384,7 +385,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_CONSTELLATION_STAR, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
@@ -400,7 +401,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_CONSTELLATION_CONNECTION, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
@@ -586,7 +587,8 @@ public final class RenderTypesAS {
     /**
      * Creates a per-constellation background render type bound to the given texture.
      * Uses normal (alpha) transparency so the PNG's alpha channel controls opacity,
-     * with no depth test so the background always renders behind constellation stars.
+     * with depth testing enabled (matching 1.16.5) so world-space altar floor rendering
+     * is occluded by blocks.
      *
      * @param constellationName the constellation's simple name (used to disambiguate the render type name)
      * @param tex               the loaded background texture
@@ -608,7 +610,6 @@ public final class RenderTypesAS {
                         .setTransparencyState(NORMAL_TRANSPARENCY)
                         .setWriteMaskState(COLOR_WRITE)
                         .setCullState(NO_CULL)
-                        .setDepthTestState(NO_DEPTH_TEST)
                         .setLightmapState(LIGHTMAP_DISABLED)
                         .createCompositeState(false));
     }
