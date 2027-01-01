@@ -212,7 +212,7 @@ public class CrystalGameTests {
     }
 
     /** Runs the action with a player next to the center, who has a real connection unlike a fake player. */
-    private static void withPlayer(GameTestHelper helper, ItemStack held, Consumer<ServerPlayer> action) {
+    static void withPlayer(GameTestHelper helper, ItemStack held, Consumer<ServerPlayer> action) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = new ServerPlayer(level.getServer(), level,
                 new GameProfile(UUID.randomUUID(), "crystal-test"));

@@ -8,7 +8,6 @@
 package hellfirepvp.astralsorcery.common.network;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.network.play.client.PktAttunePlayer;
 import hellfirepvp.astralsorcery.common.network.play.client.PktClearBlockStorageStack;
 import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstellation;
 import hellfirepvp.astralsorcery.common.network.play.client.PktEngraveGlass;
@@ -22,7 +21,6 @@ import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestSeed;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncSeed;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
-import hellfirepvp.astralsorcery.common.network.play.server.PktAttunementActive;
 import hellfirepvp.astralsorcery.common.network.play.server.PktLiquidLine;
 import hellfirepvp.astralsorcery.common.network.play.server.PktOreScan;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
@@ -65,7 +63,7 @@ import java.util.function.Supplier;
  */
 public class PacketChannel {
 
-    private static final String PROTOCOL_VERSION = "5";
+    private static final String PROTOCOL_VERSION = "6";
 
     /**
      * The mod's network channel. All custom packets are sent and received through this.
@@ -124,21 +122,11 @@ public class PacketChannel {
                 PktSyncStarlightCharge::decode,
                 PktSyncStarlightCharge::handle);
 
-        register(PktAttunementActive.class,
-                PktAttunementActive::encode,
-                PktAttunementActive::decode,
-                PktAttunementActive::handle);
-
         // Client -> Server packets
         register(PktRequestProgress.class,
                 PktRequestProgress::encode,
                 PktRequestProgress::decode,
                 PktRequestProgress::handle);
-
-        register(PktAttunePlayer.class,
-                PktAttunePlayer::encode,
-                PktAttunePlayer::decode,
-                PktAttunePlayer::handle);
 
         register(PktPerkAllocate.class,
                 PktPerkAllocate::encode,
