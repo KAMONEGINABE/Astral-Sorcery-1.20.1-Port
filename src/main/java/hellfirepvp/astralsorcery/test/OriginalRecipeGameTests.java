@@ -14,6 +14,7 @@ import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeSerializersAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
 import io.netty.buffer.Unpooled;
@@ -252,7 +253,12 @@ public class OriginalRecipeGameTests {
 
     private static BlockEntityAltar placeAltar(GameTestHelper helper, BlockAltar.AltarType type) {
         helper.setBlock(ALTAR, BlocksAS.ALTAR.get().defaultBlockState().setValue(BlockAltar.ALTAR_TYPE, type));
-        return (BlockEntityAltar) helper.getBlockEntity(ALTAR);
+        BlockEntityAltar altar = (BlockEntityAltar) helper.getBlockEntity(ALTAR);
+        PatternBlockArray structure = altar.getRequiredStructure();
+        if (structure != null) {
+            structure.placeInWorld(helper.getLevel(), helper.absolutePos(ALTAR));
+        }
+        return altar;
     }
 
     private static SimpleAltarRecipe getRecipe(GameTestHelper helper, String name) {

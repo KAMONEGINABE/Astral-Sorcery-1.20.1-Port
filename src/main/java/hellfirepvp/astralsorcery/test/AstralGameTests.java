@@ -12,6 +12,7 @@ import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.starlight.StarlightDistributor;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
@@ -253,8 +254,8 @@ public class AstralGameTests {
                     "writeCustomNBT must write gatewayId key");
             helper.assertTrue(nbt.contains("gatewayColor"),
                     "writeCustomNBT must write gatewayColor key");
-            helper.assertTrue(nbt.contains("structureValid"),
-                    "writeCustomNBT must write structureValid key");
+            helper.assertTrue(nbt.contains("hasMultiblock"),
+                    "writeCustomNBT must write hasMultiblock key");
 
             // Deserialize (client receives packet)
             gateway.readCustomNBT(nbt);
@@ -1031,9 +1032,7 @@ public class AstralGameTests {
         // High above the platform, which may be underground, because the ritual needs open sky
         BlockPos center = CENTER.above(300);
         helper.setBlock(center, BlocksAS.RITUAL_PEDESTAL.get());
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            helper.setBlock(center.relative(side, 2), BlocksAS.MARBLE_RAW.get());
-        }
+        StructuresAS.getRitualPedestal().placeInWorld(helper.getLevel(), helper.absolutePos(center));
         ItemStack crystal = new ItemStack(ItemsAS.ATTUNED_ROCK_CRYSTAL.get());
         ((ItemAttunedRockCrystal) crystal.getItem())
                 .setAttunedConstellation(crystal, ConstellationsAS.AEVITAS);
@@ -1044,8 +1043,7 @@ public class AstralGameTests {
         pig.setNoGravity(true);
         pig.setHealth(1.0F);
 
-        // The structure is checked every 60 ticks, so the ritual must run from then on
-        for (int tick = 65; tick < 160; tick++) {
+        for (int tick = 25; tick < 160; tick++) {
             helper.runAtTickTime(tick, () -> helper.assertTrue(pedestal.isRitualActive(),
                     "Ritual must not stop while the pedestal collects starlight"));
         }

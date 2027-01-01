@@ -8,485 +8,350 @@
 package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrime;
+import hellfirepvp.astralsorcery.common.block.marble.BlockPillar;
+import hellfirepvp.astralsorcery.common.block.marble.BlockPillar.PillarType;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.lib.structure.MatchableState;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
-import net.minecraft.core.BlockPos;
+import hellfirepvp.astralsorcery.common.lib.structure.SimpleMatchableBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.util.Lazy;
 
 import javax.annotation.Nonnull;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.function.Supplier;
 
 /**
- * Defines all multiblock structure patterns for Astral Sorcery.
- * These patterns are used to validate whether the correct blocks
- * surround altars, pedestals, and other multiblock machines.
+ * The multiblock structures, around the block that needs them.
  *
- * <p>Patterns are defined as relative offsets from the center block
- * (the altar/pedestal block entity). Matching is done block-by-block
- * using {@link PatternBlockArray#matches(net.minecraft.world.level.Level, net.minecraft.core.BlockPos)}.</p>
- *
- * <p>Replaces ObserverLib pattern definitions. All patterns are built
- * lazily on first access (after block registry is frozen) to avoid
- * RegistryObject resolution during class loading.</p>
+ * <p>Each layer is drawn from north to south, with the needed block in its middle:
+ * <pre>
+ *   B marble bricks    M raw marble         R runed marble      v pillar, lower end
+ *   A marble arch      S raw sooty marble   L liquid starlight  | pillar
+ *   C chiseled marble  E engraved marble    W water             ^ pillar, upper end
+ *   {@literal @} the block itself   o must be empty      (space) anything
+ * </pre></p>
  */
 public final class StructuresAS {
 
     private StructuresAS() {}
 
-    private static final List<PatternBlockArray> ALL_PATTERNS = new ArrayList<>();
+    private static final Supplier<PatternBlockArray> ALTAR_ATTUNEMENT = pattern("altar_attunement",
+            () -> altar(BlockAltar.AltarType.ATTUNEMENT),
+            corners(2, 3, 'C'),
+            corners(1, 3, '^'),
+            corners(0, 3, 'v'),
+            layer(-1,
+                    " AAAAAAA ",
+                    "ACBBBBBCA",
+                    "ABSSBSSBA",
+                    "ABSSSSSBA",
+                    "ABBSSSBBA",
+                    "ABSSSSSBA",
+                    "ABSSBSSBA",
+                    "ACBBBBBCA",
+                    " AAAAAAA "));
 
-    // Patterns are built lazily to avoid RegistryObject resolution at class-load time
-    private static boolean initialized = false;
+    private static final Supplier<PatternBlockArray> ALTAR_CONSTELLATION = pattern("altar_constellation",
+            () -> altar(BlockAltar.AltarType.CONSTELLATION),
+            corners(3, 4, 'C'),
+            corners(2, 4, '^'),
+            corners(1, 4, 'v'),
+            corners(0, 4, 'R'),
+            layer(-1,
+                    "BBB     BBB",
+                    "BMMBBBBBMMB",
+                    "BMSSSSSSSMB",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    "BMSSSSSSSMB",
+                    "BMMBBBBBMMB",
+                    "BBB     BBB"));
 
-    private static PatternBlockArray patternAltarDiscovery;
-    private static PatternBlockArray patternAltarAttunement;
-    private static PatternBlockArray patternAltarConstellation;
-    private static PatternBlockArray patternAltarRadiance;
-    private static PatternBlockArray patternAttunementAltar;
-    private static PatternBlockArray patternInfuser;
-    private static PatternBlockArray patternRitualPedestal;
-    private static PatternBlockArray patternGateway;
-    private static PatternBlockArray patternFountain;
-    private static PatternBlockArray patternTreeBeacon;
-    private static PatternBlockArray patternEnhancedCollectorCrystal;
+    private static final Supplier<PatternBlockArray> ALTAR_RADIANCE = pattern("altar_trait",
+            () -> altar(BlockAltar.AltarType.RADIANCE),
+            layer(4, "BBB BBB", "B     B", "B     B", "       ", "B     B", "B     B", "BBB BBB"),
+            layer(3,
+                    "CB     BC",
+                    "B       B",
+                    "         ",
+                    "         ",
+                    "         ",
+                    "         ",
+                    "         ",
+                    "B       B",
+                    "CB     BC"),
+            corners(2, 4, '^'),
+            corners(1, 4, 'v'),
+            corners(0, 4, 'R'),
+            layer(-1,
+                    "BBB     BBB",
+                    "BMMBBBBBMMB",
+                    "BMSSSSSSSMB",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    " BSSSSSSSB ",
+                    "BMSSSSSSSMB",
+                    "BMMBBBBBMMB",
+                    "BBB     BBB"));
 
-    /**
-     * Initialize all structure patterns. Must be called after registry freeze
-     * (e.g., during FMLCommonSetupEvent).
-     */
-    public static void init() {
-        if (initialized) return;
-        initialized = true;
+    private static final Supplier<PatternBlockArray> INFUSER = pattern("infuser",
+            () -> BlocksAS.INFUSER.get().defaultBlockState(),
+            corners(1, 2, 'C'),
+            corners(0, 2, '|'),
+            layer(-1, "  RRR  ", " C   C ", "R RRR R", "R RWR R", "R RRR R", " C   C ", "  RRR  "),
+            layer(-2, "MMMMM", "M   M", "M   M", "M   M", "MMMMM"));
 
-        patternAltarDiscovery = buildAltarDiscovery();
-        patternAltarAttunement = buildAltarAttunement();
-        patternAltarConstellation = buildAltarConstellation();
-        patternAltarRadiance = buildAltarRadiance();
-        patternAttunementAltar = buildAttunementAltar();
-        patternInfuser = buildInfuser();
-        patternRitualPedestal = buildRitualPedestal();
-        patternGateway = buildGateway();
-        patternFountain = buildFountain();
-        patternTreeBeacon = buildTreeBeacon();
-        patternEnhancedCollectorCrystal = buildEnhancedCollectorCrystal();
+    private static final Supplier<PatternBlockArray> RITUAL_PEDESTAL = pattern("ritual_pedestal",
+            () -> BlocksAS.RITUAL_PEDESTAL.get().defaultBlockState(),
+            layer(2, "  ooo  ", " ooooo ", "ooooooo", "ooooooo", "ooooooo", " ooooo ", "  ooo  "),
+            layer(1, "  ooo  ", " ooooo ", "ooooooo", "ooooooo", "ooooooo", " ooooo ", "  ooo  "),
+            layer(0, "  ooo  ", " ooooo ", "ooooooo", "ooo@ooo", "ooooooo", " ooooo ", "  ooo  "),
+            layer(-1,
+                    "   AAA   ",
+                    "  ABBBA  ",
+                    " ABMBMBA ",
+                    "ABMMBMMBA",
+                    "ABBBCBBBA",
+                    "ABMMBMMBA",
+                    " ABMBMBA ",
+                    "  ABBBA  ",
+                    "   AAA   "));
+
+    private static final Supplier<PatternBlockArray> ATTUNEMENT_ALTAR = pattern("attunement_altar",
+            () -> BlocksAS.ATTUNEMENT_ALTAR.get().defaultBlockState(),
+            corners(4, 8, 'C'),
+            corners(3, 8, '^'),
+            corners(2, 8, '|'),
+            corners(1, 8, 'v'),
+            corners(0, 8, 'R'),
+            layer(-1,
+                    "AAA             AAA",
+                    "A AAAAAAAAAAAAAAA A",
+                    "AASSSSSSSSSSSSSSSAA",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    " ASSSSSSSSSSSSSSSA ",
+                    "AASSSSSSSSSSSSSSSAA",
+                    "A AAAAAAAAAAAAAAA A",
+                    "AAA             AAA"));
+
+    private static final Supplier<PatternBlockArray> SPECTRAL_RELAY = pattern("spectral_relay",
+            () -> BlocksAS.SPECTRAL_RELAY.get().defaultBlockState(),
+            layer(-1, "CAC", "ASA", "CAC"));
+
+    private static final Supplier<PatternBlockArray> ENHANCED_COLLECTOR_CRYSTAL = pattern("enhanced_collector_crystal",
+            () -> BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get().defaultBlockState(),
+            layer(1, "ooo", "ooo", "ooo"),
+            layer(0, "ooo", "o@o", "ooo"),
+            layer(-1, "ooo", "ooo", "ooo"),
+            layer(-2, "C"),
+            layer(-3, "E   E", "     ", "  |  ", "     ", "E   E"),
+            layer(-4, "CRRRC", "RLLLR", "RLELR", "RLLLR", "CRRRC"),
+            layer(-5, "MMM", "MMM", "MMM"));
+
+    private static final Supplier<PatternBlockArray> GATEWAY = pattern("celestial_gateway",
+            () -> BlocksAS.GATEWAY.get().defaultBlockState(),
+            corners(0, 3, 'E'),
+            layer(-1, "RAAAAAR", "ASSSSSA", "ASSSSSA", "ASSSSSA", "ASSSSSA", "ASSSSSA", "RAAAAAR"));
+
+    private static final Supplier<PatternBlockArray> FOUNTAIN = pattern("fountain",
+            () -> BlocksAS.FOUNTAIN.get().defaultBlockState(),
+            layer(3, " ooooo ", "ooooooo", "ooooooo", "ooooooo", "ooooooo", "ooooooo", " ooooo "),
+            layer(2,
+                    "    ^    ",
+                    "  ooooo  ",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "^ooooooo^",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "  ooooo  ",
+                    "    ^    "),
+            layer(1,
+                    "    v    ",
+                    "  ooooo  ",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "vooo ooov",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "  ooooo  ",
+                    "    v    "),
+            layer(0,
+                    "  RRSRR  ",
+                    " RoooooR ",
+                    "RoooooooR",
+                    "RoooooooR",
+                    "Sooo@oooS",
+                    "RoooooooR",
+                    "RoooooooR",
+                    " RoooooR ",
+                    "  RRSRR  "),
+            layer(-1,
+                    "    ^    ",
+                    "  ooooo  ",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "^ooo ooo^",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "  ooooo  ",
+                    "    ^    "),
+            layer(-2,
+                    "    v    ",
+                    "  ooooo  ",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "vooooooov",
+                    " ooooooo ",
+                    " ooooooo ",
+                    "  ooooo  ",
+                    "    v    "),
+            layer(-3, " ooooo ", "ooooooo", "ooooooo", "ooooooo", "ooooooo", "ooooooo", " ooooo "),
+            layer(-4, " ooooo ", "ooooooo", "ooooooo", "ooooooo", "ooooooo", "ooooooo", " ooooo "),
+            layer(-5, " ooooo ", "ooooooo", "ooooooo", "ooooooo", "ooooooo", "ooooooo", " ooooo "),
+            layer(-6, " ooooo ", "ooooooo", "ooooooo", "ooooooo", "ooooooo", "ooooooo", " ooooo "));
+
+    public static PatternBlockArray getAltarAttunement() {
+        return ALTAR_ATTUNEMENT.get();
     }
 
-    // ---- Accessors ----
-
-    public static PatternBlockArray getAltarDiscovery() { ensureInit(); return patternAltarDiscovery; }
-    public static PatternBlockArray getAltarAttunement() { ensureInit(); return patternAltarAttunement; }
-    public static PatternBlockArray getAltarConstellation() { ensureInit(); return patternAltarConstellation; }
-    public static PatternBlockArray getAltarRadiance() { ensureInit(); return patternAltarRadiance; }
-    public static PatternBlockArray getAttunementAltar() { ensureInit(); return patternAttunementAltar; }
-    public static PatternBlockArray getInfuser() { ensureInit(); return patternInfuser; }
-    public static PatternBlockArray getRitualPedestal() { ensureInit(); return patternRitualPedestal; }
-    public static PatternBlockArray getGateway() { ensureInit(); return patternGateway; }
-    public static PatternBlockArray getFountain() { ensureInit(); return patternFountain; }
-    public static PatternBlockArray getTreeBeacon() { ensureInit(); return patternTreeBeacon; }
-    public static PatternBlockArray getEnhancedCollectorCrystal() { ensureInit(); return patternEnhancedCollectorCrystal; }
-
-    /**
-     * Returns an unmodifiable list of all registered patterns.
-     */
-    public static List<PatternBlockArray> getAllPatterns() {
-        ensureInit();
-        return Collections.unmodifiableList(ALL_PATTERNS);
+    public static PatternBlockArray getAltarConstellation() {
+        return ALTAR_CONSTELLATION.get();
     }
 
-    private static void ensureInit() {
-        if (!initialized) {
-            init();
-        }
+    public static PatternBlockArray getAltarRadiance() {
+        return ALTAR_RADIANCE.get();
     }
 
-    // ========================================================================
-    // Pattern builders
-    // ========================================================================
-
-    /**
-     * Discovery tier altar: simple marble frame around the altar.
-     * <pre>
-     * Layer y=-1 (below altar):
-     *   M . M
-     *   . . .
-     *   M . M
-     * where M = marble_raw
-     * </pre>
-     */
-    private static PatternBlockArray buildAltarDiscovery() {
-        PatternBlockArray pattern = register("altar_discovery");
-        // 4 marble pillars at corners below the altar
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), -2, -1, -2);
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), 2, -1, -2);
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), -2, -1, 2);
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), 2, -1, 2);
-        return pattern;
+    public static PatternBlockArray getInfuser() {
+        return INFUSER.get();
     }
 
-    /**
-     * Attunement tier altar: marble frame + marble pillars.
-     * Extends discovery with a cross of marble blocks at y=-1.
-     */
-    private static PatternBlockArray buildAltarAttunement() {
-        PatternBlockArray pattern = register("altar_attunement");
-        // Include discovery base
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), -2, -1, -2);
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), 2, -1, -2);
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), -2, -1, 2);
-        pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), 2, -1, 2);
-
-        // Marble arch cross arms at y=-1
-        pattern.addBlock(BlocksAS.MARBLE_ARCH.get().defaultBlockState(), -3, -1, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ARCH.get().defaultBlockState(), 3, -1, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ARCH.get().defaultBlockState(), 0, -1, -3);
-        pattern.addBlock(BlocksAS.MARBLE_ARCH.get().defaultBlockState(), 0, -1, 3);
-
-        // Corner pillars at y=0 and y=1
-        for (int y = 0; y <= 1; y++) {
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -3, y, -3);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 3, y, -3);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -3, y, 3);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 3, y, 3);
-        }
-        return pattern;
+    public static PatternBlockArray getRitualPedestal() {
+        return RITUAL_PEDESTAL.get();
     }
 
-    /**
-     * Constellation tier altar: attunement + sodalite + additional pillars.
-     * The original mod uses marble runed blocks for this tier.
-     */
-    private static PatternBlockArray buildAltarConstellation() {
-        PatternBlockArray pattern = register("altar_constellation");
-        // Base platform of marble at y=-1
-        pattern.addBlockCube(BlocksAS.MARBLE_RAW.get().defaultBlockState(),
-                -3, -1, -3, 3, -1, 3);
-
-        // Runed marble at corners of the base
-        pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), -3, -1, -3);
-        pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), 3, -1, -3);
-        pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), -3, -1, 3);
-        pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), 3, -1, 3);
-
-        // Tall pillars at corners (y=0 to y=3)
-        for (int y = 0; y <= 3; y++) {
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -4, y, -4);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 4, y, -4);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -4, y, 4);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 4, y, 4);
-        }
-
-        // Relay pedestals at cardinal directions
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -4, 0, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 4, 0, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 0, 0, -4);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 0, 0, 4);
-        return pattern;
+    public static PatternBlockArray getAttunementAltar() {
+        return ATTUNEMENT_ALTAR.get();
     }
 
-    /**
-     * Radiance tier altar: full maxed-out multiblock with relays,
-     * chalices, and celestial crystal mounts.
-     */
-    private static PatternBlockArray buildAltarRadiance() {
-        PatternBlockArray pattern = register("altar_radiance");
-        // Full marble platform
-        pattern.addBlockCube(BlocksAS.MARBLE_RAW.get().defaultBlockState(),
-                -4, -1, -4, 4, -1, 4);
-
-        // Runed marble perimeter
-        for (int i = -4; i <= 4; i++) {
-            pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), i, -1, -4);
-            pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), i, -1, 4);
-            pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), -4, -1, i);
-            pattern.addBlock(BlocksAS.MARBLE_RUNED.get().defaultBlockState(), 4, -1, i);
-        }
-
-        // Grand pillars
-        for (int y = 0; y <= 4; y++) {
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -5, y, -5);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 5, y, -5);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -5, y, 5);
-            pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 5, y, 5);
-        }
-
-        // Relay positions at diagonals
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -3, 0, -3);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 3, 0, -3);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -3, 0, 3);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 3, 0, 3);
-
-        // Cardinal relay pedestals
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -5, 0, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 5, 0, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 0, 0, -5);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 0, 0, 5);
-        return pattern;
+    public static PatternBlockArray getSpectralRelay() {
+        return SPECTRAL_RELAY.get();
     }
 
-    /**
-     * Attunement altar: the constellation attunement structure.
-     * Uses a circular marble platform with sodalite (marble_chiseled) pillars.
-     */
-    private static PatternBlockArray buildAttunementAltar() {
-        PatternBlockArray pattern = register("attunement_altar");
-        // Circular marble platform at y=-1
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                if (dx * dx + dz * dz <= 10) { // Circular radius ~3.1
-                    pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), dx, -1, dz);
-                }
-            }
-        }
-
-        // Chiseled marble pillars at cardinal +3 positions
-        for (int y = 0; y <= 2; y++) {
-            pattern.addBlock(BlocksAS.MARBLE_CHISELED.get().defaultBlockState(), 3, y, 0);
-            pattern.addBlock(BlocksAS.MARBLE_CHISELED.get().defaultBlockState(), -3, y, 0);
-            pattern.addBlock(BlocksAS.MARBLE_CHISELED.get().defaultBlockState(), 0, y, 3);
-            pattern.addBlock(BlocksAS.MARBLE_CHISELED.get().defaultBlockState(), 0, y, -3);
-        }
-        return pattern;
+    public static PatternBlockArray getEnhancedCollectorCrystal() {
+        return ENHANCED_COLLECTOR_CRYSTAL.get();
     }
 
-    /**
-     * Starlight infuser: a marble basin with 12 pools around the infuser, which stands on water.
-     */
-    private static PatternBlockArray buildInfuser() {
-        PatternBlockArray pattern = register("infuser");
-        BlockState chiseled = BlocksAS.MARBLE_CHISELED.get().defaultBlockState();
-        BlockState runed = BlocksAS.MARBLE_RUNED.get().defaultBlockState();
-        BlockState raw = BlocksAS.MARBLE_RAW.get().defaultBlockState();
-        pattern.addBlock(BlocksAS.INFUSER.get().defaultBlockState(), 0, 0, 0);
-        pattern.addBlock(Blocks.WATER.defaultBlockState(), 0, -1, 0);
-        for (int i = -2; i <= 2; i++) {
-            pattern.addBlock(raw, i, -2, -2);
-            pattern.addBlock(raw, i, -2, 2);
-            pattern.addBlock(raw, -2, -2, i);
-            pattern.addBlock(raw, 2, -2, i);
-        }
-        for (int i = -1; i <= 1; i++) {
-            for (int side : new int[] {-3, -1, 1, 3}) {
-                pattern.addBlock(runed, i, -1, side);
-                pattern.addBlock(runed, side, -1, i);
-            }
-        }
-        for (int x : new int[] {-2, 2}) {
-            for (int z : new int[] {-2, 2}) {
-                pattern.addBlock(chiseled, x, -1, z);
-                pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), x, 0, z);
-                pattern.addBlock(chiseled, x, 1, z);
-            }
-        }
-        return pattern;
+    public static PatternBlockArray getGateway() {
+        return GATEWAY.get();
+    }
+
+    public static PatternBlockArray getFountain() {
+        return FOUNTAIN.get();
     }
 
     /**
-     * Ritual pedestal: marble ring with pillar supports.
-     */
-    private static PatternBlockArray buildRitualPedestal() {
-        PatternBlockArray pattern = register("ritual_pedestal");
-        // Marble ring at y=-1
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
-                    pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), dx, -1, dz);
-                }
-            }
-        }
-        // Pillar at each cardinal +2
-        pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 2, 0, 0);
-        pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), -2, 0, 0);
-        pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 0, 0, 2);
-        pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 0, 0, -2);
-        return pattern;
-    }
-
-    /**
-     * Gateway: celestial gateway teleportation structure.
-     * A ring of marble with engraved blocks at cardinal positions.
-     */
-    private static PatternBlockArray buildGateway() {
-        PatternBlockArray pattern = register("gateway");
-        // Outer ring at y=-1
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                int distSq = dx * dx + dz * dz;
-                if (distSq >= 5 && distSq <= 10) {
-                    pattern.addBlock(BlocksAS.MARBLE_RAW.get().defaultBlockState(), dx, -1, dz);
-                }
-            }
-        }
-        // Engraved blocks at cardinal positions
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 3, -1, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -3, -1, 0);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 0, -1, 3);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 0, -1, -3);
-        return pattern;
-    }
-
-    /**
-     * Fountain: starlight fountain prime.
-     */
-    private static PatternBlockArray buildFountain() {
-        PatternBlockArray pattern = register("fountain");
-        // 3x3 marble base at y=-1
-        pattern.addBlockCube(BlocksAS.MARBLE_RAW.get().defaultBlockState(),
-                -1, -1, -1, 1, -1, 1);
-        // Override center (0,-1,0): accept marble_raw OR any BlockFountainPrime placed by the player
-        pattern.addBlock(new MatchableState() {
-            @Override
-            @Nonnull
-            public BlockState getDescriptiveState(long tick) {
-                return BlocksAS.MARBLE_RAW.get().defaultBlockState();
-            }
-
-            @Override
-            public boolean matches(@Nonnull BlockState state) {
-                return state.getBlock() == BlocksAS.MARBLE_RAW.get()
-                        || state.getBlock() instanceof BlockFountainPrime;
-            }
-        }, 0, -1, 0);
-        // Engraved corners at y=0
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -1, 0, -1);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 1, 0, -1);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), -1, 0, 1);
-        pattern.addBlock(BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState(), 1, 0, 1);
-        return pattern;
-    }
-
-    /**
-     * Tree beacon: infused wood frame around a natural tree.
-     */
-    private static PatternBlockArray buildTreeBeacon() {
-        PatternBlockArray pattern = register("tree_beacon");
-        // Infused wood ring at y=0
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                if ((Math.abs(dx) == 2) != (Math.abs(dz) == 2)) {
-                    // Ring edges only (not corners for XOR ring)
-                    continue;
-                }
-                if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
-                    pattern.addBlock(BlocksAS.INFUSED_WOOD.get().defaultBlockState(), dx, 0, dz);
-                }
-            }
-        }
-        // Corner pillars of infused wood
-        for (int y = 0; y <= 2; y++) {
-            pattern.addBlock(BlocksAS.INFUSED_WOOD_COLUMN.get().defaultBlockState(), -2, y, -2);
-            pattern.addBlock(BlocksAS.INFUSED_WOOD_COLUMN.get().defaultBlockState(), 2, y, -2);
-            pattern.addBlock(BlocksAS.INFUSED_WOOD_COLUMN.get().defaultBlockState(), -2, y, 2);
-            pattern.addBlock(BlocksAS.INFUSED_WOOD_COLUMN.get().defaultBlockState(), 2, y, 2);
-        }
-        return pattern;
-    }
-
-    /**
-     * Enhanced collector crystal multiblock. Centered on the celestial collector crystal
-     * at (0,0,0). Requires a ring of liquid starlight at y=-4, a marble column below the
-     * crystal, decorative corners and edges at y=-4/-3, and a raw marble floor at y=-5.
-     * The 3×3×3 volume immediately around the crystal (y=-1 to y=1) must be clear air.
+     * Patterns are built when they are first needed, as there are no blocks yet when this class loads.
      *
-     * <p>When built, celestial collector crystals gain a ×2 starlight production bonus.</p>
+     * @param center the block that needs the structure
      */
-    private static PatternBlockArray buildEnhancedCollectorCrystal() {
-        PatternBlockArray pattern = register("enhanced_collector_crystal");
-
-        BlockState chiseled = BlocksAS.MARBLE_CHISELED.get().defaultBlockState();
-        BlockState raw      = BlocksAS.MARBLE_RAW.get().defaultBlockState();
-        BlockState runed    = BlocksAS.MARBLE_RUNED.get().defaultBlockState();
-        BlockState engraved = BlocksAS.MARBLE_ENGRAVED.get().defaultBlockState();
-
-        MatchableState requiresAir = new MatchableState() {
-            @Override
-            @Nonnull
-            public BlockState getDescriptiveState(long tick) {
-                return Blocks.AIR.defaultBlockState();
+    private static Supplier<PatternBlockArray> pattern(String name, Supplier<BlockState> center, Layer... layers) {
+        return Lazy.of(() -> {
+            PatternBlockArray pattern = new PatternBlockArray(AstralSorcery.key("pattern_" + name));
+            pattern.addBlock(blockOf(center.get()), 0, 0, 0);
+            for (Layer layer : layers) {
+                layer.addTo(pattern);
             }
-            @Override
-            public boolean matches(@Nonnull BlockState state) {
-                return state.isAir();
-            }
-        };
-
-        MatchableState requiresLiquidStarlight = new MatchableState() {
-            @Override
-            @Nonnull
-            public BlockState getDescriptiveState(long tick) {
-                return BlocksAS.FLUID_LIQUID_STARLIGHT.get().defaultBlockState();
-            }
-            @Override
-            public boolean matches(@Nonnull BlockState state) {
-                return state.getBlock() == BlocksAS.FLUID_LIQUID_STARLIGHT.get();
-            }
-        };
-
-        // Raw marble floor at y=-5
-        pattern.addBlockCube(raw, -1, -5, -1, 1, -5, 1);
-
-        // 3×3×3 air zone around the crystal (y=-1 to y=1); center (0,0,0) is
-        // overwritten below with the celestial crystal block check.
-        for (int xx = -1; xx <= 1; xx++) {
-            for (int yy = -1; yy <= 1; yy++) {
-                for (int zz = -1; zz <= 1; zz++) {
-                    pattern.addBlock(requiresAir, xx, yy, zz);
-                }
-            }
-        }
-
-        // The crystal itself must be a celestial collector crystal
-        pattern.addBlock(BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get().defaultBlockState(), 0, 0, 0);
-
-        // Liquid starlight ring at y=-4
-        for (BlockPos offset : BlockEntityCollectorCrystal.OFFSETS_LIQUID_STARLIGHT) {
-            pattern.addBlock(requiresLiquidStarlight, offset.getX(), offset.getY(), offset.getZ());
-        }
-
-        // Central column: chiseled → pillar → engraved
-        pattern.addBlock(chiseled, 0, -2, 0);
-        pattern.addBlock(BlocksAS.MARBLE_PILLAR.get().defaultBlockState(), 0, -3, 0);
-        pattern.addBlock(engraved,  0, -4, 0);
-
-        // Corner decorations at y=-4 (chiseled) and y=-3 (engraved)
-        pattern.addBlock(chiseled, -2, -4, -2);
-        pattern.addBlock(chiseled, -2, -4,  2);
-        pattern.addBlock(chiseled,  2, -4,  2);
-        pattern.addBlock(chiseled,  2, -4, -2);
-        pattern.addBlock(engraved, -2, -3, -2);
-        pattern.addBlock(engraved, -2, -3,  2);
-        pattern.addBlock(engraved,  2, -3,  2);
-        pattern.addBlock(engraved,  2, -3, -2);
-
-        // Runed marble edges at y=-4
-        pattern.addBlock(runed, -2, -4, -1);
-        pattern.addBlock(runed, -2, -4,  0);
-        pattern.addBlock(runed, -2, -4,  1);
-        pattern.addBlock(runed,  2, -4, -1);
-        pattern.addBlock(runed,  2, -4,  0);
-        pattern.addBlock(runed,  2, -4,  1);
-        pattern.addBlock(runed, -1, -4, -2);
-        pattern.addBlock(runed,  0, -4, -2);
-        pattern.addBlock(runed,  1, -4, -2);
-        pattern.addBlock(runed, -1, -4,  2);
-        pattern.addBlock(runed,  0, -4,  2);
-        pattern.addBlock(runed,  1, -4,  2);
-
-        return pattern;
+            return pattern;
+        });
     }
 
-    // ========================================================================
-    // Registration helper
-    // ========================================================================
+    private static BlockState altar(BlockAltar.AltarType type) {
+        return BlocksAS.ALTAR.get().defaultBlockState().setValue(BlockAltar.ALTAR_TYPE, type);
+    }
 
-    private static PatternBlockArray register(String name) {
-        PatternBlockArray pattern = new PatternBlockArray(AstralSorcery.key(name));
-        ALL_PATTERNS.add(pattern);
-        return pattern;
+    private static Layer layer(int y, String... rows) {
+        return pattern -> {
+            int radius = rows.length / 2;
+            for (int z = 0; z < rows.length; z++) {
+                for (int x = 0; x < rows[z].length(); x++) {
+                    add(pattern, rows[z].charAt(x), x - radius, y, z - radius);
+                }
+            }
+        };
+    }
+
+    private static Layer corners(int y, int radius, char block) {
+        return pattern -> {
+            for (int x : new int[] {-radius, radius}) {
+                for (int z : new int[] {-radius, radius}) {
+                    add(pattern, block, x, y, z);
+                }
+            }
+        };
+    }
+
+    private static void add(PatternBlockArray pattern, char symbol, int x, int y, int z) {
+        switch (symbol) {
+            case ' ', '@' -> { }
+            case 'o' -> pattern.addBlock(MatchableState.REQUIRES_AIR, x, y, z);
+            case 'v' -> pattern.addBlock(pillar(PillarType.BOTTOM), x, y, z);
+            case '|' -> pattern.addBlock(pillar(PillarType.MIDDLE), x, y, z);
+            case '^' -> pattern.addBlock(pillar(PillarType.TOP), x, y, z);
+            default -> pattern.addBlock(exactState(symbol), x, y, z);
+        }
+    }
+
+    private static BlockState exactState(char symbol) {
+        return (switch (symbol) {
+            case 'B' -> BlocksAS.MARBLE_BRICKS.get();
+            case 'M' -> BlocksAS.MARBLE_RAW.get();
+            case 'R' -> BlocksAS.MARBLE_RUNED.get();
+            case 'A' -> BlocksAS.MARBLE_ARCH.get();
+            case 'C' -> BlocksAS.MARBLE_CHISELED.get();
+            case 'E' -> BlocksAS.MARBLE_ENGRAVED.get();
+            case 'S' -> BlocksAS.BLACK_MARBLE_RAW.get();
+            case 'L' -> BlocksAS.FLUID_LIQUID_STARLIGHT.get();
+            case 'W' -> Blocks.WATER;
+            default -> throw new IllegalArgumentException("Unknown block in structure: " + symbol);
+        }).defaultBlockState();
+    }
+
+    /** Pillars find their shape on their own, so any is fine. */
+    private static MatchableState pillar(PillarType shape) {
+        return blockOf(BlocksAS.MARBLE_PILLAR.get().defaultBlockState().setValue(BlockPillar.PILLAR_TYPE, shape));
+    }
+
+    private static MatchableState blockOf(BlockState display) {
+        return new SimpleMatchableBlock(display.getBlock()) {
+            @Nonnull
+            @Override
+            public BlockState getDescriptiveState(long tick) {
+                return display;
+            }
+        };
+    }
+
+    private interface Layer {
+
+        void addTo(PatternBlockArray pattern);
     }
 }

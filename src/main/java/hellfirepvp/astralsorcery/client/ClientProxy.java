@@ -7,16 +7,18 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client;
 
+import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
 import hellfirepvp.astralsorcery.client.event.ClientRenderEventHandler;
 import hellfirepvp.astralsorcery.client.event.EventHandlerClientMantleTick;
 import hellfirepvp.astralsorcery.client.event.ItemHeldEffectRenderer;
 import hellfirepvp.astralsorcery.client.event.effect.LightbeamRenderHelper;
 import hellfirepvp.astralsorcery.client.input.KeyBindingsAS;
+import hellfirepvp.astralsorcery.client.lib.TexturesAS;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityCelestialCrystal;
-import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
-import hellfirepvp.astralsorcery.client.render.overlay.OverlayItemEffects;
-import hellfirepvp.astralsorcery.client.render.overlay.OverlayPerkExperience;
-import hellfirepvp.astralsorcery.client.render.overlay.OverlayStarlightGauge;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityFlare;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityGrapplingHook;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityIlluminationSpark;
@@ -28,10 +30,10 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntityShootingStar;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntitySpectralTool;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
 import hellfirepvp.astralsorcery.client.render.layer.LayerStarryGlow;
-import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
-import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
-import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
-import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
+import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
+import hellfirepvp.astralsorcery.client.render.overlay.OverlayItemEffects;
+import hellfirepvp.astralsorcery.client.render.overlay.OverlayPerkExperience;
+import hellfirepvp.astralsorcery.client.render.overlay.OverlayStarlightGauge;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAttunementAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderChalice;
@@ -45,42 +47,41 @@ import hellfirepvp.astralsorcery.client.render.tile.RenderRefractionTable;
 import hellfirepvp.astralsorcery.client.render.tile.RenderRelay;
 import hellfirepvp.astralsorcery.client.render.tile.RenderRitualPedestal;
 import hellfirepvp.astralsorcery.client.render.tile.RenderSpectralRelay;
-import hellfirepvp.astralsorcery.client.render.tile.RenderTileFakedState;
 import hellfirepvp.astralsorcery.client.render.tile.RenderTelescope;
+import hellfirepvp.astralsorcery.client.render.tile.RenderTileFakedState;
 import hellfirepvp.astralsorcery.client.render.tile.RenderTreeBeacon;
 import hellfirepvp.astralsorcery.client.render.tile.RenderWell;
+import hellfirepvp.astralsorcery.client.resource.AssetLibrary;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarAttunement;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarConstellation;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarDiscovery;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
+import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournal;
+import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalConstellationOverview;
+import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
+import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
+import hellfirepvp.astralsorcery.client.screen.journal.bookmark.BookmarkProvider;
 import hellfirepvp.astralsorcery.client.sky.AstralSkyRenderer;
+import hellfirepvp.astralsorcery.client.structure.StructurePreview;
 import hellfirepvp.astralsorcery.common.CommonProxy;
 import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
+import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.MenuTypesAS;
-import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.world.entity.player.Player;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
-import hellfirepvp.astralsorcery.client.lib.TexturesAS;
-import hellfirepvp.astralsorcery.client.resource.AssetLibrary;
-import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournal;
-import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalConstellationOverview;
-import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
-import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
-import hellfirepvp.astralsorcery.client.screen.journal.bookmark.BookmarkProvider;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
-import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
@@ -159,6 +160,9 @@ public class ClientProxy extends CommonProxy {
 
         // World-space effects for held items implementing ItemHeldRender
         forgeBus.register(ItemHeldEffectRenderer.INSTANCE);
+
+        // Structures shown by the resonating wand
+        forgeBus.register(StructurePreview.INSTANCE);
 
         // Attunement camera orbit effect
         forgeBus.register(hellfirepvp.astralsorcery.client.effect.AttunementCameraEffect.INSTANCE);

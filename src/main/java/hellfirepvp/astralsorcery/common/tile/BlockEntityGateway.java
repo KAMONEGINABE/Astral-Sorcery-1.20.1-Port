@@ -2,14 +2,15 @@ package hellfirepvp.astralsorcery.common.tile;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.data.world.GatewayHandler;
+import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
+import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
-import net.minecraft.resources.ResourceLocation;
-import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
-import hellfirepvp.astralsorcery.common.lib.TagsAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -51,7 +52,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
     @Nonnull
     private DyeColor color = DyeColor.WHITE;
 
-    private boolean structureValid = false;
     private boolean registeredInNetwork = false;
     private double starlightBuffer = 0.0;
 
@@ -76,14 +76,8 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
             return;
         }
 
-        // Periodically validate structure
-        if (getTicksExisted() % STRUCTURE_CHECK_INTERVAL == 0) {
-            boolean wasValid = structureValid;
-            structureValid = validateStructure();
-            if (wasValid != structureValid) {
-                markForUpdate();
-            }
-        }
+        doesSeeSky();
+        hasMultiblock();
     }
 
     /**
@@ -127,32 +121,14 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         super.setRemoved();
     }
 
-    /**
-     * Validates the gateway multiblock structure.
-     * Requires open sky and 4 AS marble blocks at cardinal positions.
-     */
-    private boolean validateStructure() {
-        Level level = getLevel();
-        if (level == null) return false;
+    @Nonnull
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return StructuresAS.getGateway();
+    }
 
-        // Must have open sky above for starlight reception
-        if (!level.canSeeSky(worldPosition.above())) {
-            return false;
-        }
-
-        // Check for the 4 AS marble pillars at cardinal positions
-        BlockPos[] pillarPositions = {
-                worldPosition.offset(2, 0, 0),
-                worldPosition.offset(-2, 0, 0),
-                worldPosition.offset(0, 0, 2),
-                worldPosition.offset(0, 0, -2)
-        };
-
-        for (BlockPos pillar : pillarPositions) {
-            if (!level.getBlockState(pillar).is(TagsAS.Blocks.MARBLE)) {
-                return false;
-            }
-        }
+    @Override
+    protected boolean seesSkyInNoSkyWorlds() {
         return true;
     }
 
@@ -219,7 +195,7 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
     }
 
     public boolean isStructureValid() {
-        return structureValid;
+        return hasMultiblock() && doesSeeSky();
     }
 
     @Nonnull
@@ -261,7 +237,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         if (compound.contains("gatewayColor")) {
             this.color = DyeColor.byId(compound.getInt("gatewayColor"));
         }
-        this.structureValid = compound.getBoolean("structureValid");
         this.starlightBuffer = compound.getDouble("starlightBuffer");
     }
 
@@ -274,7 +249,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
             compound.putString("displayName", dn);
         }
         compound.putInt("gatewayColor", color.getId());
-        compound.putBoolean("structureValid", structureValid);
         compound.putDouble("starlightBuffer", starlightBuffer);
     }
 

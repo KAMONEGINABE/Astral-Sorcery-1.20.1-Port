@@ -42,7 +42,7 @@ public class RenderAltar implements BlockEntityRenderer<BlockEntityAltar> {
             AltarRecipeEffects.getEffects(craft.getRecipe()).forEach(effect ->
                     effect.onRender(altar, craft.getState(), poseStack, bufferSource, partialTick, packedLight));
         }
-        if (altar.getAltarType() == BlockAltar.AltarType.RADIANCE) {
+        if (altar.getAltarType() == BlockAltar.AltarType.RADIANCE && altar.hasMultiblock()) {
             renderFocusOnGround(altar, poseStack, bufferSource);
             renderStar(altar, partialTick, poseStack, bufferSource);
         }

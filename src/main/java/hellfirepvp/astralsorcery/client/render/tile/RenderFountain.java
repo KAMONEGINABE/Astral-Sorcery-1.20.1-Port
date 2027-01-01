@@ -32,7 +32,7 @@ public class RenderFountain implements BlockEntityRenderer<BlockEntityFountain> 
     public void render(@Nonnull BlockEntityFountain fountain, float partialTick,
                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
                         int packedLight, int packedOverlay) {
-        if (!fountain.isStructureValid()) return;
+        if (!fountain.hasMultiblock()) return;
 
         int fluidAmount = fountain.getTank().getFluidAmount();
         if (fluidAmount <= 0) return;

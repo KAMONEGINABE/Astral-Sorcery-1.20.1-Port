@@ -1,14 +1,24 @@
 package hellfirepvp.astralsorcery.common.lib.structure;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.Fluid;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -23,6 +33,7 @@ public class PatternBlockArray {
 
     private final ResourceLocation registryName;
     private final Map<BlockPos, MatchableState> pattern = new LinkedHashMap<>();
+    private BoundingBox bounds = null;
 
     public PatternBlockArray(@Nonnull ResourceLocation registryName) {
         this.registryName = registryName;
@@ -34,19 +45,19 @@ public class PatternBlockArray {
     }
 
     /**
-     * Add a block to the pattern using an exact BlockState.
+     * Add a block to the pattern that has to be in exactly this state.
      */
     public void addBlock(@Nonnull BlockState state, int x, int y, int z) {
-        addBlock(new SimpleMatchableBlock(state.getBlock()) {
-            @Override
+        addBlock(new MatchableState() {
             @Nonnull
+            @Override
             public BlockState getDescriptiveState(long tick) {
                 return state;
             }
 
             @Override
             public boolean matches(@Nonnull BlockState worldState) {
-                return worldState == state || worldState.getBlock() == state.getBlock();
+                return worldState == state;
             }
         }, x, y, z);
     }
@@ -55,28 +66,9 @@ public class PatternBlockArray {
      * Add a block to the pattern using a MatchableState for polymorphic matching.
      */
     public void addBlock(@Nonnull MatchableState matchable, int x, int y, int z) {
-        this.pattern.put(new BlockPos(x, y, z), matchable);
-    }
-
-    /**
-     * Add a cube of the same block state to the pattern.
-     * Coordinates are inclusive on both ends.
-     */
-    public void addBlockCube(@Nonnull BlockState state, int x1, int y1, int z1, int x2, int y2, int z2) {
-        int minX = Math.min(x1, x2);
-        int maxX = Math.max(x1, x2);
-        int minY = Math.min(y1, y2);
-        int maxY = Math.max(y1, y2);
-        int minZ = Math.min(z1, z2);
-        int maxZ = Math.max(z1, z2);
-
-        for (int x = minX; x <= maxX; x++) {
-            for (int y = minY; y <= maxY; y++) {
-                for (int z = minZ; z <= maxZ; z++) {
-                    addBlock(state, x, y, z);
-                }
-            }
-        }
+        BlockPos pos = new BlockPos(x, y, z);
+        this.pattern.put(pos, matchable);
+        this.bounds = this.bounds == null ? new BoundingBox(pos) : this.bounds.encapsulate(pos);
     }
 
     /**
@@ -86,6 +78,48 @@ public class PatternBlockArray {
     @Nonnull
     public Map<BlockPos, MatchableState> getPattern() {
         return Collections.unmodifiableMap(this.pattern);
+    }
+
+    /** The box around all blocks of the pattern, relative to its center. */
+    @Nonnull
+    public BoundingBox getBounds() {
+        return this.bounds == null ? new BoundingBox(BlockPos.ZERO) : this.bounds;
+    }
+
+    @Nonnull
+    public Component getDisplayName() {
+        return Component.translatable(this.registryName.toLanguageKey("structure", "name"));
+    }
+
+    /** The items it takes to build this, each kind once. */
+    @Nonnull
+    public List<ItemStack> getMaterials() {
+        Map<Item, ItemStack> materials = new LinkedHashMap<>();
+        for (MatchableState matchable : this.pattern.values()) {
+            BlockState state = matchable.getDescriptiveState(0);
+            Fluid fluid = state.getFluidState().getType();
+            Item item = state.getBlock() instanceof LiquidBlock ? fluid.getBucket() : state.getBlock().asItem();
+            if (item != Items.AIR) {
+                materials.computeIfAbsent(item, key -> new ItemStack(key, 0)).grow(1);
+            }
+        }
+        return new ArrayList<>(materials.values());
+    }
+
+    /** Builds this in the world, from bottom to top. */
+    public void placeInWorld(@Nonnull Level level, @Nonnull BlockPos origin) {
+        this.pattern.entrySet().stream()
+                .sorted(Comparator.comparingInt(entry -> entry.getKey().getY()))
+                .filter(entry -> !entry.getValue().matches(level.getBlockState(origin.offset(entry.getKey()))))
+                .forEach(entry -> level.setBlockAndUpdate(origin.offset(entry.getKey()),
+                        entry.getValue().getDescriptiveState(0)));
+    }
+
+    /** Whether the whole area the pattern covers is loaded, so it can be checked. */
+    public boolean isAreaLoaded(@Nonnull Level level, @Nonnull BlockPos origin) {
+        BoundingBox box = getBounds();
+        return level.hasChunksAt(origin.getX() + box.minX(), origin.getZ() + box.minZ(),
+                origin.getX() + box.maxX(), origin.getZ() + box.maxZ());
     }
 
     /**

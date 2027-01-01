@@ -1,19 +1,21 @@
 package hellfirepvp.astralsorcery.common.tile;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
-import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
-import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
-import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
-import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProperties;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProvider;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
-import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
+import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
+import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
+import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
+import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
@@ -67,7 +69,6 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
     private static final double MIN_RITUAL_SPEED = 0.5;
 
     /** How often to check multiblock validity (ticks). */
-    private static final int STRUCTURE_CHECK_INTERVAL = 60;
 
     /** How often a ritual running at full speed applies its effects (ticks). */
     private static final int EFFECT_INTERVAL = 40;
@@ -80,7 +81,6 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
 
     private boolean ritualActive = false;
     private int effectRange = defaultEffectRange();
-    private boolean hasMultiblock = false;
     private double storedStarlight = 0;
     private double effectProgress = 0;
     private boolean registeredInNetwork = false;
@@ -124,14 +124,9 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         Level level = getLevel();
         if (level == null) return;
 
-        // Periodically check multiblock structure
-        if (getTicksExisted() % STRUCTURE_CHECK_INTERVAL == 0) {
-            hasMultiblock = validateStructure();
-        }
-
         // Activation conditions: valid structure, crystal present, constellation attuned
-        boolean canRun = hasMultiblock && !heldCrystal.isEmpty() && attunedConstellation != null;
-        if (canRun) {
+        boolean canRun = hasMultiblock() && !heldCrystal.isEmpty() && attunedConstellation != null;
+        if (doesSeeSky() && canRun) {
             storeStarlight(calculateSkyCollection(level));
         }
         boolean shouldBeActive = canRun && storedStarlight > 0;
@@ -196,32 +191,10 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         provider.tick(level, worldPosition, properties);
     }
 
-    /**
-     * Validates the ritual pedestal multiblock structure.
-     */
-    private boolean validateStructure() {
-        Level level = getLevel();
-        if (level == null) return false;
-
-        // Must have sky access
-        if (!level.canSeeSky(worldPosition.above(2))) {
-            return false;
-        }
-
-        // Check for support pillars at ±2 positions
-        BlockPos[] pillarPositions = {
-                worldPosition.offset(2, 0, 0),
-                worldPosition.offset(-2, 0, 0),
-                worldPosition.offset(0, 0, 2),
-                worldPosition.offset(0, 0, -2)
-        };
-
-        for (BlockPos pillar : pillarPositions) {
-            if (level.getBlockState(pillar).isAir()) {
-                return false;
-            }
-        }
-        return true;
+    @Nonnull
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return StructuresAS.getRitualPedestal();
     }
 
     // ========================================================================
@@ -297,10 +270,6 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         this.effectRange = Math.max(1, range);
     }
 
-    public boolean hasMultiblock() {
-        return hasMultiblock;
-    }
-
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
@@ -337,7 +306,6 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         this.ritualActive = compound.getBoolean("ritualActive");
         this.effectRange = compound.contains("effectRange")
                 ? compound.getInt("effectRange") : defaultEffectRange();
-        this.hasMultiblock = compound.getBoolean("hasMultiblock");
         this.storedStarlight = compound.getDouble("storedStarlight");
     }
 
@@ -346,7 +314,6 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         super.writeSaveNBT(compound);
         compound.putBoolean("ritualActive", ritualActive);
         compound.putInt("effectRange", effectRange);
-        compound.putBoolean("hasMultiblock", hasMultiblock);
         compound.putDouble("storedStarlight", storedStarlight);
     }
 }

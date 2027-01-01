@@ -331,6 +331,23 @@ public final class RenderTypesAS {
                     .setOutputState(Shaders.TRANSLUCENT)
                     .createCompositeState(true));
 
+    /** Blocks of a structure that still have to be placed, visible through everything. */
+    public static final RenderType STRUCTURE_PREVIEW = createType(
+            "structure_preview",
+            DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS,
+            262144,
+            true, false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.ENTITY_TRANSLUCENT)
+                    .setTextureState(Shaders.BLOCK_SHEET)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setLightmapState(LIGHTMAP_ENABLED)
+                    .setOverlayState(Shaders.WITH_OVERLAY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
+
     // =========================================================================
     // Constellation render types — star/line overlays
     // =========================================================================
@@ -627,6 +644,8 @@ public final class RenderTypesAS {
         static final ShaderStateShard POSITION_COLOR_TEX_LIGHTMAP = POSITION_COLOR_TEX_LIGHTMAP_SHADER;
         static final ShaderStateShard RENDERTYPE_TRANSLUCENT = RENDERTYPE_TRANSLUCENT_SHADER;
         static final ShaderStateShard RENDERTYPE_LINES = RENDERTYPE_LINES_SHADER;
+        static final ShaderStateShard ENTITY_TRANSLUCENT = RENDERTYPE_ENTITY_TRANSLUCENT_SHADER;
+        static final OverlayStateShard WITH_OVERLAY = OVERLAY;
         static final TextureStateShard BLOCK_SHEET = BLOCK_SHEET_MIPPED;
         static final OutputStateShard TRANSLUCENT = TRANSLUCENT_TARGET;
 

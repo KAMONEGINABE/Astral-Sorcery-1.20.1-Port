@@ -10,13 +10,14 @@ package hellfirepvp.astralsorcery.common.tile;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.ItemGlassLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
-import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.StructuresAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
-import hellfirepvp.astralsorcery.common.util.tile.TileUtils;
-import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import hellfirepvp.astralsorcery.common.util.block.BlockDiscoverer;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
+import hellfirepvp.astralsorcery.common.util.tile.TileUtils;
+import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -63,7 +64,7 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
     private static final int RELAY_SEARCH_RADIUS = 8;
 
     /** How often to re-validate structure and re-search for altar/relays (ticks). */
-    private static final int STRUCTURE_CHECK_INTERVAL = 40;
+    private static final int SEARCH_INTERVAL = 40;
 
     /** Starlight provided per tick when active (matches 1.16 heightAmount * 45). */
     private static final float BASE_STARLIGHT_RATE = 45.0F;
@@ -77,7 +78,6 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
     private BlockPos closestRelayPos = null;
 
     private float proximityMultiplier = 1.0F;
-    private boolean hasMultiblock = false;
 
     public BlockEntitySpectralRelay(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.SPECTRAL_RELAY.get(), pos, state);
@@ -115,18 +115,13 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
 
 
         // Periodic re-validation
-        if (getTicksExisted() % STRUCTURE_CHECK_INTERVAL == 0) {
-            hasMultiblock = validateStructure();
-            if (hasMultiblock && hasGlassLens()) {
-                updateAltarPos();
-                updateRelayProximity();
-            } else if (!hasGlassLens()) {
-                altarPos = null;
-            }
+        if (hasMultiblock() && getTicksExisted() % SEARCH_INTERVAL == 0) {
+            updateAltarPos();
+            updateRelayProximity();
         }
 
         BlockPos ap = altarPos;
-        if (hasMultiblock && hasGlassLens() && ap != null) {
+        if (hasMultiblock() && ap != null) {
             ChunkUtils.executeWithChunk(level, ap, () -> {
                 BlockEntityAltar altar = TileUtils.getTileAt(level, ap, BlockEntityAltar.class, true);
                 if (altar == null) {
@@ -162,32 +157,21 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
     // Multiblock validation
     // ========================================================================
 
-    /**
-     * Validates the marble platform beneath the relay:
-     * Black marble directly below; chiseled marble at diagonals; marble arch at cardinals.
-     */
-    private boolean validateStructure() {
-        Level level = getLevel();
-        if (level == null) return false;
+    /** Relays only work, and only need their structure, with a lens. */
+    @Nullable
+    @Override
+    public PatternBlockArray getRequiredStructure() {
+        return hasGlassLens() ? StructuresAS.getSpectralRelay() : null;
+    }
 
-        BlockPos center = getBlockPos().below();
-
-        // Black marble directly below
-        if (!level.getBlockState(center).is(BlocksAS.BLACK_MARBLE_RAW.get())) {
-            return false;
+    @Override
+    protected void onMultiblockChanged(boolean hasMultiblock) {
+        if (hasMultiblock) {
+            updateAltarPos();
+            updateRelayProximity();
+        } else {
+            altarPos = null;
         }
-        // Chiseled marble at diagonals
-        if (!level.getBlockState(center.offset(-1, 0, -1)).is(BlocksAS.MARBLE_CHISELED.get())) return false;
-        if (!level.getBlockState(center.offset( 1, 0, -1)).is(BlocksAS.MARBLE_CHISELED.get())) return false;
-        if (!level.getBlockState(center.offset(-1, 0,  1)).is(BlocksAS.MARBLE_CHISELED.get())) return false;
-        if (!level.getBlockState(center.offset( 1, 0,  1)).is(BlocksAS.MARBLE_CHISELED.get())) return false;
-        // Marble arch at cardinals
-        if (!level.getBlockState(center.offset(-1, 0,  0)).is(BlocksAS.MARBLE_ARCH.get())) return false;
-        if (!level.getBlockState(center.offset( 1, 0,  0)).is(BlocksAS.MARBLE_ARCH.get())) return false;
-        if (!level.getBlockState(center.offset( 0, 0, -1)).is(BlocksAS.MARBLE_ARCH.get())) return false;
-        if (!level.getBlockState(center.offset( 0, 0,  1)).is(BlocksAS.MARBLE_ARCH.get())) return false;
-
-        return true;
     }
 
     // ========================================================================
@@ -196,11 +180,7 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
 
     private void updateAltarPos() {
         Level level = getLevel();
-        if (level == null || !hasGlassLens() || !hasMultiblock) {
-            altarPos = null;
-            markForUpdate();
-            return;
-        }
+        if (level == null) return;
 
         Set<BlockPos> altarPositions = BlockDiscoverer.searchForTileEntitiesAround(
                 level, getBlockPos(), ALTAR_SEARCH_RADIUS, tile -> tile instanceof BlockEntityAltar);
@@ -231,7 +211,7 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
                         tile instanceof BlockEntitySpectralRelay relay
                                 && !relay.getBlockPos().equals(thisPos)
                                 && relay.hasGlassLens()
-                                && relay.hasMultiblock);
+                                && relay.hasMultiblock());
 
         BlockPos closest = null;
         for (BlockPos pos : nearby) {
@@ -268,10 +248,6 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
 
     public boolean hasGlassLens() {
         return inventory.getStackInSlot(0).getItem() instanceof ItemGlassLens;
-    }
-
-    public boolean hasMultiblock() {
-        return hasMultiblock;
     }
 
     @Nonnull
@@ -317,7 +293,6 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
         inventory.deserialize(compound.getCompound("inventory"));
         altarPos = compound.contains("altarPos") ? NbtUtils.readBlockPos(compound.getCompound("altarPos")) : null;
         closestRelayPos = compound.contains("closestRelayPos") ? NbtUtils.readBlockPos(compound.getCompound("closestRelayPos")) : null;
-        hasMultiblock = compound.getBoolean("hasMultiblock");
         proximityMultiplier = compound.getFloat("proximityMultiplier");
     }
 
@@ -333,7 +308,6 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
         if (crp != null) {
             compound.put("closestRelayPos", NbtUtils.writeBlockPos(crp));
         }
-        compound.putBoolean("hasMultiblock", hasMultiblock);
         compound.putFloat("proximityMultiplier", proximityMultiplier);
     }
 }

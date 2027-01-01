@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.item.wand;
 
+import hellfirepvp.astralsorcery.client.structure.StructurePreview;
 import hellfirepvp.astralsorcery.common.auxiliary.link.IItemLinkingTool;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
 import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
@@ -7,8 +8,10 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
+import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -76,6 +79,7 @@ public class ItemWand extends ItemAS implements IItemLinkingTool {
 
         // Client side: swing arm and prevent block GUI (crafting tables etc.)
         if (level.isClientSide()) {
+            showUnfinishedStructure(level, ctx.getClickedPos());
             return InteractionResult.sidedSuccess(true);
         }
 
@@ -167,11 +171,20 @@ public class ItemWand extends ItemAS implements IItemLinkingTool {
                                         @Nonnull InteractionHand hand,
                                         @Nonnull ItemStack stack,
                                         @Nonnull BlockHitResult hit) {
-        // Try linking first
+        BlockPos pos = hit.getBlockPos();
+        PatternBlockArray unfinished = getUnfinishedStructure(level, pos);
+        if (unfinished != null && player.isShiftKeyDown() && player.isCreative()) {
+            unfinished.placeInWorld(level, pos);
+            return InteractionResult.SUCCESS;
+        }
+
         InteractionResult linkResult = LinkHandler.handleInteraction(level, player, hand, stack, hit);
         if (linkResult.consumesAction()) return linkResult;
 
-        BlockPos pos = hit.getBlockPos();
+        // The client shows what is missing
+        if (unfinished != null) {
+            return InteractionResult.SUCCESS;
+        }
         if (level.getBlockEntity(pos) instanceof BlockEntityAltar altar) {
             altar.onWandInteract(player);
             return InteractionResult.SUCCESS;
@@ -187,6 +200,27 @@ public class ItemWand extends ItemAS implements IItemLinkingTool {
         }
 
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean shouldInteractWhenSneaking() {
+        return true;
+    }
+
+    /** The structure the block at the position needs, if it isn't complete. */
+    @Nullable
+    private static PatternBlockArray getUnfinishedStructure(@Nonnull Level level, @Nonnull BlockPos pos) {
+        PatternBlockArray structure = level.getBlockEntity(pos) instanceof BlockEntityTick tile
+                ? tile.getRequiredStructure() : null;
+        return structure == null || structure.matches(level, pos) ? null : structure;
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    private static void showUnfinishedStructure(@Nonnull Level level, @Nonnull BlockPos pos) {
+        PatternBlockArray structure = getUnfinishedStructure(level, pos);
+        if (structure != null) {
+            StructurePreview.show(level, pos, structure);
+        }
     }
 
     // =========================================================================
