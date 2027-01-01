@@ -4,54 +4,68 @@ import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntitySynchronized;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nonnull;
 
-/**
- * Block entity for the Telescope.
- * Stores which constellations the player has discovered at this telescope.
- * Does not tick — constellation tracking is done server-side on player interaction.
- *
- * <p>1.16 -> 1.20 changes:
- * TileEntity -> BlockEntity, TileEntityType -> BlockEntityType,
- * pos/state constructor required.</p>
- */
+/** Knows the direction the telescope is turned to. */
 public class BlockEntityTelescope extends BlockEntitySynchronized {
 
-    private boolean hasBeenUsed = false;
+    private TelescopeRotation rotation = TelescopeRotation.N;
 
     public BlockEntityTelescope(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.TELESCOPE.get(), pos, state);
     }
 
-    /**
-     * Get a tick count for renderer animations.
-     * Since the telescope does not tick, uses the level game time.
-     */
-    public long getTicksExisted() {
-        net.minecraft.world.level.Level level = getLevel();
-        return level != null ? level.getGameTime() : 0L;
+    @Nonnull
+    public TelescopeRotation getRotation() {
+        return rotation;
     }
 
-    public boolean hasBeenUsed() {
-        return hasBeenUsed;
-    }
-
-    public void setUsed() {
-        this.hasBeenUsed = true;
+    public void setRotation(@Nonnull TelescopeRotation rotation) {
+        this.rotation = rotation;
         markForUpdate();
+    }
+
+    @Override
+    public AABB getRenderBoundingBox() {
+        return new AABB(worldPosition).inflate(1).expandTowards(0, 1, 0);
     }
 
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
-        this.hasBeenUsed = compound.getBoolean("hasBeenUsed");
+        int last = TelescopeRotation.values().length - 1;
+        this.rotation = TelescopeRotation.values()[Mth.clamp(compound.getInt("rotation"), 0, last)];
     }
 
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
-        compound.putBoolean("hasBeenUsed", this.hasBeenUsed);
+        compound.putInt("rotation", this.rotation.ordinal());
+    }
+
+    /** Clockwise, beginning in the north. */
+    public enum TelescopeRotation {
+        N,
+        N_E,
+        E,
+        S_E,
+        S,
+        S_W,
+        W,
+        N_W;
+
+        @Nonnull
+        public TelescopeRotation nextClockwise() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+
+        @Nonnull
+        public TelescopeRotation nextCounterClockwise() {
+            return values()[(ordinal() + values().length - 1) % values().length];
+        }
     }
 }

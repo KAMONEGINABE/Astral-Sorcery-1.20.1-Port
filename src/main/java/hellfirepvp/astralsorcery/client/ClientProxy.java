@@ -20,6 +20,7 @@ import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelTelescope;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelRefractionTable;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityCelestialCrystal;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityFlare;
@@ -56,6 +57,7 @@ import hellfirepvp.astralsorcery.client.screen.ScreenAltarAttunement;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarConstellation;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarDiscovery;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
+import hellfirepvp.astralsorcery.client.screen.ScreenObservatory;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournal;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalConstellationOverview;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
@@ -224,6 +226,7 @@ public class ClientProxy extends CommonProxy {
         event.registerLayerDefinition(ModelRefractionTable.LAYER, ModelRefractionTable::createLayerDefinition);
         event.registerLayerDefinition(ModelAttunementAltar.LAYER, ModelAttunementAltar::createLayerDefinition);
         event.registerLayerDefinition(ModelObservatory.LAYER, ModelObservatory::createLayerDefinition);
+        event.registerLayerDefinition(ModelTelescope.LAYER, ModelTelescope::createLayerDefinition);
         event.registerLayerDefinition(ModelLens.LAYER, ModelLens::createLayerDefinition);
         event.registerLayerDefinition(ModelLensColored.LAYER, ModelLensColored::createLayerDefinition);
         event.registerLayerDefinition(hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle.LAYER,
@@ -282,6 +285,7 @@ public class ClientProxy extends CommonProxy {
             MenuScreens.register(MenuTypesAS.ALTAR_ATTUNEMENT.get(), ScreenAltarAttunement::new);
             MenuScreens.register(MenuTypesAS.ALTAR_CONSTELLATION.get(), ScreenAltarConstellation::new);
             MenuScreens.register(MenuTypesAS.ALTAR_RADIANCE.get(), ScreenAltarRadiance::new);
+            MenuScreens.register(MenuTypesAS.OBSERVATORY.get(), ScreenObservatory::new);
 
             // Resonator model override: selects starlight/liquid/structure model based on active upgrade
             ItemProperties.register(ItemsAS.RESONATOR.get(),

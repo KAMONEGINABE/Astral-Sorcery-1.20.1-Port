@@ -68,12 +68,15 @@ public class PktDiscoverConstellation {
         ctx.get().setPacketHandled(true);
     }
 
+    /** Whether the player has a telescope with open sky above it. */
     private static boolean isLookingThroughTelescope(@Nonnull ServerPlayer player) {
-        return player.isHolding(ItemsAS.HAND_TELESCOPE.get())
+        Level level = player.level();
+        return player.isHolding(ItemsAS.HAND_TELESCOPE.get()) && level.canSeeSky(player.blockPosition().above())
                 || BlockPos.betweenClosedStream(player.getBoundingBox().inflate(TELESCOPE_DISTANCE))
-                        .filter(player.level()::isLoaded)
-                        .map(player.level()::getBlockEntity)
-                        .anyMatch(be -> be instanceof BlockEntityTelescope || be instanceof BlockEntityObservatory);
+                        .filter(level::isLoaded)
+                        .filter(pos -> level.getBlockEntity(pos) instanceof BlockEntityTelescope
+                                || level.getBlockEntity(pos) instanceof BlockEntityObservatory)
+                        .anyMatch(pos -> level.canSeeSky(pos.above()));
     }
 
     private static void performDiscovery(@Nonnull ServerPlayer player,
@@ -84,12 +87,6 @@ public class PktDiscoverConstellation {
         if (!DayTimeHelper.isNight(level)) {
             AstralSorcery.log.debug("Discovery denied for {}: not nighttime",
                     player.getName().getString());
-            return;
-        }
-
-        // Must be able to see the sky
-        BlockPos playerPos = player.blockPosition();
-        if (!level.canSeeSky(playerPos.above())) {
             return;
         }
 

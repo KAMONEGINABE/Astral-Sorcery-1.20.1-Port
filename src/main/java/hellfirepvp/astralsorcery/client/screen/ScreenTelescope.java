@@ -1,238 +1,184 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.client.screen;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.client.ClientScheduler;
-import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
+import hellfirepvp.astralsorcery.client.lib.TexturesAS;
+import hellfirepvp.astralsorcery.client.screen.base.ConstellationDiscoveryScreen;
+import hellfirepvp.astralsorcery.client.screen.base.NavigationArrowScreen;
+import hellfirepvp.astralsorcery.client.screen.base.SkyScreen;
 import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
-import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
-import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
-import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstellation;
+import hellfirepvp.astralsorcery.common.network.play.client.PktRotateTelescope;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope.TelescopeRotation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
-/**
- * Telescope constellation discovery screen.
- * Displays the currently visible constellations inside the telescope viewport
- * with a proper starfield background and actual constellation star patterns.
- *
- * <p>1.16 → 1.20: Screen rendering via GuiGraphics.
- * Constellation rendering via RenderingConstellationUtils (MultiBufferSource path).
- * Background stars drawn with CONSTELLATION_STAR render type (additive blend + star texture).</p>
- */
+/** The telescope. The bright and dim constellations of the night are spread over the directions it can be turned to. */
 @OnlyIn(Dist.CLIENT)
-public class ScreenTelescope extends ScreenBaseAS {
+public class ScreenTelescope extends ConstellationDiscoveryScreen implements NavigationArrowScreen {
 
-    private static final ResourceLocation TEXTURE_BG =
-            AstralSorcery.key("textures/gui/telescope_frame.png");
+    private static final int SIZE = 280;
+    private static final int FRAME = 5;
+    private static final int PLACEMENT_BORDER = 6;
+    private static final float STAR_SIZE = 5F;
 
-    private static final int GUI_WIDTH = 280;
-    private static final int GUI_HEIGHT = 280;
+    private final BlockEntityTelescope telescope;
+    private TelescopeRotation rotation;
+    private Rectangle arrowClockwise = new Rectangle();
+    private Rectangle arrowCounterClockwise = new Rectangle();
 
-    /** Size of each constellation's render area in pixels. */
-    private static final int CST_BOX = 64;
-
-    /** Number of background star dots. */
-    private static final int BG_STAR_COUNT = 120;
-
-    @Nonnull
-    private final List<ConstellationEntry> visibleConstellations = new ArrayList<>();
-
-    private final boolean handheld;
-    private int selectedIndex = -1;
-
-    /** @param handheld true for the looking glass, which only shows one bright constellation a night */
-    public ScreenTelescope(boolean handheld) {
-        super(Component.translatable("astralsorcery.screen.telescope"),
-                TEXTURE_BG, GUI_WIDTH, GUI_HEIGHT);
-        this.handheld = handheld;
+    public ScreenTelescope(@Nonnull BlockEntityTelescope telescope) {
+        super(Component.translatable("screen.astralsorcery.telescope"), SIZE, SIZE);
+        this.telescope = telescope;
+        this.rotation = telescope.getRotation();
     }
 
     @Override
-    protected void init() {
-        super.init();
-        refreshVisibleConstellations();
-    }
+    protected void fillConstellations(@Nonnull WorldContext context,
+                                      @Nonnull Collection<DisplayedConstellation> constellations) {
+        Random random = context.getDayRandom();
+        TelescopeRotation[] rotations = TelescopeRotation.values();
+        List<IConstellation> available = new ArrayList<>(getActiveConstellations(context));
+        available.removeIf(cst -> !(cst instanceof IWeakConstellation) || !canDiscover(cst));
+        Collections.shuffle(available, random);
 
-    private void refreshVisibleConstellations() {
-        visibleConstellations.clear();
-        Minecraft mc = minecraft;
-        if (mc == null) return;
-        net.minecraft.client.multiplayer.ClientLevel level = mc.level;
-        if (level == null) return;
-        if (!DayTimeHelper.isNight(level)) return;
-
-        List<IConstellation> visible = findConstellations(level);
-        int total = visible.size();
-        int idx = 0;
-        for (IConstellation constellation : visible) {
-            float angle = (float) (2.0 * Math.PI * idx / total);
-            float radius = 80.0f;
-            int cx = (int) (GUI_WIDTH / 2 + Math.cos(angle) * radius);
-            int cy = (int) (GUI_HEIGHT / 2 + Math.sin(angle) * radius);
-            visibleConstellations.add(new ConstellationEntry(constellation, cx, cy));
-            idx++;
+        List<InRotation> placed = new ArrayList<>();
+        for (IConstellation constellation : available.subList(0, Math.min(rotations.length, available.size()))) {
+            InRotation place;
+            do {
+                place = new InRotation(constellation, rotations[random.nextInt(rotations.length)],
+                        new Point(getRandomPlace(random, guiWidth), getRandomPlace(random, guiHeight)));
+            } while (placed.stream().anyMatch(place::overlaps));
+            placed.add(place);
         }
+        constellations.addAll(placed);
     }
 
-    /** Faint constellations need the observatory, dim ones at least the telescope. */
-    @Nonnull
-    private List<IConstellation> findConstellations(@Nonnull Level level) {
-        WorldContext ctx = SkyHandler.getContext(level);
-        if (ctx == null) return List.of();
-
-        List<IConstellation> found = new ArrayList<>(ctx.getActiveCelestialsHandler().getActiveConstellations());
-        found.removeIf(cst -> handheld ? !(cst instanceof IMajorConstellation) : !(cst instanceof IWeakConstellation));
-        found.sort(null);
-        if (handheld && found.size() > 1) {
-            return List.of(found.get(ctx.getDayRandom().nextInt(found.size())));
-        }
-        return found;
-    }
-
-    private static boolean isRecognised(@Nonnull IConstellation constellation) {
-        return ResearchHelper.getClientProgress().hasSeen(constellation.getRegistryName());
+    private static int getRandomPlace(@Nonnull Random random, int guiSize) {
+        return PLACEMENT_BORDER + random.nextInt(guiSize - PLACEMENT_BORDER - DEFAULT_CONSTELLATION_SIZE);
     }
 
     @Override
-    protected void renderContent(@Nonnull GuiGraphics graphics, int mouseX, int mouseY,
-                                  float partialTick) {
-        Minecraft mc = minecraft;
-        if (mc == null) return;
-        net.minecraft.client.multiplayer.ClientLevel level = mc.level;
-        if (level == null) return;
+    protected boolean isShown(@Nonnull DisplayedConstellation constellation) {
+        return constellation instanceof InRotation inRotation && inRotation.rotation == rotation;
+    }
 
-        boolean isNight = DayTimeHelper.isNight(level);
+    @Override
+    protected boolean isLookingAround() {
+        return false;
+    }
 
-        // Sky gradient inside the telescope viewport (5px inset from frame edges)
-        graphics.fillGradient(
-                guiLeft + 5, guiTop + 5,
-                guiLeft + bgWidth - 5, guiTop + bgHeight - 5,
-                0xFF06061A, 0xFF0E0E28);
-
-        if (!isNight) {
-            graphics.drawCenteredString(font, "Come back at night to observe the sky",
-                    width / 2, guiTop + bgHeight / 2, 0xAAAAAA);
-            return;
+    @Override
+    public void tick() {
+        super.tick();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (telescope.isRemoved() || player == null || player.level() != telescope.getLevel()
+                || player.distanceToSqr(Vec3.atCenterOf(telescope.getBlockPos())) > PktRotateTelescope.MAX_DISTANCE_SQ) {
+            onClose();
+        } else if (rotation != telescope.getRotation()) {
+            rotation = telescope.getRotation();
+            clearDrawing();
         }
+    }
 
-        int tick = (int) ClientScheduler.getClientTick();
-        int innerX = guiLeft + 8;
-        int innerY = guiTop + 8;
-        int innerW = bgWidth - 16;
-        int innerH = bgHeight - 16;
-
-        // Background stars — textured quads with additive blending
-        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance()
-                .renderBuffers().bufferSource();
-        PoseStack poseStack = graphics.pose();
-        Matrix4f matrix = poseStack.last().pose();
-        VertexConsumer starBuf = bufferSource.getBuffer(RenderTypesAS.CONSTELLATION_STAR);
-
-        Random starRand = new Random(98765L);
-        for (int i = 0; i < BG_STAR_COUNT; i++) {
-            float sx = innerX + starRand.nextFloat() * innerW;
-            float sy = innerY + starRand.nextFloat() * innerH;
-            float sz = 2.0f + starRand.nextFloat() * 2.5f;
-            float br = RenderingConstellationUtils.stdFlicker(tick, partialTick, 10 + i % 20) * 0.75f;
-            RenderingConstellationUtils.renderStar(starBuf, matrix, sx, sy, sz,
-                    0.6f, 0.75f, 1.0f, br);
-        }
-        bufferSource.endBatch();
-
-        // Hover detection
-        selectedIndex = -1;
-        for (int i = 0; i < visibleConstellations.size(); i++) {
-            ConstellationEntry e = visibleConstellations.get(i);
-            int cx = guiLeft + e.guiX;
-            int cy = guiTop + e.guiY;
-            double dist = Math.sqrt(Math.pow(mouseX - cx, 2) + Math.pow(mouseY - cy, 2));
-            if (dist < CST_BOX / 2.0) {
-                selectedIndex = i;
-                break;
+    @Override
+    public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        boolean canSeeSky = canObserverSeeSky(telescope.getBlockPos(), 1);
+        SkyScreen.drawSky(graphics, guiLeft + FRAME, guiTop + FRAME, guiLeft + guiWidth - FRAME,
+                guiTop + guiHeight - FRAME, canSeeSky, 1F, partialTick);
+        graphics.flush();
+        WorldContext context = getContext();
+        if (context != null && canSeeSky) {
+            Random random = context.getDayRandom();
+            for (int i = 0; i < rotation.ordinal(); i++) {
+                random.nextFloat(); // Other stars in each direction
             }
+            renderStars(graphics, random, partialTick);
+            renderConstellations(graphics, random, partialTick);
+            renderDrawnLines(graphics, random, partialTick);
         }
+        drawWHRect(graphics, TexturesAS.TEX_GUI_TELESCOPE);
+        arrowCounterClockwise = drawArrow(graphics, guiLeft - 40, guiTop + guiHeight / 2, Type.LEFT, mouseX, mouseY,
+                partialTick);
+        arrowClockwise = drawArrow(graphics, guiLeft + guiWidth + 10, guiTop + guiHeight / 2, Type.RIGHT, mouseX,
+                mouseY, partialTick);
+    }
 
-        // Draw each visible constellation as an actual star pattern
-        for (int i = 0; i < visibleConstellations.size(); i++) {
-            ConstellationEntry entry = visibleConstellations.get(i);
-            boolean hovered = (i == selectedIndex);
-            int cx = guiLeft + entry.guiX;
-            int cy = guiTop + entry.guiY;
-            int sz = hovered ? (int) (CST_BOX * 1.25f) : CST_BOX;
-            float brightness = hovered ? 1.0f : 0.6f;
-
-            RenderingConstellationUtils.renderConstellationIntoGUI(graphics, entry.constellation.getTierRenderColor(),
-                    entry.constellation, cx - sz / 2, cy - sz / 2, sz, sz, 2F, () -> brightness);
-
-            if (hovered) {
-                graphics.drawCenteredString(font,
-                        isRecognised(entry.constellation)
-                                ? entry.constellation.getConstellationName() : Component.literal("???"),
-                        cx, cy + sz / 2 + 4, 0xFFFFDD);
+    private void renderStars(@Nonnull GuiGraphics graphics, @Nonnull Random random, float partialTick) {
+        int count = 72 + random.nextInt(108);
+        RenderingConstellationUtils.renderBackgroundStars(graphics, stars -> {
+            for (int i = 0; i < count; i++) {
+                float x = guiLeft + STAR_SIZE + random.nextFloat() * (guiWidth - STAR_SIZE * 3);
+                float y = guiTop + STAR_SIZE + random.nextFloat() * (guiHeight - STAR_SIZE * 3);
+                stars.draw(x, y, STAR_SIZE, withSkyBrightness(partialTick, starFlicker(random, partialTick)));
             }
-        }
+        });
+    }
 
-        // Instructions below frame
-        if (!visibleConstellations.isEmpty()) {
-            graphics.drawCenteredString(font,
-                    "Click a constellation to identify it",
-                    width / 2, guiTop + bgHeight + 5, 0xCCCCCC);
-        } else {
-            graphics.drawCenteredString(font,
-                    "No constellations visible tonight",
-                    width / 2, guiTop + bgHeight + 5, 0xAAAAAA);
+    private void renderConstellations(@Nonnull GuiGraphics graphics, @Nonnull Random random, float partialTick) {
+        for (DisplayedConstellation displayed : getVisibleConstellations()) {
+            if (displayed instanceof InRotation inRotation) {
+                displayed.setStars(RenderingConstellationUtils.renderConstellationThroughTelescope(graphics,
+                        displayed.getConstellation(), guiLeft + inRotation.place.x, guiTop + inRotation.place.y,
+                        DEFAULT_CONSTELLATION_SIZE, DEFAULT_CONSTELLATION_SIZE, 2.5F,
+                        () -> constellationFlicker(random, partialTick) * getClearSky(partialTick),
+                        displayed.isKnown()));
+            }
         }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && selectedIndex >= 0 && isRecognised(visibleConstellations.get(selectedIndex).constellation)) {
-            attemptDiscovery(visibleConstellations.get(selectedIndex).constellation);
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        boolean clockwise = arrowClockwise.contains(mouseX, mouseY);
+        if (clockwise || arrowCounterClockwise.contains(mouseX, mouseY)) {
+            PacketChannel.sendToServer(new PktRotateTelescope(telescope.getBlockPos(), clockwise));
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private void attemptDiscovery(@Nonnull IConstellation constellation) {
-        ResourceLocation key = constellation.getRegistryName();
-        PacketChannel.sendToServer(new PktDiscoverConstellation(key));
-
-        Minecraft mc = minecraft;
-        if (mc != null && mc.player != null) {
-            mc.player.displayClientMessage(
-                    Component.translatable("astralsorcery.telescope.observing",
-                            constellation.getConstellationName()),
-                    true);
-        }
-    }
-
-    @Override
-    public boolean isPauseScreen() {
         return false;
     }
 
-    private record ConstellationEntry(@Nonnull IConstellation constellation, int guiX, int guiY) {}
+    /** A constellation that is visible when the telescope is turned towards it. */
+    public static class InRotation extends DisplayedConstellation {
+
+        private final TelescopeRotation rotation;
+        private final Point place;
+
+        private InRotation(@Nonnull IConstellation constellation, @Nonnull TelescopeRotation rotation,
+                           @Nonnull Point place) {
+            super(constellation);
+            this.rotation = rotation;
+            this.place = place;
+        }
+
+        @Nonnull
+        public TelescopeRotation getRotation() {
+            return rotation;
+        }
+
+        private boolean overlaps(@Nonnull InRotation other) {
+            return rotation == other.rotation && getBox().intersects(other.getBox());
+        }
+
+        private Rectangle getBox() {
+            return new Rectangle(place.x, place.y, DEFAULT_CONSTELLATION_SIZE, DEFAULT_CONSTELLATION_SIZE);
+        }
+    }
 }

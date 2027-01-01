@@ -4,7 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
+import hellfirepvp.astralsorcery.common.entity.EntityObservatoryHelper;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityObservatory;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -32,6 +35,12 @@ public class RenderObservatory implements BlockEntityRenderer<BlockEntityObserva
     public void render(@Nonnull BlockEntityObservatory observatory, float partialTick,
                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
                         int packedLight, int packedOverlay) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && player.getVehicle() instanceof EntityObservatoryHelper seat
+                && seat.getObservatory() == observatory) {
+            seat.turnObservatory(observatory, player); // Without waiting for the server
+        }
+        model.setupRotations(observatory.getYaw(partialTick) + 180F, observatory.getPitch(partialTick));
         poseStack.pushPose();
         poseStack.translate(0.5, 1.5, 0.5);
         poseStack.mulPose(Axis.XP.rotationDegrees(180));

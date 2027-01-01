@@ -147,14 +147,14 @@ public final class EntityTypesAS {
                             .build(AstralSorcery.MODID + ":celestial_crystal"));
 
     /**
-     * Observatory helper — invisible mount entity for observatory camera control.
+     * The invisible seat of an observatory.
      */
     public static final RegistryObject<EntityType<EntityObservatoryHelper>> OBSERVATORY_HELPER =
             ENTITY_TYPES.register("observatory_helper", () ->
                     EntityType.Builder.<EntityObservatoryHelper>of(EntityObservatoryHelper::new, MobCategory.MISC)
-                            .sized(0.1f, 0.1f)
-                            .clientTrackingRange(16)
-                            .updateInterval(20)
+                            .sized(0f, 0f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
                             .fireImmune()
                             .noSummon()
                             .build(AstralSorcery.MODID + ":observatory_helper"));
