@@ -1,75 +1,154 @@
+/*******************************************************************************
+ * HellFirePvP / Astral Sorcery 2024
+ ******************************************************************************/
 package hellfirepvp.astralsorcery.common.auxiliary;
 
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncTimeStopZones;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-import java.util.Collection;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Tracks entities frozen by the Horologium mantle time-stop effect.
- *
- * <p>On each tick of a frozen entity, velocity is zeroed and AI disabled.
- * The freeze count decrements automatically through the entity's own tick,
- * so no separate server-tick handler is needed.
- * Players are never frozen — only non-player living entities.</p>
- */
-public class TimeStopController {
+/** Keeps track of the areas in which the time is stopped. They don't outlast a restart. */
+public final class TimeStopController {
 
     public static final TimeStopController INSTANCE = new TimeStopController();
 
-    /** entity ID → ticks remaining */
-    private final Map<Integer, Integer> frozen = new ConcurrentHashMap<>();
+    private final Map<ResourceKey<Level>, List<TimeStopZone>> zones = new HashMap<>();
 
     private TimeStopController() {}
 
     /**
-     * Freeze all given entities for {@code durationTicks} ticks.
-     * Each entity has its AI disabled and velocity zeroed immediately.
+     * Stops the time around a block.
+     *
+     * @param excluded the only one it doesn't stop for. Without one, it stops for everything but players.
      */
-    public void freezeEntities(Collection<LivingEntity> entities, int durationTicks) {
-        for (LivingEntity e : entities) {
-            if (e instanceof Player) continue;
-            frozen.put(e.getId(), durationTicks);
-            if (e instanceof Mob mob) mob.setNoAi(true);
-            e.setDeltaMovement(Vec3.ZERO);
+    public void stopTime(@Nonnull ServerLevel level, @Nonnull BlockPos center, float range, int duration,
+                         @Nullable Entity excluded) {
+        zones.computeIfAbsent(level.dimension(), key -> new ArrayList<>())
+                .add(new TimeStopZone(center.immutable(), range, duration, excluded));
+        syncToDimension(level);
+    }
+
+    @Nullable
+    public TimeStopZone getZoneAt(@Nonnull Level level, @Nonnull BlockPos center) {
+        return getZones(level.dimension()).stream().filter(zone -> zone.getCenter().equals(center)).findFirst()
+                .orElse(null);
+    }
+
+    @Nonnull
+    private List<TimeStopZone> getZones(@Nonnull ResourceKey<Level> dimension) {
+        return zones.getOrDefault(dimension, List.of());
+    }
+
+    public boolean isStopped(@Nonnull LivingEntity entity) {
+        if (zones.isEmpty() || entity.level().isClientSide()) return false;
+        for (TimeStopZone zone : getZones(entity.level().dimension())) {
+            if (zone.contains(entity.position()) && zone.affects(entity)) return true;
         }
+        return false;
     }
 
-    /** Returns true if the given entity is currently frozen. */
-    public boolean isFrozen(int entityId) {
-        return frozen.containsKey(entityId);
-    }
-
-    /** Clear all freeze state (on world unload). */
-    public void clear() {
-        frozen.clear();
+    public boolean isStopped(@Nonnull BlockEntity tile) {
+        if (zones.isEmpty() || !(tile.getLevel() instanceof ServerLevel level)) return false;
+        for (TimeStopZone zone : getZones(level.dimension())) {
+            if (zone.contains(Vec3.atLowerCornerOf(tile.getBlockPos()))) {
+                return !TileAcceleration.isBlacklisted(tile);
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent
-    public void onEntityTick(LivingEvent.LivingTickEvent event) {
-        LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide()) return;
-        if (entity instanceof Player) return;
-
-        int id = entity.getId();
-        Integer remaining = frozen.get(id);
-        if (remaining == null) return;
-
-        // Hold entity in place
-        entity.setDeltaMovement(Vec3.ZERO);
-
-        int next = remaining - 1;
-        if (next <= 0) {
-            frozen.remove(id);
-            if (entity instanceof Mob mob) mob.setNoAi(false);
-        } else {
-            frozen.put(id, next);
+    public void onLivingTick(@Nonnull LivingEvent.LivingTickEvent event) {
+        if (isStopped(event.getEntity())) {
+            event.setCanceled(true);
+            tickStopped(event.getEntity());
         }
+    }
+
+    /** What still has to happen for an entity without looking broken. */
+    private static void tickStopped(@Nonnull LivingEntity entity) {
+        entity.hurtTime = Math.max(0, entity.hurtTime - 1);
+        entity.invulnerableTime = Math.max(0, entity.invulnerableTime - 1);
+        entity.setOldPosAndRot();
+        entity.oAttackAnim = entity.attackAnim;
+        entity.yBodyRotO = entity.yBodyRot;
+        entity.yHeadRotO = entity.yHeadRot;
+        entity.walkDistO = entity.walkDist;
+        entity.travel(Vec3.ZERO);
+        if (entity instanceof EnderDragon dragon
+                && dragon.getPhaseManager().getCurrentPhase().getPhase() != EnderDragonPhase.HOLDING_PATTERN) {
+            dragon.getPhaseManager().setPhase(EnderDragonPhase.HOLDING_PATTERN);
+        }
+    }
+
+    @SubscribeEvent
+    public void onServerTick(@Nonnull TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || zones.isEmpty()) return;
+        for (ResourceKey<Level> dimension : List.copyOf(zones.keySet())) {
+            List<TimeStopZone> inDimension = zones.get(dimension);
+            if (inDimension.removeIf(zone -> !zone.tick())) {
+                if (inDimension.isEmpty()) {
+                    zones.remove(dimension);
+                }
+                ServerLevel level = event.getServer().getLevel(dimension);
+                if (level != null) {
+                    syncToDimension(level);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onLevelUnload(@Nonnull LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            zones.remove(level.dimension());
+        }
+    }
+
+    @SubscribeEvent
+    public void onLogin(@Nonnull PlayerEvent.PlayerLoggedInEvent event) {
+        syncToPlayer(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public void onChangeDimension(@Nonnull PlayerEvent.PlayerChangedDimensionEvent event) {
+        syncToPlayer(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public void onRespawn(@Nonnull PlayerEvent.PlayerRespawnEvent event) {
+        syncToPlayer(event.getEntity());
+    }
+
+    private void syncToPlayer(@Nonnull Entity player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            PacketChannel.sendToPlayer(new PktSyncTimeStopZones(getZones(player.level().dimension())), serverPlayer);
+        }
+    }
+
+    private void syncToDimension(@Nonnull ServerLevel level) {
+        PacketChannel.sendToDimension(new PktSyncTimeStopZones(getZones(level.dimension())), level);
     }
 }

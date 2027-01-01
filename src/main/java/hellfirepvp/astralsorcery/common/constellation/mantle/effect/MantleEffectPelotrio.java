@@ -12,23 +12,20 @@ import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
 import hellfirepvp.astralsorcery.common.entity.EntitySpectralTool;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
-import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PickaxeItem;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.LogicalSide;
+
+import net.minecraftforge.common.ToolActions;
+import net.minecraftforge.common.util.FakePlayer;
 
 import javax.annotation.Nonnull;
 
@@ -41,7 +38,7 @@ import javax.annotation.Nonnull;
  * pickaxe may spawn. Each spawn costs alignment charge.</p>
  *
  * <p>1.16 → 1.20 API changes:
- * ToolType removed — axe/pickaxe detection now uses instanceof checks on the item class.
+ * ToolType → ToolActions,
  * state.isIn(tag) → state.is(tag).
  * BlockEvent.getWorld() → BlockEvent.getLevel() (returns LevelAccessor).
  * world.addEntity() → level.addFreshEntity().</p>
@@ -60,64 +57,44 @@ public class MantleEffectPelotrio extends MantleEffect {
         bus.addListener(this::onBreak);
     }
 
-    @Override
-    protected boolean usesTickMethods() {
-        return false;
-    }
-
     private void onAttack(LivingAttackEvent event) {
         LivingEntity attacked = event.getEntity();
         if (attacked.level().isClientSide()) return;
         Entity attacker = event.getSource().getEntity();
         if (!(attacker instanceof Player player)) return;
         if (ItemMantle.getEffect(player, ConstellationsAS.PELOTRIO) == null) return;
-        if (rand.nextFloat() >= CONFIG.chanceSpawnSword.get().floatValue()) return;
-        if (!AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerSword.get())) return;
+        if (!shouldSummon(player, CONFIG.chanceSpawnSword.get(), CONFIG.chargeCostPerSword.get())) return;
 
-        Level level = player.level();
-        EntitySpectralTool sword = new EntitySpectralTool(EntityTypesAS.SPECTRAL_TOOL.get(), level);
-        sword.setPos(player.getX(), player.getY() + 1.0, player.getZ());
-        sword.setOwnerUUID(player.getUUID());
-        sword.setToolItem(new ItemStack(Items.IRON_SWORD));
-        if (level.addFreshEntity(sword)) {
-            AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerSword.get(), false);
+        summon(player, EntitySpectralTool.createSword(player), CONFIG.chargeCostPerSword.get());
+    }
+
+    private static void summon(@Nonnull Player player, @Nonnull EntitySpectralTool tool, int charge) {
+        if (player.level().addFreshEntity(tool)) {
+            AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, charge, false);
         }
     }
 
-    private void onBreak(BlockEvent.BreakEvent event) {
-        LevelAccessor levelAccessor = event.getLevel();
-        if (!(levelAccessor instanceof Level level) || level.isClientSide()) return;
+    private static boolean shouldSummon(@Nonnull Player player, double chance, int charge) {
+        return rand.nextFloat() < chance
+                && AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER, charge);
+    }
+
+    private void onBreak(@Nonnull BlockEvent.BreakEvent event) {
         Player player = event.getPlayer();
-        if (ItemMantle.getEffect(player, ConstellationsAS.PELOTRIO) == null) return;
-
-        BlockState state = event.getState();
-        ItemStack mainHand = player.getMainHandItem();
-
-        if ((state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) && mainHand.getItem() instanceof AxeItem) {
-            if (rand.nextFloat() < CONFIG.chanceSpawnAxe.get().floatValue()
-                    && AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerAxe.get())) {
-                EntitySpectralTool axe = new EntitySpectralTool(EntityTypesAS.SPECTRAL_TOOL.get(), level);
-                axe.setPos(player.getX(), player.getY() + 1.0, player.getZ());
-                axe.setOwnerUUID(player.getUUID());
-                axe.setToolItem(new ItemStack(Items.IRON_AXE));
-                if (level.addFreshEntity(axe)) {
-                    AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerAxe.get(), false);
-                }
-            }
+        if (player.level().isClientSide() || player instanceof FakePlayer
+                || ItemMantle.getEffect(player, ConstellationsAS.PELOTRIO) == null) {
             return;
         }
-
-        if (mainHand.getItem() instanceof PickaxeItem) {
-            if (rand.nextFloat() < CONFIG.chanceSpawnPickaxe.get().floatValue()
-                    && AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerPickaxe.get())) {
-                EntitySpectralTool pick = new EntitySpectralTool(EntityTypesAS.SPECTRAL_TOOL.get(), level);
-                pick.setPos(player.getX(), player.getY() + 1.0, player.getZ());
-                pick.setOwnerUUID(player.getUUID());
-                pick.setToolItem(new ItemStack(Items.IRON_PICKAXE));
-                if (level.addFreshEntity(pick)) {
-                    AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerPickaxe.get(), false);
-                }
+        BlockState state = event.getState();
+        ItemStack held = player.getMainHandItem();
+        if (held.canPerformAction(ToolActions.AXE_DIG) && (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES))) {
+            if (shouldSummon(player, CONFIG.chanceSpawnAxe.get(), CONFIG.chargeCostPerAxe.get())) {
+                summon(player, EntitySpectralTool.createAxe(player), CONFIG.chargeCostPerAxe.get());
             }
+        } else if (held.canPerformAction(ToolActions.PICKAXE_DIG)
+                && (state.is(BlockTags.MINEABLE_WITH_PICKAXE) || !state.requiresCorrectToolForDrops())
+                && shouldSummon(player, CONFIG.chanceSpawnPickaxe.get(), CONFIG.chargeCostPerPickaxe.get())) {
+            summon(player, EntitySpectralTool.createPickaxe(player), CONFIG.chargeCostPerPickaxe.get());
         }
     }
 
@@ -159,16 +136,16 @@ public class MantleEffectPelotrio extends MantleEffect {
                     .comment("Chance per log/leaf break with an axe to spawn a spectral axe.")
                     .defineInRange("chanceSpawnAxe", 0.8, 0.0, 1.0);
             speedSword = b
-                    .comment("Movement speed of the spectral sword (used when ToolTask is ported).")
+                    .comment("Movement speed of the spectral sword.")
                     .defineInRange("speedSword", 2.3, 0.5, 4.5);
             speedPickaxe = b
-                    .comment("Movement speed of the spectral pickaxe (used when ToolTask is ported).")
+                    .comment("Movement speed of the spectral pickaxe.")
                     .defineInRange("speedPickaxe", 1.8, 0.5, 4.5);
             speedAxe = b
-                    .comment("Movement speed of the spectral axe (used when ToolTask is ported).")
+                    .comment("Movement speed of the spectral axe.")
                     .defineInRange("speedAxe", 1.8, 0.5, 4.5);
             swordDamage = b
-                    .comment("Damage per attack of the spectral sword (used when ToolTask is ported).")
+                    .comment("Damage per attack of the spectral sword.")
                     .defineInRange("swordDamage", 4.0, 0.1, 32.0);
             durationSword = b
                     .comment("Lifetime in ticks of a spawned spectral sword.")
@@ -180,13 +157,13 @@ public class MantleEffectPelotrio extends MantleEffect {
                     .comment("Lifetime in ticks of a spawned spectral axe.")
                     .defineInRange("durationAxe", 100, 20, 500);
             ticksPerSwordAttack = b
-                    .comment("Minimum ticks between sword attacks (used when ToolTask is ported).")
+                    .comment("Minimum ticks between sword attacks.")
                     .defineInRange("ticksPerSwordAttack", 6, 1, 100);
             ticksPerPickaxeBlockBreak = b
-                    .comment("Ticks per pickaxe block break (used when ToolTask is ported).")
+                    .comment("Ticks per pickaxe block break.")
                     .defineInRange("ticksPerPickaxeBlockBreak", 4, 1, 100);
             ticksPerAxeLogBreak = b
-                    .comment("Ticks per axe log break (used when ToolTask is ported).")
+                    .comment("Ticks per axe log break.")
                     .defineInRange("ticksPerAxeLogBreak", 2, 1, 100);
             chargeCostPerSword = b
                     .comment("Alignment charge consumed per spectral sword spawned.")

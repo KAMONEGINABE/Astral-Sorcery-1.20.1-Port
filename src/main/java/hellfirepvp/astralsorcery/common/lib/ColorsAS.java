@@ -71,6 +71,9 @@ public class ColorsAS {
     public static final Color STARLIGHT = new Color(0xAADDFF);
 
     // Mantle effect highlight colors
+    public static final Color SPECTRAL_TOOL            = new Color(0x5C2EEC);
+    public static final Color EFFECT_LIGHTNING         = new Color(0x0195FF);
+    public static final Color MANTLE_ARMARA_STACKS     = new Color(0x706EFF);
     public static final Color MANTLE_LUCERNA_SPAWNER   = new Color(0x9C0100);
     public static final Color MANTLE_LUCERNA_INVENTORY = new Color(0x00A903);
 

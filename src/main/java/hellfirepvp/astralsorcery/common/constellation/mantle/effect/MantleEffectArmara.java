@@ -46,13 +46,8 @@ public class MantleEffectArmara extends MantleEffect {
     }
 
     @Override
-    protected boolean usesTickMethods() {
-        return true;
-    }
-
-    @Override
     protected void tickServer(@Nonnull Player player) {
-        if (getCurrentImmunityStacks(player) >= CONFIG.immunityStacks.get()) {
+        if (getImmunityStacks(player) >= CONFIG.immunityStacks.get()) {
             setCurrentImmunityRechargeTick(player, CONFIG.immunityRechargeTicks.get());
             return;
         }
@@ -60,7 +55,7 @@ public class MantleEffectArmara extends MantleEffect {
         if (tick <= 0) {
             if (AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerStack.get())) {
                 setCurrentImmunityRechargeTick(player, CONFIG.immunityRechargeTicks.get());
-                setCurrentImmunityStacks(player, getCurrentImmunityStacks(player) + 1);
+                setCurrentImmunityStacks(player, getImmunityStacks(player) + 1);
                 AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerStack.get(), false);
             }
         } else {
@@ -74,7 +69,7 @@ public class MantleEffectArmara extends MantleEffect {
         if (ItemMantle.getEffect(hurt, ConstellationsAS.ARMARA) == null) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
 
-        int stacks = getCurrentImmunityStacks(hurt);
+        int stacks = getImmunityStacks(hurt);
         if (stacks > 0) {
             setCurrentImmunityStacks(hurt, stacks - 1);
             event.setCanceled(true);
@@ -89,7 +84,7 @@ public class MantleEffectArmara extends MantleEffect {
         getData(entity).putInt("ITick", tick);
     }
 
-    private int getCurrentImmunityStacks(LivingEntity entity) {
+    public int getImmunityStacks(LivingEntity entity) {
         return getData(entity).getInt("IStacks");
     }
 

@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.util.collision;
 
+import hellfirepvp.astralsorcery.common.constellation.mantle.effect.MantleEffectAevitas;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
@@ -26,8 +27,7 @@ public class CollisionManager {
     private static final List<CustomCollisionHandler> customHandlers = new ArrayList<>();
 
     public static void init() {
-        // Aevitas walkable-air is handled via LivingEvent.LivingTickEvent in
-        // MantleEffectAevitas.PlayerWalkableAir — no collision injection needed.
+        register(new MantleEffectAevitas.PlayerWalkableAir());
     }
 
     public static void register(@Nonnull CustomCollisionHandler handler) {

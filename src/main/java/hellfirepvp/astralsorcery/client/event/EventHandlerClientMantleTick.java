@@ -7,12 +7,9 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.event;
 
+import hellfirepvp.astralsorcery.client.effect.MantleEffects;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
-import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffectRegistry;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.event.TickEvent;
@@ -22,7 +19,7 @@ import javax.annotation.Nonnull;
 
 /**
  * Client-side counterpart to EventHandlerMantleTick.
- * Drives {@link MantleEffect#tickClient} for effects that need client-only VFX.
+ * Shows the particles of all worn mantles.
  * Registered from {@link hellfirepvp.astralsorcery.client.ClientProxy#attachEventHandlers}.
  */
 @OnlyIn(Dist.CLIENT)
@@ -33,13 +30,9 @@ public class EventHandlerClientMantleTick {
         if (event.phase != TickEvent.Phase.END) return;
         if (event.side != net.minecraftforge.fml.LogicalSide.CLIENT) return;
 
-        Player player = event.player;
-        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (chest.isEmpty() || !(chest.getItem() instanceof ItemMantle mantle)) return;
-
-        MantleEffect effect = MantleEffectRegistry.getEffectForItem(mantle);
-        if (effect == null || !effect.shouldTickClient()) return;
-
-        effect.onClientTick(player);
+        MantleEffect effect = ItemMantle.getEffect(event.player, null);
+        if (effect != null) {
+            MantleEffects.play(event.player, effect);
+        }
     }
 }

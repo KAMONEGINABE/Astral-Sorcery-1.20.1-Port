@@ -93,6 +93,10 @@ public final class CommonConfig {
 
     /** Block entities that the mod never speeds up. */
     public final ForgeConfigSpec.ConfigValue<List<? extends String>> tileAccelerationBlacklist;
+    public final ForgeConfigSpec.IntValue miningSizeChargeCost;
+    public final ForgeConfigSpec.IntValue flareAmbientSpawnChance;
+    public final ForgeConfigSpec.BooleanValue flareAttackBats;
+    public final ForgeConfigSpec.BooleanValue flareAttackPhantoms;
 
     // ========================================================================
     // World Generation
@@ -218,6 +222,24 @@ public final class CommonConfig {
         perksWorkInAllDimensions = builder
                 .comment("Whether perks apply in all dimensions (false = overworld only)")
                 .define("allDimensions", true);
+        miningSizeChargeCost = builder
+                .comment("Alignment charge used for every block that is mined in addition to the one that was mined "
+                        + "by the player")
+                .defineInRange("miningSizeChargeCost", 2, 1, 500);
+        builder.pop();
+
+        // --- Flares ---
+        builder.push("flares");
+        flareAmbientSpawnChance = builder
+                .comment("How rare flares are that appear where starlight is used: the lower, the more common. "
+                        + "0 = never")
+                .defineInRange("flareAmbientSpawnChance", 10, 0, 200_000);
+        flareAttackBats = builder
+                .comment("Whether flares occasionally kill bats close to them")
+                .define("flareAttackBats", true);
+        flareAttackPhantoms = builder
+                .comment("Whether flares occasionally kill phantoms close to them")
+                .define("flareAttackPhantoms", true);
         builder.pop();
 
         // --- Rituals ---

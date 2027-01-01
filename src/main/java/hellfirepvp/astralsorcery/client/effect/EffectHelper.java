@@ -81,6 +81,15 @@ public final class EffectHelper {
         return particle;
     }
 
+    /** Like {@link #sparkle}, but visible through walls. */
+    @Nonnull
+    public static FXParticle sparkleThroughWalls(@Nonnull Vec3 pos, @Nonnull Color color, float scale, int maxAge) {
+        FXParticle particle = new FXParticle(pos.x, pos.y, pos.z, true);
+        EffectProperties.create().setColor(color).setScale(scale).setMaxAge(maxAge).setAlphaFadeOut()
+                .applyTo(particle);
+        return EffectManager.getInstance().spawn(particle);
+    }
+
     // =========================================================================
     // Burst
     // =========================================================================

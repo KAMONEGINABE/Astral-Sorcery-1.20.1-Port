@@ -19,8 +19,8 @@ import hellfirepvp.astralsorcery.common.network.play.client.PktPerkSealAction;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestGatewayList;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestSeed;
-import hellfirepvp.astralsorcery.common.network.play.server.PktSyncSeed;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
+import hellfirepvp.astralsorcery.common.network.play.server.PktLightning;
 import hellfirepvp.astralsorcery.common.network.play.server.PktLiquidLine;
 import hellfirepvp.astralsorcery.common.network.play.server.PktOreScan;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
@@ -34,13 +34,15 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktSyncKnowledgeFrag
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkData;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPlayerProgress;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncResearch;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncSeed;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightCharge;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightNetwork;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncTimeStopZones;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 import javax.annotation.Nonnull;
@@ -63,7 +65,7 @@ import java.util.function.Supplier;
  */
 public class PacketChannel {
 
-    private static final String PROTOCOL_VERSION = "7";
+    private static final String PROTOCOL_VERSION = "8";
 
     /**
      * The mod's network channel. All custom packets are sent and received through this.
@@ -168,6 +170,16 @@ public class PacketChannel {
                 PktPlayEffect::encode,
                 PktPlayEffect::decode,
                 PktPlayEffect::handle);
+
+        register(PktSyncTimeStopZones.class,
+                PktSyncTimeStopZones::encode,
+                PktSyncTimeStopZones::decode,
+                PktSyncTimeStopZones::handle);
+
+        register(PktLightning.class,
+                PktLightning::encode,
+                PktLightning::decode,
+                PktLightning::handle);
 
         register(PktLiquidLine.class,
                 PktLiquidLine::encode,

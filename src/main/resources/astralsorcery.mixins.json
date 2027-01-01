@@ -5,6 +5,7 @@
     "compatibilityLevel": "JAVA_17",
     "refmap": "astralsorcery.refmap.json",
     "mixins": [
+        "MixinBoundTickingBlockEntity",
         "MixinCooldownTracker",
         "MixinEnchantmentHelper",
         "MixinEntity",
@@ -14,6 +15,7 @@
         "MixinLivingEntity",
         "MixinServerGamePacketListener",
         "MixinWorld",
+        "accessor.FloatingTicksAccessor",
         "accessor.ServerItemCooldownsAccessor",
         "accessor.LevelSkyDarkenAccessor"
     ],

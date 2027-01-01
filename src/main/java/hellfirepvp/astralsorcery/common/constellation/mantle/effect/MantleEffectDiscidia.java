@@ -53,11 +53,6 @@ public class MantleEffectDiscidia extends MantleEffect {
         bus.addListener(EventPriority.HIGHEST, this::onHurt);
     }
 
-    @Override
-    protected boolean usesTickMethods() {
-        return false;
-    }
-
     private void onAttack(LivingAttackEvent event) {
         if (ECHO_IN_PROGRESS.get()) return;
 

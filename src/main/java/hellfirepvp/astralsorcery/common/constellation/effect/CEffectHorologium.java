@@ -2,11 +2,11 @@ package hellfirepvp.astralsorcery.common.constellation.effect;
 
 import hellfirepvp.astralsorcery.common.auxiliary.TileAcceleration;
 import hellfirepvp.astralsorcery.common.auxiliary.TimeStopController;
+import hellfirepvp.astralsorcery.common.auxiliary.TimeStopZone;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.util.block.iterator.BlockRandomProximityPositionGenerator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -39,8 +39,12 @@ public class CEffectHorologium extends PositionListEffect<PositionListEffect.Ent
     public void playEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
                            @Nonnull ConstellationEffectProperties properties) {
         if (properties.isCorrupted()) {
-            TimeStopController.INSTANCE.freezeEntities(level.getEntitiesOfClass(LivingEntity.class,
-                    getArea(pos, properties)), FREEZE_DURATION);
+            TimeStopZone zone = TimeStopController.INSTANCE.getZoneAt(level, pos);
+            if (zone != null) {
+                zone.setTicksLeft(FREEZE_DURATION);
+            } else {
+                TimeStopController.INSTANCE.stopTime(level, pos, (float) properties.getSize(), FREEZE_DURATION, null);
+            }
             return;
         }
         Entry machine = getRandomElementChanced();

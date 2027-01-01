@@ -1,8 +1,11 @@
 package hellfirepvp.astralsorcery.common.constellation.effect;
 
+import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.PlayerAffectionFlags;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperTemporaryFlight;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -15,6 +18,8 @@ import javax.annotation.Nonnull;
 /** Lets players fly. Corrupted, it keeps everyone on the ground. */
 public class CEffectVicio extends ConstellationEffect implements ConstellationEffectStatus {
 
+    /** Set for players that fly because of this ritual. */
+    public static final ResourceLocation AFFECTION = AstralSorcery.key("ritual_vicio");
     public static final Config CONFIG = new Config("vicio", 24, 16);
 
     public CEffectVicio() {
@@ -32,6 +37,7 @@ public class CEffectVicio extends ConstellationEffect implements ConstellationEf
         if (!properties.isCorrupted()) {
             for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, area)) {
                 EventHelperTemporaryFlight.allowFlight(player);
+                PlayerAffectionFlags.markAffected(player, AFFECTION);
                 if (!player.getAbilities().mayfly) {
                     player.getAbilities().mayfly = true;
                     player.onUpdateAbilities();

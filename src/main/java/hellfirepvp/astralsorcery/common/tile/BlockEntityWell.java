@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.crafting.recipe.WellLiquefaction;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
+import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
@@ -117,9 +118,13 @@ public class BlockEntityWell extends BlockEntityTick implements IStarlightReceiv
         double gain = Math.sqrt(starlightBuffer) * crystalTier * recipe.getProductionMultiplier();
         if (gain > 0.0) {
             fill(recipe.getOutputFluid(), gain);
+            if (level.getRandom().nextInt(750) == 0) {
+                EntityFlare.spawnAmbientFlare(level, worldPosition, 3, 1);
+            }
         }
         if (level.getRandom().nextInt(1 + (int) (1000F * crystalTier * recipe.getShatterMultiplier())) == 0) {
             breakCatalyst();
+            EntityFlare.spawnAmbientFlare(level, worldPosition, 3, 1);
         }
     }
 

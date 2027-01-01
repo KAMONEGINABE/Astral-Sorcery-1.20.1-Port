@@ -13,6 +13,7 @@ import hellfirepvp.astralsorcery.common.container.ContainerAltarDiscovery;
 import hellfirepvp.astralsorcery.common.container.ContainerAltarRadiance;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
+import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.item.base.IConstellationFocus;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
@@ -292,6 +293,8 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
                 worldPosition, isChaining ? 1 : 0), level, worldPosition);
         if (!isChaining) {
             activeRecipe = null;
+            EntityFlare.spawnAmbientFlare(level, worldPosition, 3, 3);
+            EntityFlare.spawnAmbientFlare(level, worldPosition, 3, 3);
         }
         markForUpdate();
     }

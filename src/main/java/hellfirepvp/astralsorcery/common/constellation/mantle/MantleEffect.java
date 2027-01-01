@@ -15,8 +15,6 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -55,42 +53,10 @@ public abstract class MantleEffect {
 
     /**
      * Called once per tick on the server while the player wears this mantle.
-     * Driven by {@link hellfirepvp.astralsorcery.common.event.EventHandlerMantleTick}.
+     * Driven by {@link hellfirepvp.astralsorcery.common.event.EventHandlerMantleTick}. What the wearer sees is in
+     * {@code client.effect.MantleEffects}.
      */
     protected void tickServer(@Nonnull Player player) {}
-
-    /** Whether this effect uses {@link #tickServer}. */
-    protected boolean usesTickMethods() {
-        return false;
-    }
-
-    public final boolean shouldTick() {
-        return usesTickMethods();
-    }
-
-    /**
-     * Called once per tick on the client while the player wears this mantle.
-     * Driven by {@link hellfirepvp.astralsorcery.client.event.EventHandlerClientMantleTick}.
-     */
-    @OnlyIn(Dist.CLIENT)
-    protected void tickClient(@Nonnull Player player) {}
-
-    /** Whether this effect uses {@link #tickClient}. Override to return true. */
-    @OnlyIn(Dist.CLIENT)
-    protected boolean usesClientTick() {
-        return false;
-    }
-
-    public final boolean shouldTickClient() {
-        return usesClientTick();
-    }
-
-    /** Dispatch the client tick. Skips disabled configs. */
-    @OnlyIn(Dist.CLIENT)
-    public final void onClientTick(@Nonnull Player player) {
-        if (!getConfig().enabled.get()) return;
-        tickClient(player);
-    }
 
     /**
      * Override to register event listeners on the Forge event bus.
@@ -99,11 +65,10 @@ public abstract class MantleEffect {
     protected void attachEventListeners(@Nonnull IEventBus bus) {}
 
     /**
-     * Dispatch the server tick. Skips fake players and disabled configs.
+     * Dispatch the server tick. Skips fake players.
      * Called by EventHandlerMantleTick.
      */
     public final void onServerTick(@Nonnull Player player) {
-        if (!getConfig().enabled.get()) return;
         if (!(player instanceof ServerPlayer)) return;
         if (player instanceof FakePlayer) return;
         tickServer(player);

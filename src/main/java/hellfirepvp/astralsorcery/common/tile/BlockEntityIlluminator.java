@@ -1,14 +1,16 @@
 package hellfirepvp.astralsorcery.common.tile;
 
 import hellfirepvp.astralsorcery.common.block.tile.BlockFlareLight;
+import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
-import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import hellfirepvp.astralsorcery.common.util.block.BlockPredicate;
+import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -142,7 +144,9 @@ public class BlockEntityIlluminator extends BlockEntityTick {
                 if (doesSeeSky() && ILLUMINATOR_CHECK.test(level, candidate, level.getBlockState(candidate))) {
                     BlockState toPlace = BlocksAS.FLARE_LIGHT.get().defaultBlockState()
                             .setValue(BlockFlareLight.COLOR, color);
-                    level.setBlockAndUpdate(candidate, toPlace);
+                    if (level.setBlockAndUpdate(candidate, toPlace) && level instanceof ServerLevel serverLevel) {
+                        EntityFlare.spawnAmbientFlare(serverLevel, worldPosition, 0, 0);
+                    }
                 }
             });
         }

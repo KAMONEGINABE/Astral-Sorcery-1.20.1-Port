@@ -15,28 +15,25 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.LogicalSide;
 
+import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.util.collision.CustomCollisionHandler;
+import hellfirepvp.astralsorcery.mixin.accessor.FloatingTicksAccessor;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Mantle effect for Aevitas (Major — Life).
  *
- * <ul>
- *   <li>Server tick: heal and feed player at configurable rates.</li>
- *   <li>Walkable air: prevent fall when player has the effect and sufficient charge.
- *       Implemented via {@code LivingUpdateEvent} (replaces the 1.16 VoxelShapeSpliterator
- *       mixin — no mixin required in 1.20 Forge).</li>
- * </ul>
- *
- * <p>1.16 → 1.20: FoodStats → FoodData, addStats → eat,
- * VoxelShapeSpliterator mixin replaced by LivingUpdateEvent handler,
- * PlayerWalkableAir now uses {@code @SubscribeEvent} on the Forge bus.</p>
+ * <p>Heals and feeds the wearer, who can walk on air as well.</p>
  */
 public class MantleEffectAevitas extends MantleEffect {
 
@@ -44,16 +41,6 @@ public class MantleEffectAevitas extends MantleEffect {
 
     public MantleEffectAevitas() {
         super(ConstellationsAS.AEVITAS);
-    }
-
-    @Override
-    protected void attachEventListeners(@Nonnull IEventBus bus) {
-        bus.register(new PlayerWalkableAir());
-    }
-
-    @Override
-    protected boolean usesTickMethods() {
-        return true;
     }
 
     @Override
@@ -74,7 +61,12 @@ public class MantleEffectAevitas extends MantleEffect {
             }
         }
 
-        if (isFloatingOnAir(player)) {
+        if (isStandingOnAir(player)) {
+            if (player instanceof ServerPlayer serverPlayer
+                    && serverPlayer.connection instanceof FloatingTicksAccessor connection) {
+                // Otherwise servers that don't allow flight kick the player
+                connection.astralsorcery$setFloatingTicks(0);
+            }
             AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER,
                     CONFIG.chargeCostPerTravelTick.get().floatValue(), false);
         }
@@ -89,50 +81,40 @@ public class MantleEffectAevitas extends MantleEffect {
      * Returns true if the player is wearing an Aevitas mantle and has enough charge to float.
      */
     public static boolean canSupportEffect(@Nonnull Player player) {
+        if (ItemMantle.getEffect(player, ConstellationsAS.AEVITAS) == null) return false;
+        PlayerProgress progress = PlayerProgressHelper.getProgress(player);
         LogicalSide side = player.level().isClientSide() ? LogicalSide.CLIENT : LogicalSide.SERVER;
-        return ItemMantle.getEffect(player, ConstellationsAS.AEVITAS) != null
+        return progress != null && progress.hasDiscovered(ConstellationsAS.AEVITAS.getRegistryName())
                 && AlignmentChargeHandler.INSTANCE.hasCharge(player, side,
-                        (float) (double) CONFIG.chargeCostPerTravelTick.get());
+                        CONFIG.chargeCostPerTravelTick.get().floatValue());
     }
 
     /**
      * Returns true if the player is currently being held up by the walkable-air effect:
      * on ground but no solid block beneath their feet.
      */
-    public static boolean isFloatingOnAir(@Nonnull Player player) {
+    public static boolean isStandingOnAir(@Nonnull Player player) {
         if (!player.onGround()) return false;
         BlockPos below = player.blockPosition().below();
         return player.level().getBlockState(below).isAir();
     }
 
-    /**
-     * Prevents the player from falling through air by zeroing downward velocity
-     * and marking them as on-ground each tick. Fires on the Forge event bus.
-     *
-     * <p>In 1.16 this was done by injecting a phantom collision box via a mixin
-     * into VoxelShapeSpliterator. That class no longer exists in 1.20; intercepting
-     * LivingUpdateEvent before physics runs achieves the same result without any mixin.</p>
-     */
-    public static class PlayerWalkableAir {
+    /** Someone that wears the mantle can walk on air, and gets one block lower by sneaking. */
+    public static class PlayerWalkableAir implements CustomCollisionHandler {
 
-        @SubscribeEvent
-        public void onLivingUpdate(@Nonnull LivingEvent.LivingTickEvent event) {
-            if (!(event.getEntity() instanceof Player player)) return;
-            if (player.level().isClientSide()) return;
-            if (player.getAbilities().flying) return;
-            if (!canSupportEffect(player)) return;
+        private static final AABB FULL_BOX = new AABB(BlockPos.ZERO);
 
-            Vec3 motion = player.getDeltaMovement();
-            if (motion.y >= 0) return;
+        @Override
+        public boolean shouldAddCollisionFor(@Nullable Entity entity) {
+            return entity instanceof Player player && !player.getAbilities().flying && canSupportEffect(player);
+        }
 
-            // Allow crouching to descend one block (mirrors 1.16 yOffset=2 when crouching)
-            if (player.getPose() == Pose.CROUCHING && isFloatingOnAir(player)) return;
-
-            BlockPos below = player.blockPosition().below();
-            if (!player.level().getBlockState(below).isAir()) return;
-
-            player.setDeltaMovement(motion.x, 0.0, motion.z);
-            player.setOnGround(true);
+        @Override
+        public void addCollision(@Nullable Entity entity, @Nonnull AABB testBox,
+                                 @Nonnull List<AABB> additionalCollision) {
+            if (!(entity instanceof Player player)) return;
+            int depth = player.getPose() == Pose.CROUCHING && isStandingOnAir(player) ? 2 : 1;
+            additionalCollision.add(FULL_BOX.move(player.getX(), Math.floor(player.getY()) - depth, player.getZ()));
         }
     }
 

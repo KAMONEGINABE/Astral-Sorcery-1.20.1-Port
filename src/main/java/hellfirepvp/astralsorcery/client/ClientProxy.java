@@ -8,6 +8,7 @@
 package hellfirepvp.astralsorcery.client;
 
 import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
+import hellfirepvp.astralsorcery.client.effect.TimeStopEffects;
 import hellfirepvp.astralsorcery.client.event.ClientRenderEventHandler;
 import hellfirepvp.astralsorcery.client.event.EventHandlerClientMantleTick;
 import hellfirepvp.astralsorcery.client.event.ItemHeldEffectRenderer;
@@ -165,6 +166,7 @@ public class ClientProxy extends CommonProxy {
         // Structures shown by the resonating wand
         forgeBus.register(StructurePreview.INSTANCE);
         forgeBus.register(AreaOfInfluencePreview.INSTANCE);
+        forgeBus.register(TimeStopEffects.INSTANCE);
 
         // Attunement camera orbit effect
         forgeBus.register(hellfirepvp.astralsorcery.client.effect.AttunementCameraEffect.INSTANCE);

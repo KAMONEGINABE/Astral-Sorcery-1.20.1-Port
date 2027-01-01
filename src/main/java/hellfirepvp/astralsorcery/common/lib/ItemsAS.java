@@ -23,18 +23,6 @@ import hellfirepvp.astralsorcery.common.item.ItemStarmetalDust;
 import hellfirepvp.astralsorcery.common.item.ItemStarmetalIngot;
 import hellfirepvp.astralsorcery.common.item.ItemTome;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleAevitas;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleArmara;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleBootes;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleDiscidia;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleEvorsio;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleFornax;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleHorologium;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleLucerna;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleMineralis;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleOctans;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantlePelotrio;
-import hellfirepvp.astralsorcery.common.item.armor.ItemMantleVicio;
 import hellfirepvp.astralsorcery.common.item.base.ItemBlockAS;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockAltar;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
@@ -189,30 +177,30 @@ public class ItemsAS {
     /** Not attuned yet, without any effect. */
     public static final RegistryObject<Item> MANTLE =
             ITEMS.register("mantle", () -> new ItemMantle(null));
-    public static final RegistryObject<ItemMantleDiscidia> MANTLE_DISCIDIA =
-            ITEMS.register("mantle_discidia", ItemMantleDiscidia::new);
-    public static final RegistryObject<ItemMantleArmara> MANTLE_ARMARA =
-            ITEMS.register("mantle_armara", ItemMantleArmara::new);
-    public static final RegistryObject<ItemMantleVicio> MANTLE_VICIO =
-            ITEMS.register("mantle_vicio", ItemMantleVicio::new);
-    public static final RegistryObject<ItemMantleAevitas> MANTLE_AEVITAS =
-            ITEMS.register("mantle_aevitas", ItemMantleAevitas::new);
-    public static final RegistryObject<ItemMantleEvorsio> MANTLE_EVORSIO =
-            ITEMS.register("mantle_evorsio", ItemMantleEvorsio::new);
-    public static final RegistryObject<ItemMantleBootes> MANTLE_BOOTES =
-            ITEMS.register("mantle_bootes", ItemMantleBootes::new);
-    public static final RegistryObject<ItemMantleFornax> MANTLE_FORNAX =
-            ITEMS.register("mantle_fornax", ItemMantleFornax::new);
-    public static final RegistryObject<ItemMantleHorologium> MANTLE_HOROLOGIUM =
-            ITEMS.register("mantle_horologium", ItemMantleHorologium::new);
-    public static final RegistryObject<ItemMantleLucerna> MANTLE_LUCERNA =
-            ITEMS.register("mantle_lucerna", ItemMantleLucerna::new);
-    public static final RegistryObject<ItemMantleMineralis> MANTLE_MINERALIS =
-            ITEMS.register("mantle_mineralis", ItemMantleMineralis::new);
-    public static final RegistryObject<ItemMantleOctans> MANTLE_OCTANS =
-            ITEMS.register("mantle_octans", ItemMantleOctans::new);
-    public static final RegistryObject<ItemMantlePelotrio> MANTLE_PELOTRIO =
-            ITEMS.register("mantle_pelotrio", ItemMantlePelotrio::new);
+    public static final RegistryObject<Item> MANTLE_DISCIDIA =
+            ITEMS.register("mantle_discidia", () -> new ItemMantle(AstralSorcery.key("discidia")));
+    public static final RegistryObject<Item> MANTLE_ARMARA =
+            ITEMS.register("mantle_armara", () -> new ItemMantle(AstralSorcery.key("armara")));
+    public static final RegistryObject<Item> MANTLE_VICIO =
+            ITEMS.register("mantle_vicio", () -> new ItemMantle(AstralSorcery.key("vicio")));
+    public static final RegistryObject<Item> MANTLE_AEVITAS =
+            ITEMS.register("mantle_aevitas", () -> new ItemMantle(AstralSorcery.key("aevitas")));
+    public static final RegistryObject<Item> MANTLE_EVORSIO =
+            ITEMS.register("mantle_evorsio", () -> new ItemMantle(AstralSorcery.key("evorsio")));
+    public static final RegistryObject<Item> MANTLE_BOOTES =
+            ITEMS.register("mantle_bootes", () -> new ItemMantle(AstralSorcery.key("bootes")));
+    public static final RegistryObject<Item> MANTLE_FORNAX =
+            ITEMS.register("mantle_fornax", () -> new ItemMantle(AstralSorcery.key("fornax")));
+    public static final RegistryObject<Item> MANTLE_HOROLOGIUM =
+            ITEMS.register("mantle_horologium", () -> new ItemMantle(AstralSorcery.key("horologium")));
+    public static final RegistryObject<Item> MANTLE_LUCERNA =
+            ITEMS.register("mantle_lucerna", () -> new ItemMantle(AstralSorcery.key("lucerna")));
+    public static final RegistryObject<Item> MANTLE_MINERALIS =
+            ITEMS.register("mantle_mineralis", () -> new ItemMantle(AstralSorcery.key("mineralis")));
+    public static final RegistryObject<Item> MANTLE_OCTANS =
+            ITEMS.register("mantle_octans", () -> new ItemMantle(AstralSorcery.key("octans")));
+    public static final RegistryObject<Item> MANTLE_PELOTRIO =
+            ITEMS.register("mantle_pelotrio", () -> new ItemMantle(AstralSorcery.key("pelotrio")));
 
     // ---- Colored Lenses ----
     public static final RegistryObject<ItemColoredLens> COLORED_LENS_FIRE =
