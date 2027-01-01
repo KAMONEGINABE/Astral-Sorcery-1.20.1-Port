@@ -2,7 +2,6 @@ package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
-import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAttunementAltar;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCelestialCrystals;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityChalice;
@@ -16,9 +15,9 @@ import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityObservatory;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRefractionTable;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityRelay;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualLink;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
+import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTranslucentBlock;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTreeBeacon;
@@ -110,11 +109,6 @@ public class BlockEntityTypesAS {
             BLOCK_ENTITY_TYPES.register("prism", () ->
                     BlockEntityType.Builder.of(BlockEntityPrism::new,
                             BlocksAS.PRISM.get()).build(noFixer()));
-
-    public static final RegistryObject<BlockEntityType<BlockEntityRelay>> RELAY =
-            BLOCK_ENTITY_TYPES.register("relay", () ->
-                    BlockEntityType.Builder.of(BlockEntityRelay::new,
-                            BlocksAS.RELAY.get()).build(noFixer()));
 
     public static final RegistryObject<BlockEntityType<BlockEntityFountain>> FOUNTAIN =
             BLOCK_ENTITY_TYPES.register("fountain", () ->

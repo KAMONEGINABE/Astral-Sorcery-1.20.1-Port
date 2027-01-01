@@ -213,7 +213,6 @@ public class CreativeTabsAS {
         }
         output.accept(ItemsAS.LENS_ITEM.get());
         output.accept(ItemsAS.PRISM_ITEM.get());
-        output.accept(ItemsAS.RELAY_ITEM.get());
         output.accept(ItemsAS.SPECTRAL_RELAY_ITEM.get());
 
         // === Crystal Clusters ===

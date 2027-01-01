@@ -141,7 +141,6 @@ public class AstralLootTableProvider extends LootTableProvider {
             dropSelf(BlocksAS.ALTAR.get());
             dropSelf(BlocksAS.ATTUNEMENT_ALTAR.get());
             dropSelf(BlocksAS.WELL.get());
-            dropSelf(BlocksAS.RELAY.get());
             dropSelf(BlocksAS.CHALICE.get());
             dropSelf(BlocksAS.TELESCOPE.get());
             dropSelf(BlocksAS.INFUSER.get());
