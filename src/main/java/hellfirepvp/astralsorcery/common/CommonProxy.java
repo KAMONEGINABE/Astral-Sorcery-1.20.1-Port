@@ -127,6 +127,7 @@ public class CommonProxy {
 
         // World generation
         WorldGenerationAS.FEATURES.register(modBus);
+        WorldGenerationAS.PLACEMENTS.register(modBus);
         StructureTypesAS.STRUCTURE_TYPES.register(modBus);
 
         // Global loot modifiers
