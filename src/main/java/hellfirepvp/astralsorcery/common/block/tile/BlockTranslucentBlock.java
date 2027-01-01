@@ -1,11 +1,10 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
-import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
+import hellfirepvp.astralsorcery.common.block.base.BlockFakedState;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTranslucentBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -19,15 +18,13 @@ import javax.annotation.Nullable;
  * Translucent block — displays a faked block state via a block entity, used by the
  * vanishing/illusion effect system.
  */
-public class BlockTranslucentBlock extends BlockEntityBlock {
+public class BlockTranslucentBlock extends BlockFakedState {
 
     public BlockTranslucentBlock() {
         super(Properties.of()
                 .mapColor(MapColor.NONE)
                 .strength(-1.0F, 6_000_000.0F)
-                .sound(SoundType.GLASS)
-                .lightLevel(state -> 12)
-                .noOcclusion());
+                .lightLevel(state -> 12));
     }
 
     @Nonnull

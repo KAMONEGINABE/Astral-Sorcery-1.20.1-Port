@@ -174,6 +174,17 @@ public class PktPlayEffect {
                             .setMotion(motion.x, motion.y, motion.z);
                 }
             }
+            case BLOCK_HARVEST_DRAW -> {
+                if (pkt.target == null) return;
+                for (int i = 0; i < 10; i++) {
+                    Vec3 at = Vec3.atLowerCornerOf(pkt.position)
+                            .add(level.random.nextFloat(), level.random.nextFloat(), level.random.nextFloat());
+                    EffectHelper.sparkleTo(at, Vec3.atCenterOf(pkt.target), Vec3.ZERO,
+                            0.04 + level.random.nextFloat() * 0.05,
+                            level.random.nextFloat() > 0.8F ? Color.WHITE : new Color(pkt.auxData),
+                            0.15F + level.random.nextFloat() * 0.05F, 30 + level.random.nextInt(20));
+                }
+            }
             default -> {}
         }
     }
@@ -238,6 +249,9 @@ public class PktPlayEffect {
         ROCK_CRYSTAL_SPARKS,
 
         /** A ritual looked at a position, the data is the color of its constellation. */
-        CONSTELLATION_PING
+        CONSTELLATION_PING,
+
+        /** A tree beacon at the target harvested a block, the data is the color. */
+        BLOCK_HARVEST_DRAW
     }
 }

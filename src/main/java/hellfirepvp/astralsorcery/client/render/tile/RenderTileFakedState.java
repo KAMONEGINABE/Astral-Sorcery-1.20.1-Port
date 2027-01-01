@@ -5,7 +5,6 @@ package hellfirepvp.astralsorcery.client.render.tile;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import hellfirepvp.astralsorcery.client.util.TintedVertexConsumer;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityFakedState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,19 +15,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
 
-/**
- * BER for blocks that display a ghost (faked) block state — TranslucentBlock and
- * VanishingBlock. Renders the stored {@link BlockEntityFakedState#getFakedState()} at
- * 50% alpha tinted with {@link BlockEntityFakedState#getOverlayColor()}.
- *
- * <p>Uses a VertexConsumer wrapper that intercepts the color channel and applies
- * the overlay tint, then routes all vertices through {@link RenderType#translucent()}.
- * This avoids the ObserverLib dependency from 1.16.</p>
- */
+/** Draws the block that is imitated half transparent and in the color of the {@link BlockEntityFakedState}. */
 @OnlyIn(Dist.CLIENT)
 public class RenderTileFakedState implements BlockEntityRenderer<BlockEntityFakedState> {
 
@@ -41,14 +34,24 @@ public class RenderTileFakedState implements BlockEntityRenderer<BlockEntityFake
         BlockState fakedState = tile.getFakedState();
         if (fakedState.is(Blocks.AIR)) return;
 
-        Color overlay = tile.getOverlayColor();
-        VertexConsumer translucentConsumer = bufferSource.getBuffer(RenderType.translucent());
-        TintedVertexConsumer tinted = new TintedVertexConsumer(translucentConsumer, overlay, 0.5F);
-
+        Color color = tile.getOverlayColor();
+        VertexConsumer colored = new VertexConsumerWrapper(
+                bufferSource.getBuffer(RenderType.translucentMovingBlock())) {
+            @Override
+            public VertexConsumer color(int r, int g, int b, int a) {
+                parent.color(color.getRed(), color.getGreen(), color.getBlue(), 128);
+                return this;
+            }
+        };
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
                 fakedState, poseStack,
-                (renderType) -> tinted,   // MultiBufferSource lambda: always route to our tinted consumer
+                renderType -> colored,
                 packedLight, packedOverlay,
-                net.minecraftforge.client.model.data.ModelData.EMPTY, RenderType.translucent());
+                ModelData.EMPTY, RenderType.translucentMovingBlock());
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 256;
     }
 }

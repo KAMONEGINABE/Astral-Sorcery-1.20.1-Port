@@ -11,6 +11,7 @@ import hellfirepvp.astralsorcery.common.registry.RegistryPerks;
 import hellfirepvp.astralsorcery.common.auxiliary.TileAcceleration;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
 import hellfirepvp.astralsorcery.common.util.log.LogCategory;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityTreeBeacon;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import javax.annotation.Nonnull;
@@ -179,6 +180,8 @@ public final class CommonConfig {
                 .defineInRange("maxLevel", 40, 10, 100);
         RegistryPerks.initConfig(entry -> entry.accept(builder));
         builder.pop();
+
+        BlockEntityTreeBeacon.CONFIG.accept(builder);
 
         // --- Flares ---
         builder.push("flares");
