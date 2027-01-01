@@ -67,7 +67,7 @@ public class TimeStopZone {
                 && (affectsPlayers || !(entity instanceof Player));
     }
 
-    private static boolean canBeStopped(@Nonnull LivingEntity entity) {
+    static boolean canBeStopped(@Nonnull LivingEntity entity) {
         return entity.isAlive() && !(entity instanceof EnderDragon dragon
                 && dragon.getPhaseManager().getCurrentPhase().getPhase() == EnderDragonPhase.DYING);
     }

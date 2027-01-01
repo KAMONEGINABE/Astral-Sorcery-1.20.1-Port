@@ -41,7 +41,6 @@ import hellfirepvp.astralsorcery.client.render.tile.RenderAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAttunementAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderChalice;
 import hellfirepvp.astralsorcery.client.render.tile.RenderCollectorCrystal;
-import hellfirepvp.astralsorcery.client.render.tile.RenderFountain;
 import hellfirepvp.astralsorcery.client.render.tile.RenderInfuser;
 import hellfirepvp.astralsorcery.client.render.tile.RenderLens;
 import hellfirepvp.astralsorcery.client.render.tile.RenderObservatory;
@@ -193,7 +192,6 @@ public class ClientProxy extends CommonProxy {
         event.registerBlockEntityRenderer(BlockEntityTypesAS.RITUAL_PEDESTAL.get(), RenderRitualPedestal::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.CHALICE.get(), RenderChalice::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.TELESCOPE.get(), RenderTelescope::new);
-        event.registerBlockEntityRenderer(BlockEntityTypesAS.FOUNTAIN.get(), RenderFountain::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.OBSERVATORY.get(), RenderObservatory::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.TREE_BEACON_COMPONENT.get(), RenderTileFakedState::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.SPECTRAL_RELAY.get(), RenderSpectralRelay::new);

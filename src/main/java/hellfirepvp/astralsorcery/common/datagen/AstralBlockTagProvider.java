@@ -77,7 +77,6 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.REFRACTION_TABLE.get())
                 .add(BlocksAS.RITUAL_LINK.get())
                 .add(BlocksAS.GATEWAY.get())
-                .add(BlocksAS.FOUNTAIN.get())
                 .add(BlocksAS.ILLUMINATOR.get())
                 .add(BlocksAS.TREE_BEACON_COMPONENT.get())
                 .add(BlocksAS.COLLECTOR_CRYSTAL.get())
@@ -85,6 +84,8 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
 
         // ---- Axe-mineable (infused wood) ----
         tag(BlockTags.MINEABLE_WITH_AXE)
+                .add(BlocksAS.FOUNTAIN.get())
+                .add(BlocksAS.TREE_BEACON.get())
                 .add(BlocksAS.INFUSED_WOOD.get())
                 .add(BlocksAS.INFUSED_WOOD_PLANKS.get())
                 .add(BlocksAS.INFUSED_WOOD_COLUMN.get())

@@ -1,23 +1,23 @@
 package hellfirepvp.astralsorcery.common.item;
 
+import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.client.structure.AreaOfInfluencePreview;
-import hellfirepvp.astralsorcery.common.capability.ChunkFluidCapabilityProvider;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
+import hellfirepvp.astralsorcery.common.lib.CapabilitiesAS;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
+import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.base.TileAreaOfInfluence;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import hellfirepvp.astralsorcery.common.util.world.SkyCollectionHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -27,12 +27,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Vector3f;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -49,6 +52,7 @@ public class ItemResonator extends ItemAS {
 
     private static final String TAG_UPGRADES = "upgrades";
     private static final String TAG_SELECTED = "selected_upgrade";
+    private static final int STARLIGHT_RANGE = 48;
     private static final Random RAND = new Random();
 
     public ItemResonator() {
@@ -173,82 +177,63 @@ public class ItemResonator extends ItemAS {
     @Override
     public void inventoryTick(@Nonnull ItemStack stack, @Nonnull Level level,
                               @Nonnull Entity entity, int slot, boolean selected) {
-        if (!(entity instanceof Player player)) return;
+        if (!(entity instanceof Player player) || !selected && player.getOffhandItem() != stack) return;
         switch (getSelectedUpgrade(stack)) {
-            case STARLIGHT    -> {
-                if (level.isClientSide()) tickStarlightClient(level, player);
+            case STARLIGHT -> {
+                if (level.isClientSide()) {
+                    showStarlight(level, player);
+                }
             }
-            case FLUID_FIELDS -> tickFluidFieldsServer(level, player);
+            case FLUID_FIELDS -> {
+                if (level instanceof ServerLevel serverLevel) {
+                    showLiquid(serverLevel, player);
+                }
+            }
             default -> {}
         }
     }
 
-    // Blue starfield color matching 1.16 ColorsAS.RESONATOR_STARFIELD (~0x607AFE)
-    private static final Vector3f RESONATOR_BLUE = new Vector3f(0.376f, 0.478f, 0.996f);
-
+    /** Shows where much starlight can be collected. */
     @OnlyIn(Dist.CLIENT)
-    private static void tickStarlightClient(@Nonnull Level level, @Nonnull Player player) {
-        float nightProgress = DayTimeHelper.getCurrentDaytimeDistribution(level);
-        if (nightProgress <= 0f) return;
-
-        ResourceKey<Level> dim = level.dimension();
-        BlockPos origin = player.blockPosition();
-
-        for (int i = 0; i < 24; i++) {
-            int dx = RAND.nextInt(193) - 96;
-            int dz = RAND.nextInt(193) - 96;
-            BlockPos samplePos = origin.offset(dx, 0, dz);
-
-            SkyCollectionHelper.getSkyNoiseDistributionClient(dim, samplePos).ifPresent(noise -> {
-                float fPerc = (float) Math.pow(Math.max(0f, (noise - 0.4f) * 1.65f), 2);
-                if (noise >= 0.4f && RAND.nextFloat() <= fPerc) {
-                    if (RAND.nextInt(6) == 0) {
-                        int dy = RAND.nextInt(64) - 32;
-                        Vec3 pos = Vec3.atCenterOf(samplePos.offset(0, dy, 0));
-
-                        // Large blue dust particle â€” the "fog" visual
-                        float size = 1.5f + fPerc * 3.0f;
-                        level.addParticle(new DustParticleOptions(RESONATOR_BLUE, size),
-                                pos.x + RAND.nextFloat(),
-                                pos.y + 0.15,
-                                pos.z + RAND.nextFloat(),
-                                0, 0.001 * nightProgress, 0);
-
-                        // Tiny white rising sparkle at very high noise
-                        if (noise >= 0.8f && RAND.nextInt(3) == 0) {
-                            level.addParticle(ParticleTypes.END_ROD,
-                                    pos.x, pos.y, pos.z,
-                                    (RAND.nextDouble() - 0.5) * 0.01,
-                                    RAND.nextDouble() * 0.005 * nightProgress,
-                                    (RAND.nextDouble() - 0.5) * 0.01);
-                        }
-                    }
+    private static void showStarlight(@Nonnull Level level, @Nonnull Player player) {
+        float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
+        if (night <= 1.0E-4F) return;
+        for (int x = player.getBlockX() - STARLIGHT_RANGE; x <= player.getBlockX() + STARLIGHT_RANGE; x++) {
+            for (int z = player.getBlockZ() - STARLIGHT_RANGE; z <= player.getBlockZ() + STARLIGHT_RANGE; z++) {
+                if (RAND.nextInt(6) != 0) continue;
+                BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
+                float noise = SkyCollectionHelper.getSkyNoiseDistributionClient(level.dimension(), pos).orElse(0F);
+                float strength = (noise - 0.4F) * 1.65F;
+                strength *= strength;
+                if (noise < 0.4F || RAND.nextFloat() > strength || RAND.nextFloat() > strength) continue;
+                EffectHelper.sparkle(onSurface(pos), ColorsAS.RESONATOR_STARFIELD, 4F, 40)
+                        .setAlpha(Math.min(1F, night * strength));
+                if (noise >= 0.8F && RAND.nextInt(3) == 0) {
+                    EffectHelper.sparkle(onSurface(pos), Color.WHITE, 0.3F, 40)
+                            .setGravity(-0.001F).setAlpha(night);
                 }
-            });
+            }
         }
     }
 
-    private static void tickFluidFieldsServer(@Nonnull Level level, @Nonnull Player player) {
-        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) return;
-        if (level.getGameTime() % 4 != 0) return;
+    @Nonnull
+    private static Vec3 onSurface(@Nonnull BlockPos pos) {
+        return Vec3.atLowerCornerOf(pos).add(RAND.nextFloat(), 0.15, RAND.nextFloat());
+    }
 
-        BlockPos origin = player.blockPosition();
-        for (int i = 0; i < 8; i++) {
-            int dx = RAND.nextInt(151) - 75;
-            int dz = RAND.nextInt(151) - 75;
-            BlockPos checkPos = origin.offset(dx, 0, dz);
-            if (!level.isLoaded(checkPos)) continue;
-
-            level.getChunkAt(checkPos)
-                    .getCapability(ChunkFluidCapabilityProvider.CAPABILITY)
-                    .ifPresent(entry -> {
-                        if (!entry.isEmpty()) {
-                            PacketChannel.sendToAllTracking(
-                                    new PktParticleEvent(PktParticleEvent.LIQUID_FOUNTAIN, checkPos),
-                                    serverLevel, checkPos);
-                        }
-                    });
-        }
+    /** Lets the liquid below a chunk nearby show itself. */
+    private static void showLiquid(@Nonnull ServerLevel level, @Nonnull Player player) {
+        float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
+        if (night <= 1.0E-4F || RAND.nextFloat() >= night || RAND.nextInt(12) != 0) return;
+        BlockPos column = player.blockPosition().offset(RAND.nextInt(59) - 29, 0, RAND.nextInt(59) - 29);
+        if (!level.isLoaded(column)) return;
+        BlockPos pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+        if (pos.distSqr(player.blockPosition()) > 75 * 75) return;
+        level.getChunkAt(pos).getCapability(CapabilitiesAS.CHUNK_FLUID()).ifPresent(entry -> {
+            Fluid fluid = entry.drain(1, IFluidHandler.FluidAction.SIMULATE).getFluid();
+            PacketChannel.sendToNearby(new PktPlayEffect(PktPlayEffect.EffectType.LIQUID_FOUNTAIN, pos,
+                    BuiltInRegistries.FLUID.getId(fluid)), level, pos, 32);
+        });
     }
 
     // -------------------------------------------------------------------------

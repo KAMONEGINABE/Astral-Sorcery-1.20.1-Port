@@ -3,8 +3,9 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.network.play.server;
 
-import hellfirepvp.astralsorcery.client.effect.RockCrystalEffects;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
+import hellfirepvp.astralsorcery.client.effect.LiquidEffects;
+import hellfirepvp.astralsorcery.client.effect.RockCrystalEffects;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import hellfirepvp.astralsorcery.common.util.data.Vector3;
@@ -12,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Block;
@@ -185,6 +187,7 @@ public class PktPlayEffect {
                             0.15F + level.random.nextFloat() * 0.05F, 30 + level.random.nextInt(20));
                 }
             }
+            case LIQUID_FOUNTAIN -> LiquidEffects.playFountain(pkt.position, BuiltInRegistries.FLUID.byId(pkt.auxData));
             default -> {}
         }
     }
@@ -252,6 +255,9 @@ public class PktPlayEffect {
         CONSTELLATION_PING,
 
         /** A tree beacon at the target harvested a block, the data is the color. */
-        BLOCK_HARVEST_DRAW
+        BLOCK_HARVEST_DRAW,
+
+        /** A resonator found liquid below a chunk, the data is the id of the fluid. */
+        LIQUID_FOUNTAIN
     }
 }

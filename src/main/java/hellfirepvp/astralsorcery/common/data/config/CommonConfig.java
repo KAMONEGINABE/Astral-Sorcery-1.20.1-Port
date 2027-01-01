@@ -11,6 +11,7 @@ import hellfirepvp.astralsorcery.common.registry.RegistryPerks;
 import hellfirepvp.astralsorcery.common.auxiliary.TileAcceleration;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
 import hellfirepvp.astralsorcery.common.util.log.LogCategory;
+import hellfirepvp.astralsorcery.common.data.config.registry.FluidRarityRegistry;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTreeBeacon;
 import net.minecraftforge.common.ForgeConfigSpec;
 
@@ -90,6 +91,9 @@ public final class CommonConfig {
 
     /** Block entities that the mod never speeds up. */
     public final ForgeConfigSpec.ConfigValue<List<? extends String>> tileAccelerationBlacklist;
+
+    /** The liquids the evershifting fountain can find below chunks. */
+    public final ForgeConfigSpec.ConfigValue<List<? extends String>> fluidRarities;
     public final ForgeConfigSpec.IntValue flareAmbientSpawnChance;
     public final ForgeConfigSpec.BooleanValue flareAttackBats;
     public final ForgeConfigSpec.BooleanValue flareAttackPhantoms;
@@ -182,6 +186,13 @@ public final class CommonConfig {
         builder.pop();
 
         BlockEntityTreeBeacon.CONFIG.accept(builder);
+
+        fluidRarities = builder
+                .comment("Liquids the evershifting fountain's neromantic prime can find below chunks. "
+                        + "The lower the rarity is compared to the others, the more rare the liquid. "
+                        + "Format: <FluidName>;<guaranteedMbAmount>;<additionalRandomMbAmount>;<rarity>")
+                .defineListAllowEmpty(List.of("fluidRarities"), () -> FluidRarityRegistry.DEFAULTS,
+                        entry -> entry instanceof String);
 
         // --- Flares ---
         builder.push("flares");
