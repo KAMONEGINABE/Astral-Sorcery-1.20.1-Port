@@ -64,7 +64,7 @@ import java.util.function.Supplier;
  */
 public class PacketChannel {
 
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "4";
 
     /**
      * The mod's network channel. All custom packets are sent and received through this.
@@ -253,6 +253,14 @@ public class PacketChannel {
                                                @Nonnull net.minecraft.core.BlockPos pos) {
         CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(
                 () -> level.getChunkAt(pos)), msg);
+    }
+
+    /** Sends a packet from the server to all players that are near the block. */
+    public static <MSG> void sendToNearby(@Nonnull MSG msg,
+                                          @Nonnull net.minecraft.server.level.ServerLevel level,
+                                          @Nonnull net.minecraft.core.BlockPos pos, double range) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, range, level.dimension())), msg);
     }
 
     /**

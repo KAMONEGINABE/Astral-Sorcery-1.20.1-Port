@@ -1,8 +1,10 @@
 package hellfirepvp.astralsorcery.common.auxiliary;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -10,7 +12,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ForgeHooks;
 
 import javax.annotation.Nonnull;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -29,7 +33,58 @@ public class BlockBreakHelper {
 
     private static final ThreadLocal<Set<BlockPos>> activeBreaks = ThreadLocal.withInitial(HashSet::new);
 
+    /** Ticks without progress after which breaking a block starts over. */
+    private static final int PROGRESS_TIMEOUT = 20;
+
+    private static final Map<GlobalPos, BreakProgress> progress = new HashMap<>();
+
     private BlockBreakHelper() {}
+
+    /** Works on breaking a block without a player. Harder blocks need more strength in total. */
+    public static void addProgress(@Nonnull ServerLevel level, @Nonnull BlockPos pos, @Nonnull BlockState state,
+                                   float strength) {
+        float hardness = state.getDestroySpeed(level, pos);
+        if (hardness < 0) return;
+
+        long now = level.getGameTime();
+        progress.values().removeIf(entry -> Math.abs(now - entry.lastTick) >= PROGRESS_TIMEOUT);
+        GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
+        BreakProgress entry = progress.get(key);
+        if (entry == null || entry.state != state) {
+            entry = new BreakProgress(state, hardness * getHarvestLevel(state));
+            progress.put(key, entry);
+        }
+        entry.remaining -= strength;
+        entry.lastTick = now;
+        if (entry.remaining <= 0) {
+            progress.remove(key);
+            if (level.getBlockState(pos) == state) {
+                breakBlock(level, pos, true);
+            }
+        }
+    }
+
+    private static int getHarvestLevel(@Nonnull BlockState state) {
+        if (state.is(BlockTags.NEEDS_DIAMOND_TOOL)) return 3;
+        return state.is(BlockTags.NEEDS_IRON_TOOL) ? 2 : 1;
+    }
+
+    /** Called on server stop. */
+    public static void clearAll() {
+        progress.clear();
+    }
+
+    private static class BreakProgress {
+
+        private final BlockState state;
+        private float remaining;
+        private long lastTick = 0;
+
+        BreakProgress(@Nonnull BlockState state, float remaining) {
+            this.state = state;
+            this.remaining = remaining;
+        }
+    }
 
     /**
      * Check if a break is currently being processed at the given position

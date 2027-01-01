@@ -9,15 +9,17 @@ import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-
 import net.minecraftforge.network.NetworkEvent;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.awt.Color;
 import java.util.function.Supplier;
 
@@ -38,15 +40,24 @@ public class PktPlayEffect {
     @Nonnull
     private final BlockPos position;
     private final int auxData;
+    @Nullable
+    private final BlockPos target;
 
     public PktPlayEffect(@Nonnull EffectType effectType, @Nonnull BlockPos position) {
         this(effectType, position, 0);
     }
 
     public PktPlayEffect(@Nonnull EffectType effectType, @Nonnull BlockPos position, int auxData) {
+        this(effectType, position, auxData, null);
+    }
+
+    /** @param target second position of effects that go from one place to another */
+    public PktPlayEffect(@Nonnull EffectType effectType, @Nonnull BlockPos position, int auxData,
+                         @Nullable BlockPos target) {
         this.effectType = effectType;
         this.position = position;
         this.auxData = auxData;
+        this.target = target;
     }
 
     @Nonnull
@@ -67,6 +78,7 @@ public class PktPlayEffect {
         buf.writeVarInt(pkt.effectType.ordinal());
         buf.writeBlockPos(pkt.position);
         buf.writeVarInt(pkt.auxData);
+        buf.writeNullable(pkt.target, FriendlyByteBuf::writeBlockPos);
     }
 
     @Nonnull
@@ -74,8 +86,9 @@ public class PktPlayEffect {
         int typeOrd = buf.readVarInt();
         BlockPos pos = buf.readBlockPos();
         int aux = buf.readVarInt();
+        BlockPos target = buf.readNullable(FriendlyByteBuf::readBlockPos);
         EffectType type = EffectType.values()[Math.min(typeOrd, EffectType.values().length - 1)];
-        return new PktPlayEffect(type, pos, aux);
+        return new PktPlayEffect(type, pos, aux, target);
     }
 
     public static void handle(@Nonnull PktPlayEffect pkt,
@@ -144,8 +157,35 @@ public class PktPlayEffect {
             }
             case CRYSTAL_FORM ->
                 EffectHelper.crystalGrowthCluster(center, new Color(200, 230, 255), 10, 0.4f);
+            case TRANSMUTATION_TICK -> EffectHelper.sparkleFloating(randomPosIn(level, pkt.position),
+                    Color.WHITE, 0.15F + level.random.nextFloat() * 0.1F, 30);
+            case LIGHTNING -> {
+                if (pkt.target != null) {
+                    EffectHelper.lightning(center, Vec3.atCenterOf(pkt.target), new Color(pkt.auxData), 8, 0.4F, 12);
+                }
+            }
+            case BEAM_BREAK -> level.addDestroyBlockEffect(pkt.position, Block.stateById(pkt.auxData));
+            case MELT_BLOCK -> {
+                for (int i = 0; i < 5; i++) {
+                    level.addParticle(ParticleTypes.FLAME, pkt.position.getX() + level.random.nextFloat(),
+                            pkt.position.getY() + 0.2, pkt.position.getZ() + level.random.nextFloat(),
+                            0, 0.016 + level.random.nextFloat() * 0.02, 0);
+                }
+            }
+            case CROP_GROWTH -> {
+                for (int i = 0; i < 8; i++) {
+                    EffectHelper.sparkleFloating(randomPosIn(level, pkt.position), new Color(0x3CC030), 0.15F, 30);
+                }
+            }
             default -> {}
         }
+    }
+
+    @Nonnull
+    @OnlyIn(Dist.CLIENT)
+    private static Vec3 randomPosIn(@Nonnull ClientLevel level, @Nonnull BlockPos pos) {
+        return new Vec3(pos.getX() + level.random.nextFloat(), pos.getY() + level.random.nextFloat(),
+                pos.getZ() + level.random.nextFloat());
     }
 
     /**
@@ -186,6 +226,21 @@ public class PktPlayEffect {
         PERK_ACTIVATE,
 
         /** Crystal formation â€” slow crystallization particles. */
-        CRYSTAL_FORM
+        CRYSTAL_FORM,
+
+        /** Starlight reaches a block that it transmutes. */
+        TRANSMUTATION_TICK,
+
+        /** Lightning to the target, in the color of the data. */
+        LIGHTNING,
+
+        /** The beam of a lens works on breaking the block state of the data. */
+        BEAM_BREAK,
+
+        /** The beam of a lens melts a block. */
+        MELT_BLOCK,
+
+        /** A plant grows by magic. */
+        CROP_GROWTH
     }
 }

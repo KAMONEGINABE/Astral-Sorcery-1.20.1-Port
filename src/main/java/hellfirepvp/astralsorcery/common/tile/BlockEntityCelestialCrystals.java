@@ -1,17 +1,19 @@
 package hellfirepvp.astralsorcery.common.tile;
 
-import hellfirepvp.astralsorcery.common.block.tile.BlockCelestialCrystalCluster;
 import hellfirepvp.astralsorcery.common.block.ore.BlockStarmetalOre;
+import hellfirepvp.astralsorcery.common.block.tile.BlockCelestialCrystalCluster;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeTile;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
-import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
+import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,7 +32,7 @@ import javax.annotation.Nullable;
  * getWorld() → getLevel(), getPos() → getBlockPos(), getDefaultState() → defaultBlockState(),
  * CraftingConfig.getStarmetalRevertBlockState() → Blocks.IRON_ORE (hardcoded default).</p>
  */
-public class BlockEntityCelestialCrystals extends BlockEntityTick implements CrystalAttributeTile {
+public class BlockEntityCelestialCrystals extends BlockEntityTick implements CrystalAttributeTile, IStarlightReceiver {
 
     public static final int TICK_GROWTH_CHANCE = 18_000;
 
@@ -68,6 +70,13 @@ public class BlockEntityCelestialCrystals extends BlockEntityTick implements Cry
         float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
         growthChance = (int) (growthChance * (1F - (0.5F * night)));
         grow(growthChance);
+    }
+
+    @Override
+    public void receiveStarlight(double amount, @Nullable ResourceLocation constellation) {
+        if (amount > 0) {
+            grow((int) Math.min(Integer.MAX_VALUE, TICK_GROWTH_CHANCE / amount));
+        }
     }
 
     private void grow(int chance) {

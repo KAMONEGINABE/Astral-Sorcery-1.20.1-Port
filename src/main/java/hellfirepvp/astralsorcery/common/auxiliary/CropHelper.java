@@ -2,116 +2,78 @@ package hellfirepvp.astralsorcery.common.auxiliary;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.GrassBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.TallGrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
-import java.util.Optional;
 
-/**
- * Utility class for crop-related block interactions.
- * Used by constellation effects (Aevitas) and perk growth modifiers.
- *
- * <p>1.16 -> 1.20 changes:
- * World -> Level, ServerWorld -> ServerLevel,
- * IGrowable -> BonemealableBlock,
- * CropsBlock -> CropBlock,
- * BlockState.get(property) -> BlockState.getValue(property),
- * BlockState.with(property, val) -> BlockState.setValue(property, val)</p>
- */
-public class CropHelper {
+/** Lets plants grow magically. */
+public final class CropHelper {
+
+    private static final int MAX_STACKED_HEIGHT = 3;
 
     private CropHelper() {}
 
-    /**
-     * Attempt to grow the crop at the given position by one stage.
-     *
-     * @param level the server level
-     * @param pos   the crop position
-     * @return true if the crop was successfully grown
-     */
-    public static boolean tryGrowCrop(@Nonnull ServerLevel level, @Nonnull BlockPos pos) {
+    /** Whether there is a plant that {@link #tryGrow} can work on. Grass and flowers don't count. */
+    public static boolean isGrowable(@Nonnull Level level, @Nonnull BlockPos pos) {
+        Block block = level.getBlockState(pos).getBlock();
+        if (block instanceof SugarCaneBlock || block instanceof CactusBlock) {
+            return !level.getBlockState(pos.below()).is(block);
+        }
+        return block instanceof NetherWartBlock || block instanceof BonemealableBlock
+                && !(block instanceof GrassBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock);
+    }
+
+    /** Lets a plant take one step to its next stage. Depending on the plant, that may not always work. */
+    public static boolean tryGrow(@Nonnull ServerLevel level, @Nonnull BlockPos pos) {
+        if (!isGrowable(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
+        RandomSource random = level.random;
 
         if (block instanceof CropBlock crop) {
-            if (crop.isMaxAge(state)) {
-                return false;
+            return !crop.isMaxAge(state)
+                    && level.setBlock(pos, crop.getStateForAge(crop.getAge(state) + 1), Block.UPDATE_ALL);
+        }
+        if (block instanceof SugarCaneBlock || block instanceof CactusBlock) {
+            return tryGrowTaller(level, pos, block);
+        }
+        if (block instanceof NetherWartBlock) {
+            int age = state.getValue(NetherWartBlock.AGE);
+            return age < NetherWartBlock.MAX_AGE && random.nextBoolean()
+                    && level.setBlock(pos, state.setValue(NetherWartBlock.AGE, age + 1), Block.UPDATE_ALL);
+        }
+        if (block instanceof BonemealableBlock plant && plant.isValidBonemealTarget(level, pos, state, false)) {
+            if (plant.isBonemealSuccess(level, random, pos, state) || random.nextInt(20) == 0) {
+                plant.performBonemeal(level, random, pos, state);
             }
-            int currentAge = crop.getAge(state);
-            int maxAge = crop.getMaxAge();
-            if (currentAge < maxAge) {
-                level.setBlock(pos, crop.getStateForAge(currentAge + 1), Block.UPDATE_ALL);
-                return true;
-            }
-        } else if (block instanceof BonemealableBlock growable) {
-            if (growable.isValidBonemealTarget(level, pos, state, false)) {
-                if (growable.isBonemealSuccess(level, level.random, pos, state)) {
-                    growable.performBonemeal(level, level.random, pos, state);
-                    return true;
-                }
-            }
+            return true;
+        }
+        if (block instanceof StemBlock) {
+            state.randomTick(level, pos, random);
+            return true;
         }
         return false;
     }
 
-    /**
-     * Check if the block at the given position is a growable crop that is not yet fully grown.
-     *
-     * @param level the level
-     * @param pos   the position to check
-     * @return true if the block is a growable crop below max age
-     */
-    public static boolean isGrowableCrop(@Nonnull Level level, @Nonnull BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        Block block = state.getBlock();
-
-        if (block instanceof CropBlock crop) {
-            return !crop.isMaxAge(state);
-        }
-        if (block instanceof BonemealableBlock growable) {
-            return growable.isValidBonemealTarget(level, pos, state, level.isClientSide());
-        }
-        return false;
-    }
-
-    /**
-     * Get the growth progress of a crop block as a fraction [0, 1].
-     *
-     * @param level the level
-     * @param pos   the crop position
-     * @return the growth fraction, or empty if not a crop
-     */
-    @Nonnull
-    public static Optional<Float> getGrowthProgress(@Nonnull Level level, @Nonnull BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        Block block = state.getBlock();
-
-        if (block instanceof CropBlock crop) {
-            int currentAge = crop.getAge(state);
-            int maxAge = crop.getMaxAge();
-            if (maxAge <= 0) {
-                return Optional.of(1.0F);
+    private static boolean tryGrowTaller(@Nonnull ServerLevel level, @Nonnull BlockPos base, @Nonnull Block block) {
+        for (int height = 1; height < MAX_STACKED_HEIGHT; height++) {
+            BlockPos pos = base.above(height);
+            if (level.isEmptyBlock(pos)) {
+                return level.random.nextBoolean() && level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
             }
-            return Optional.of((float) currentAge / (float) maxAge);
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Check if the block at the given position is a fully grown crop.
-     *
-     * @param level the level
-     * @param pos   the position
-     * @return true if the block is a crop at maximum age
-     */
-    public static boolean isFullyGrown(@Nonnull Level level, @Nonnull BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof CropBlock crop) {
-            return crop.isMaxAge(state);
+            if (!level.getBlockState(pos).is(block)) return false;
         }
         return false;
     }

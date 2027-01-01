@@ -474,7 +474,7 @@ class PacketRoundtripTest {
         links.add(new TransmissionLink(new BlockPos(105, 64, -200), new BlockPos(110, 64, -200)));
         links.add(new TransmissionLink(source, new BlockPos(100, 64, -205)));
 
-        PktSyncStarlightNetwork original = new PktSyncStarlightNetwork(source, links, 0.85);
+        PktSyncStarlightNetwork original = new PktSyncStarlightNetwork(source, links);
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktSyncStarlightNetwork.encode(original, buf);
@@ -483,7 +483,6 @@ class PacketRoundtripTest {
         assertEquals(source, decoded.getSource());
         assertEquals(3, decoded.getLinks().size());
         assertEquals(links, decoded.getLinks());
-        assertEquals(0.85, decoded.getStarlight(), 0.001);
 
         buf.release();
     }
@@ -491,7 +490,7 @@ class PacketRoundtripTest {
     @Test
     void testPktSyncStarlightNetworkEmpty() {
         BlockPos source = new BlockPos(0, 0, 0);
-        PktSyncStarlightNetwork original = new PktSyncStarlightNetwork(source, List.of(), 0.0);
+        PktSyncStarlightNetwork original = new PktSyncStarlightNetwork(source, List.of());
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktSyncStarlightNetwork.encode(original, buf);
@@ -499,7 +498,6 @@ class PacketRoundtripTest {
 
         assertEquals(source, decoded.getSource());
         assertTrue(decoded.getLinks().isEmpty());
-        assertEquals(0.0, decoded.getStarlight(), 0.001);
 
         buf.release();
     }
@@ -512,8 +510,7 @@ class PacketRoundtripTest {
             links.add(new TransmissionLink(source, new BlockPos(505 + i * 5, 80, 500)));
         }
 
-        PktSyncStarlightNetwork original = new PktSyncStarlightNetwork(
-                source, links, Double.MAX_VALUE);
+        PktSyncStarlightNetwork original = new PktSyncStarlightNetwork(source, links);
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktSyncStarlightNetwork.encode(original, buf);
@@ -522,7 +519,6 @@ class PacketRoundtripTest {
         assertEquals(20, decoded.getLinks().size());
         assertEquals(links.get(0), decoded.getLinks().get(0));
         assertEquals(links.get(19), decoded.getLinks().get(19));
-        assertEquals(Double.MAX_VALUE, decoded.getStarlight(), 0.001);
 
         buf.release();
     }

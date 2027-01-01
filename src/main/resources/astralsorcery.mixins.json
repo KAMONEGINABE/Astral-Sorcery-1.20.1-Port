@@ -10,6 +10,7 @@
         "MixinEntity",
         "MixinItemPredicate",
         "MixinItemStack",
+        "MixinLevelChunk",
         "MixinLivingEntity",
         "MixinWorld",
         "accessor.ServerItemCooldownsAccessor",

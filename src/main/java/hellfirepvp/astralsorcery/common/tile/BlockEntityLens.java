@@ -1,29 +1,32 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkableTileEntity;
-import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
-import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
+import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens.LensColor;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
-import hellfirepvp.astralsorcery.common.starlight.IStarlightTransmission;
+import hellfirepvp.astralsorcery.common.starlight.StarlightGraph;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
+import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import hellfirepvp.astralsorcery.common.util.PartialEffectExecutor;
-import net.minecraft.world.item.ItemStack;
+import hellfirepvp.astralsorcery.common.util.RaytraceAssist;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -33,280 +36,163 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Block entity for the Lens.
- * Part of the starlight transmission network. Redirects a starlight
- * beam from one source to one target. Supports a color overlay
- * from tinted lens items.
- *
- * <p>Maximum 1 linked target. Lenses do not split beams â€” for that,
- * use a Prism ({@link BlockEntityPrism}).</p>
- *
- * <p>Transmission efficiency is 95% by default. Color overlays
- * can modify the starlight type passing through (e.g., damage lens
- * converts starlight to focused damage beam).</p>
- *
- * <p>Implements {@link IStarlightTransmission} so it participates
- * in the starlight network's graph traversal.</p>
- *
- * <p>1.16 -> 1.20 changes:
- * TileEntity -> BlockEntity, tick via BlockEntityTicker,
- * ResourceLocation for color overlay keying,
- * NBTUtil -> NbtUtils</p>
+ * A lens passes the starlight it gets on to the block it is linked to. With a colored lens on it,
+ * it uses up a part of that starlight to affect what is in its beams.
  */
-public class BlockEntityLens extends BlockEntityTick implements IStarlightTransmission, LinkableTileEntity {
+public class BlockEntityLens extends BlockEntityTick implements LinkableTileEntity {
 
-    /** Maximum number of outgoing links for a basic lens. */
-    private static final int MAX_LINKS = 1;
-
-    /** Default efficiency: 95% starlight passes through. */
-    private static final double DEFAULT_EFFICIENCY = 0.95;
-
-    /** Maximum allowed link distance specific to lenses (shorter than network global). */
-    private static final double MAX_LENS_RANGE = 48.0;
+    private static final float EFFECT_MULTIPLIER = 1.4F;
+    private static final int BEAM_INTERVAL = 40;
 
     @Nullable
-    private ResourceLocation colorOverlay = null;
-
+    private LensColor lensColor = null;
     @Nonnull
-    private final List<BlockPos> linkedTargets = new ArrayList<>();
-
+    private final List<BlockPos> linkedPositions = new ArrayList<>();
+    private float accumulatedStarlight = 0F;
+    /** Where the beams of a colored lens that affects blocks end at the moment. */
     @Nonnull
-    private ItemStack heldCrystal = ItemStack.EMPTY;
-    private double transmissionEfficiency = DEFAULT_EFFICIENCY;
-    private boolean registeredInNetwork = false;
+    private List<BlockPos> beamEnds = List.of();
+    /** Crystal that older versions allowed to put into a lens. */
+    @Nonnull
+    private ItemStack oldCrystal = ItemStack.EMPTY;
 
     public BlockEntityLens(@Nonnull BlockPos pos, @Nonnull BlockState state) {
-        super(BlockEntityTypesAS.LENS.get(), pos, state);
+        this(BlockEntityTypesAS.LENS.get(), pos, state);
+    }
+
+    protected BlockEntityLens(@Nonnull BlockEntityType<?> type, @Nonnull BlockPos pos, @Nonnull BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** Whether a new link replaces the one before. */
+    protected boolean isSingleLink() {
+        return true;
     }
 
     @Override
     protected void onFirstTick() {
         super.onFirstTick();
-        if (!isClientSide() && !registeredInNetwork) {
-            StarlightNetworkHelper.registerTransmission(getLevel(), getBlockPos(), this);
-            registeredInNetwork = true;
-            StarlightNetworkHelper.restoreLinks(getLevel(), getBlockPos(), linkedTargets);
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        if (network == null) return;
+        updateNetwork();
+        linkedPositions.forEach(pos -> network.addLink(getBlockPos(), pos));
+        if (!oldCrystal.isEmpty()) {
+            Block.popResource(network.getLevel(), getBlockPos(), oldCrystal);
+            oldCrystal = ItemStack.EMPTY;
+            setChanged();
         }
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (isClientSide()) {
-            return;
-        }
-        if (colorOverlay != null && !linkedTargets.isEmpty()) {
-            applyBeamEffects();
-        }
-    }
-
-    private void applyBeamEffects() {
         Level level = getLevel();
-        if (level == null) return;
+        LensColor color = lensColor;
+        if (level == null || color == null) return;
+        if (level.isClientSide()) {
+            playColorEffects(level, color);
+        } else {
+            doColorEffects(level, color);
+        }
+    }
 
-        ItemColoredLens.LensColor color = resolveLensColor();
-        if (color == null || color.getTargetType() == ItemColoredLens.TargetType.NONE) return;
+    /** Called when starlight passes, with the part of it that the colored lens uses up. */
+    public void transmissionTick(float starlight) {
+        accumulatedStarlight += starlight;
+    }
 
-        Vec3 from = Vec3.atCenterOf(getBlockPos());
-        for (BlockPos targetPos : linkedTargets) {
-            Vec3 to = Vec3.atCenterOf(targetPos);
-            PartialEffectExecutor exec = new PartialEffectExecutor(1.0F);
-
-            if (color.getTargetType().doBlockInteraction()) {
-                collectBlocksAlongBeam(level, from, to, exec, color);
+    private void doColorEffects(@Nonnull Level level, @Nonnull LensColor color) {
+        float strength = accumulatedStarlight * EFFECT_MULTIPLIER;
+        accumulatedStarlight = 0F;
+        List<BlockPos> ends = new ArrayList<>();
+        if (strength > 0F) {
+            for (BlockPos linked : List.copyOf(linkedPositions)) {
+                affectBeam(level, color, linked, strength / linkedPositions.size(), ends);
             }
-            if (color.getTargetType().doEntityInteraction()) {
-                collectEntitiesAlongBeam(level, from, to, exec, color);
-            }
         }
-    }
-
-    private void collectBlocksAlongBeam(Level level, Vec3 from, Vec3 to,
-                                         PartialEffectExecutor exec, ItemColoredLens.LensColor color) {
-        Vec3 dir = to.subtract(from);
-        double length = dir.length();
-        if (length < 0.5) return;
-        Vec3 step = dir.normalize().scale(0.5);
-        int steps = (int) (length / 0.5) + 1;
-        java.util.Set<BlockPos> visited = new java.util.HashSet<>();
-        Vec3 cur = from;
-        for (int i = 0; i < steps; i++) {
-            BlockPos pos = BlockPos.containing(cur.x, cur.y, cur.z);
-            if (visited.add(pos)) {
-                BlockState state = level.getBlockState(pos);
-                if (!state.isAir()) {
-                    color.blockInBeam(level, pos, state, exec);
-                }
-            }
-            cur = cur.add(step);
-        }
-    }
-
-    private void collectEntitiesAlongBeam(Level level, Vec3 from, Vec3 to,
-                                            PartialEffectExecutor exec, ItemColoredLens.LensColor color) {
-        AABB box = new AABB(from.x, from.y, from.z, to.x, to.y, to.z).inflate(0.75);
-        Vec3 dir = to.subtract(from);
-        double lenSq = dir.lengthSqr();
-        for (Entity entity : level.getEntities((Entity) null, box,
-                e -> !(e instanceof Player) || !((Player) e).isSpectator())) {
-            if (lenSq > 0) {
-                Vec3 toEntity = entity.position().subtract(from);
-                double t = Math.max(0, Math.min(1, toEntity.dot(dir) / lenSq));
-                Vec3 closest = from.add(dir.scale(t));
-                if (entity.position().distanceToSqr(closest) > 0.75 * 0.75) continue;
-            }
-            color.entityInBeam(level, from, to, entity, exec);
-        }
-    }
-
-    @Nullable
-    private ItemColoredLens.LensColor resolveLensColor() {
-        return ItemColoredLens.fromOverlay(colorOverlay);
-    }
-
-    // ========================================================================
-    // IStarlightTransmission implementation
-    // ========================================================================
-
-    @Override
-    public double getTransmissionEfficiency() {
-        return transmissionEfficiency;
-    }
-
-    @Nonnull
-    @Override
-    public List<BlockPos> getTransmissionTargets() {
-        return Collections.unmodifiableList(linkedTargets);
-    }
-
-    @Override
-    public boolean canAcceptLink(@Nonnull BlockPos from) {
-        double distSq = getBlockPos().distSqr(from);
-        return distSq <= MAX_LENS_RANGE * MAX_LENS_RANGE;
-    }
-
-    @Nullable
-    @Override
-    public Level getTransmissionLevel() {
-        return getLevel();
-    }
-
-    @Nonnull
-    @Override
-    public BlockPos getLocationPos() {
-        return getBlockPos();
-    }
-
-    // ========================================================================
-    // Public API
-    // ========================================================================
-
-    @Nullable
-    public ResourceLocation getColorOverlay() {
-        return colorOverlay;
-    }
-
-    /**
-     * Returns the visual tint color for the transmitted starlight beam, or
-     * null if no colored lens is installed (use default starlight blue-white).
-     */
-    @Nullable
-    public Color getBeamColor() {
-        ItemColoredLens.LensColor color = ItemColoredLens.fromOverlay(colorOverlay);
-        return color != null ? color.getBeamColor() : null;
-    }
-
-    public void setColorOverlay(@Nullable ResourceLocation overlay) {
-        this.colorOverlay = overlay;
-        markForUpdate();
-    }
-
-    @Nonnull
-    public ItemStack getHeldCrystal() {
-        return heldCrystal;
-    }
-
-    public void setHeldCrystal(@Nonnull ItemStack crystal) {
-        this.heldCrystal = crystal.isEmpty() ? ItemStack.EMPTY : crystal.copy();
-        recalculateEfficiency();
-        markForUpdate();
-    }
-
-    private void recalculateEfficiency() {
-        if (heldCrystal.isEmpty() || !(heldCrystal.getItem() instanceof ItemCrystalBase)) {
-            this.transmissionEfficiency = DEFAULT_EFFICIENCY;
-            return;
-        }
-        CrystalProperties props = CrystalProperties.getFromStack(heldCrystal);
-        this.transmissionEfficiency = props != null
-                ? CrystalCalculations.getTransmissionEfficiency(props)
-                : DEFAULT_EFFICIENCY;
-    }
-
-    @Nonnull
-    public List<BlockPos> getLinkedTargets() {
-        return Collections.unmodifiableList(linkedTargets);
-    }
-
-    /**
-     * Attempts to add a linked target. Returns false if the max link count is reached
-     * or if the target is out of range.
-     */
-    public boolean addLinkedTarget(@Nonnull BlockPos target) {
-        if (linkedTargets.contains(target)) {
-            // The network may have dropped the link, e.g. because the target was broken and replaced
-            StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target);
-            return true;
-        }
-        if (getBlockPos().distSqr(target) > MAX_LENS_RANGE * MAX_LENS_RANGE) {
-            return false;
-        }
-        // Validate with the network first, sources can't be output targets
-        if (!isClientSide() && !StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), target)) {
-            return false;
-        }
-        // A lens has a single target, so the new link replaces the old one
-        if (linkedTargets.size() >= MAX_LINKS) {
-            clearLinkedTargets();
-        }
-        linkedTargets.add(target.immutable());
-        markForUpdate();
-        return true;
-    }
-
-    public void removeLinkedTarget(@Nonnull BlockPos target) {
-        if (linkedTargets.remove(target)) {
-            if (!isClientSide()) {
-                StarlightNetworkHelper.removeLink(getLevel(), getBlockPos(), target);
-            }
+        if (!ends.equals(beamEnds)) {
+            beamEnds = ends;
             markForUpdate();
         }
     }
 
-    public void clearLinkedTargets() {
-        for (BlockPos target : new ArrayList<>(linkedTargets)) {
-            if (!isClientSide()) {
-                StarlightNetworkHelper.removeLink(getLevel(), getBlockPos(), target);
+    private void affectBeam(@Nonnull Level level, @Nonnull LensColor color, @Nonnull BlockPos linked,
+                            float strength, @Nonnull List<BlockPos> ends) {
+        PartialEffectExecutor executor = new PartialEffectExecutor(strength);
+        RaytraceAssist ray = new RaytraceAssist(getBlockPos(), linked).includeEndPoint();
+        if (color.getTargetType().doBlockInteraction()) {
+            BlockPos hit = ray.isClear(level) ? null : ray.positionHit();
+            if (hit != null) {
+                color.blockInBeam(level, hit, level.getBlockState(hit), executor);
+            }
+            ends.add(hit != null ? hit : linked);
+        }
+        if (color.getTargetType().doEntityInteraction()) {
+            executor.reset();
+            ray.setCollectEntities(0.5);
+            ray.isClear(level);
+            Vec3 from = Vec3.atCenterOf(getBlockPos());
+            Vec3 to = Vec3.atCenterOf(linked);
+            for (Entity entity : ray.collectedEntities(level)) {
+                color.entityInBeam(level, from, to, entity, executor);
             }
         }
-        linkedTargets.clear();
-        markForUpdate();
     }
 
-    /**
-     * Get the number of ticks this block entity has existed.
-     * Used for renderer animations.
-     */
-
-    /**
-     * Whether this lens has a color overlay applied.
-     */
-    public boolean hasColorOverlay() {
-        return colorOverlay != null;
+    @OnlyIn(Dist.CLIENT)
+    private void playColorEffects(@Nonnull Level level, @Nonnull LensColor color) {
+        RandomSource random = level.random;
+        Vec3 corner = Vec3.atLowerCornerOf(getBlockPos());
+        EffectHelper.sparkle(corner.add(0.2 + random.nextFloat() * 0.6, 0.2 + random.nextFloat() * 0.6,
+                0.2 + random.nextFloat() * 0.6), color.getBeamColor(), 0.1F + random.nextFloat() * 0.1F, 25);
+        if (getTicksExisted() % BEAM_INTERVAL == 0) {
+            for (BlockPos end : beamEnds) {
+                EffectHelper.starlightLinkBeam(Vec3.atCenterOf(getBlockPos()), Vec3.atCenterOf(end),
+                        color.getBeamColor());
+            }
+        }
     }
 
     // ========================================================================
-    // LinkableTileEntity implementation
+    // Colored lens
+    // ========================================================================
+
+    @Nullable
+    public LensColor getLensColor() {
+        return lensColor;
+    }
+
+    /** @return the color that was there before */
+    @Nullable
+    public LensColor setLensColor(@Nullable LensColor color) {
+        LensColor previous = lensColor;
+        if (previous != color) {
+            lensColor = color;
+            beamEnds = List.of();
+            updateNetwork();
+            markForUpdate();
+        }
+        return previous;
+    }
+
+    /** Tint of the beams, null without a colored lens. */
+    @Nullable
+    public Color getBeamColor() {
+        LensColor color = lensColor;
+        return color != null ? color.getBeamColor() : null;
+    }
+
+    private void updateNetwork() {
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        LensColor color = lensColor;
+        if (network != null) {
+            network.updateLens(getBlockPos(), color == null ? new StarlightGraph.LensEntry(0F, false)
+                    : new StarlightGraph.LensEntry(color.getFlowMultiplier(), color.ignoresBlocks()));
+        }
+    }
+
+    // ========================================================================
+    // Links
     // ========================================================================
 
     @Nullable
@@ -324,7 +210,7 @@ public class BlockEntityLens extends BlockEntityTick implements IStarlightTransm
     @Nonnull
     @Override
     public Component getUnLocalizedDisplayName() {
-        return Component.translatable("block.astralsorcery.lens");
+        return getBlockState().getBlock().getName();
     }
 
     @Override
@@ -333,122 +219,109 @@ public class BlockEntityLens extends BlockEntityTick implements IStarlightTransm
     }
 
     @Override
-    public void onBlockLinkCreate(@Nonnull Player player, @Nonnull BlockPos other) {
-        // Feedback handled by the linking tool
-    }
-
-    @Override
-    public void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity) {
-        // Lenses don't link to entities
-    }
-
-    @Override
-    public boolean onSelect(@Nonnull Player player) {
-        player.displayClientMessage(
-                Component.translatable("astralsorcery.link.selected.lens"), true);
-        return true;
-    }
-
-    @Override
     public boolean tryLinkBlock(@Nonnull Player player, @Nonnull BlockPos other) {
-        return addLinkedTarget(other);
+        return !linkedPositions.contains(other) && StarlightNetworkHelper.isInLinkRange(getBlockPos(), other);
     }
 
     @Override
-    public boolean tryLinkEntity(@Nonnull Player player, @Nonnull Entity entity) {
-        return false; // Lenses cannot link to entities
+    public void onBlockLinkCreate(@Nonnull Player player, @Nonnull BlockPos other) {
+        if (isSingleLink()) {
+            List.copyOf(linkedPositions).forEach(linked -> tryUnlink(player, linked));
+        }
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.addLink(getBlockPos(), other);
+        }
+        linkedPositions.add(other.immutable());
+        markForUpdate();
     }
 
     @Override
     public boolean tryUnlink(@Nonnull Player player, @Nonnull BlockPos other) {
-        if (linkedTargets.contains(other)) {
-            removeLinkedTarget(other);
-            return true;
+        if (!linkedPositions.remove(other)) return false;
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.removeLink(getBlockPos(), other);
         }
+        markForUpdate();
+        return true;
+    }
+
+    @Override
+    public boolean tryLinkEntity(@Nonnull Player player, @Nonnull Entity entity) {
         return false;
     }
+
+    @Override
+    public void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity) {}
 
     @Nonnull
     @Override
     public List<BlockPos> getLinkedPositions() {
-        return getLinkedTargets();
+        return Collections.unmodifiableList(linkedPositions);
     }
-
-    // ========================================================================
-    // Lifecycle
-    // ========================================================================
 
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide() && !isChunkUnloaded()) {
-            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
+        WorldNetworkHandler network = isChunkUnloaded() ? null : StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.removeNode(getBlockPos());
         }
     }
 
     // ========================================================================
-    // NBT serialization
+    // NBT
     // ========================================================================
 
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
-        if (compound.contains("colorOverlay")) {
-            this.colorOverlay = ResourceLocation.tryParse(compound.getString("colorOverlay"));
-        } else {
-            this.colorOverlay = null;
+        lensColor = LensColor.byName(compound.getString("colorType"));
+        linkedPositions.clear();
+        linkedPositions.addAll(readPositions(compound, "linkedTargets"));
+        beamEnds = readPositions(compound, "beamEnds");
+        oldCrystal = ItemStack.of(compound.getCompound("heldCrystal"));
+        if (lensColor == null) {
+            readOldLensColor(compound);
         }
+    }
 
-        this.linkedTargets.clear();
-        if (compound.contains("linkedTargets")) {
-            ListTag list = compound.getList("linkedTargets", Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                linkedTargets.add(NbtUtils.readBlockPos(list.getCompound(i)));
-            }
-        }
-
-        if (compound.contains("heldCrystal")) {
-            this.heldCrystal = ItemStack.of(compound.getCompound("heldCrystal"));
-        } else {
-            this.heldCrystal = ItemStack.EMPTY;
-        }
+    /** Older versions stored the id of the color on lenses, and the item of the colored lens on prisms. */
+    private void readOldLensColor(@Nonnull CompoundTag compound) {
+        String id = compound.contains("insertedLens") ? compound.getCompound("insertedLens").getString("id")
+                : compound.getString("colorOverlay");
+        lensColor = LensColor.byName(id.substring(id.indexOf(':') + 1).replace("colored_lens_", ""));
     }
 
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
-        ResourceLocation co = colorOverlay;
-        if (co != null) {
-            compound.putString("colorOverlay", co.toString());
+        LensColor color = lensColor;
+        if (color != null) {
+            compound.putString("colorType", color.getSerializedName());
         }
+        compound.put("linkedTargets", writePositions(linkedPositions));
+        compound.put("beamEnds", writePositions(beamEnds));
+        if (!oldCrystal.isEmpty()) {
+            compound.put("heldCrystal", oldCrystal.save(new CompoundTag()));
+        }
+    }
 
+    @Nonnull
+    private static List<BlockPos> readPositions(@Nonnull CompoundTag compound, @Nonnull String key) {
+        ListTag list = compound.getList(key, Tag.TAG_COMPOUND);
+        List<BlockPos> positions = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            positions.add(NbtUtils.readBlockPos(list.getCompound(i)));
+        }
+        return positions;
+    }
+
+    @Nonnull
+    private static ListTag writePositions(@Nonnull List<BlockPos> positions) {
         ListTag list = new ListTag();
-        for (BlockPos pos : linkedTargets) {
-            list.add(NbtUtils.writeBlockPos(pos));
-        }
-        compound.put("linkedTargets", list);
-
-        if (!heldCrystal.isEmpty()) {
-            compound.put("heldCrystal", heldCrystal.save(new CompoundTag()));
-        }
-    }
-
-    @Override
-    public void readSaveNBT(@Nonnull CompoundTag compound) {
-        super.readSaveNBT(compound);
-        if (compound.contains("heldCrystal")) {
-            this.heldCrystal = ItemStack.of(compound.getCompound("heldCrystal"));
-        } else {
-            this.heldCrystal = ItemStack.EMPTY;
-        }
-        recalculateEfficiency();
-    }
-
-    @Override
-    public void writeSaveNBT(@Nonnull CompoundTag compound) {
-        super.writeSaveNBT(compound);
-        if (!heldCrystal.isEmpty()) {
-            compound.put("heldCrystal", heldCrystal.save(new CompoundTag()));
-        }
+        positions.forEach(pos -> list.add(NbtUtils.writeBlockPos(pos)));
+        return list;
     }
 }

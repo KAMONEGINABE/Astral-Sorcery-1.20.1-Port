@@ -12,6 +12,7 @@ import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.client.effect.EffectManager;
 import hellfirepvp.astralsorcery.common.lib.CreativeTabsAS;
 import hellfirepvp.astralsorcery.common.starlight.ClientStarlightNetworkCache;
+import hellfirepvp.astralsorcery.common.starlight.StarlightSource;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -274,26 +275,27 @@ public final class HarnessRunner {
         } else {
             ServerLevel level = mc.getSingleplayerServer().overworld();
             WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
-            sb.append("sources=").append(handler.getSourcePositions().size())
-                    .append("  links=").append(handler.getLinkCount()).append('\n');
-            for (BlockPos src : handler.getSourcePositions()) {
+            sb.append("sources=").append(handler.getGraph().getSources().size())
+                    .append("  links=").append(handler.getGraph().getLinkCount()).append('\n');
+            for (StarlightSource source : handler.getGraph().getSources()) {
+                BlockPos src = source.getPos();
                 sb.append("  source ").append(src.toShortString())
                         .append(" -> outgoing ").append(handler.getOutgoingTargets(src)).append('\n');
             }
-            metric("SERVER_SOURCES", handler.getSourcePositions().size());
-            metric("SERVER_LINKS", handler.getLinkCount());
+            metric("SERVER_SOURCES", handler.getGraph().getSources().size());
+            metric("SERVER_LINKS", handler.getGraph().getLinkCount());
         }
         sb.append("\n=== CLIENT render cache (what the beam renderer reads) ===\n");
-        var sources = ClientStarlightNetworkCache.getAllSources();
+        var sources = ClientStarlightNetworkCache.getLinks();
         sb.append("cached sources=").append(sources.size()).append('\n');
         metric("CLIENT_CACHE_SOURCES", sources.size());
-        sources.forEach((pos, data) ->
+        sources.forEach((pos, links) ->
                 sb.append("  ").append(pos.toShortString())
-                        .append(" links=").append(data.links()).append('\n'));
+                        .append(" links=").append(links).append('\n'));
         writeFile("network_" + pad(name) + ".txt", sb.toString());
         log("dumped network: server sources="
                 + (mc.getSingleplayerServer() == null ? "?" :
-                   WorldNetworkHandler.getOrCreate(mc.getSingleplayerServer().overworld()).getSourcePositions().size())
+                   WorldNetworkHandler.getOrCreate(mc.getSingleplayerServer().overworld()).getGraph().getSources().size())
                 + ", client cache=" + sources.size());
     }
 

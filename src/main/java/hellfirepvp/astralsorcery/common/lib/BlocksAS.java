@@ -25,9 +25,6 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockChalice;
 import hellfirepvp.astralsorcery.common.block.tile.BlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.block.tile.BlockFlareLight;
 import hellfirepvp.astralsorcery.common.block.tile.BlockFountain;
-import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrimeLiquid;
-import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrimeOre;
-import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrimeVortex;
 import hellfirepvp.astralsorcery.common.block.tile.BlockGateway;
 import hellfirepvp.astralsorcery.common.block.tile.BlockGemCrystalCluster;
 import hellfirepvp.astralsorcery.common.block.tile.BlockInfuser;
@@ -35,7 +32,6 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockLens;
 import hellfirepvp.astralsorcery.common.block.tile.BlockObservatory;
 import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
 import hellfirepvp.astralsorcery.common.block.tile.BlockRefractionTable;
-import hellfirepvp.astralsorcery.common.block.tile.BlockRelay;
 import hellfirepvp.astralsorcery.common.block.tile.BlockRitualLink;
 import hellfirepvp.astralsorcery.common.block.tile.BlockRitualPedestal;
 import hellfirepvp.astralsorcery.common.block.tile.BlockSpectralRelay;
@@ -46,6 +42,9 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockTreeBeacon;
 import hellfirepvp.astralsorcery.common.block.tile.BlockTreeBeaconComponent;
 import hellfirepvp.astralsorcery.common.block.tile.BlockVanishing;
 import hellfirepvp.astralsorcery.common.block.tile.BlockWell;
+import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrimeLiquid;
+import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrimeOre;
+import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrimeVortex;
 import hellfirepvp.astralsorcery.common.fluid.BlockLiquidStarlight;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.DeferredRegister;
@@ -167,8 +166,6 @@ public class BlocksAS {
             BLOCKS.register("lens", BlockLens::new);
     public static final RegistryObject<BlockPrism> PRISM =
             BLOCKS.register("prism", BlockPrism::new);
-    public static final RegistryObject<BlockRelay> RELAY =
-            BLOCKS.register("relay", BlockRelay::new);
     public static final RegistryObject<BlockWell> WELL =
             BLOCKS.register("well", BlockWell::new);
     public static final RegistryObject<BlockInfuser> INFUSER =

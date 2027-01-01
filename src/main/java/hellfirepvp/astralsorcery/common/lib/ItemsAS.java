@@ -368,8 +368,6 @@ public class ItemsAS {
             ITEMS.register("lens", () -> new ItemBlockAS(BlocksAS.LENS.get()));
     public static final RegistryObject<BlockItem> PRISM_ITEM =
             ITEMS.register("prism", () -> new ItemBlockAS(BlocksAS.PRISM.get()));
-    public static final RegistryObject<BlockItem> RELAY_ITEM =
-            ITEMS.register("relay", () -> new ItemBlockAS(BlocksAS.RELAY.get()));
     public static final RegistryObject<BlockItem> WELL_ITEM =
             ITEMS.register("well", () -> new ItemBlockAS(BlocksAS.WELL.get()));
     public static final RegistryObject<BlockItem> INFUSER_ITEM =

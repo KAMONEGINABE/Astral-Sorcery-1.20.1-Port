@@ -1,15 +1,17 @@
 package hellfirepvp.astralsorcery.common.auxiliary.link;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nonnull;
@@ -19,182 +21,132 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Manages the linking state for players using linking tools.
- * Tracks which tile entity was selected first (the "source") so the
- * second click can complete the link between source and target.
- *
- * <p>1.16 -> 1.20 changes:
- * World -> Level, PlayerEntity -> Player,
- * TileEntity -> BlockEntity, BlockRayTraceResult -> BlockHitResult,
- * player.isSneaking() -> player.isShiftKeyDown(),
- * ITextComponent -> Component</p>
+ * Linking tools select a {@link LinkableTileEntity} first and then any number of blocks to link it to.
+ * Or they select a player first and then a block to link the player to. The selection lasts until the
+ * player puts the tool away.
  */
-public class LinkHandler {
+public final class LinkHandler {
 
-    private static final Map<UUID, LinkSession> activeSessions = new HashMap<>();
+    private static final Map<UUID, LinkSession> sessions = new HashMap<>();
 
     private LinkHandler() {}
 
-    /**
-     * Handle a right-click interaction from a linking tool.
-     *
-     * @param level  the level
-     * @param player the player
-     * @param hand   the hand used
-     * @param stack  the item stack (must be a linking tool)
-     * @param hit    the block hit result
-     * @return the interaction result
-     */
+    /** Called when a block is clicked with a linking tool. */
     @Nonnull
-    public static InteractionResult handleInteraction(@Nonnull Level level,
-                                                      @Nonnull Player player,
-                                                      @Nonnull InteractionHand hand,
-                                                      @Nonnull ItemStack stack,
+    public static InteractionResult handleInteraction(@Nonnull Level level, @Nonnull Player player,
+                                                      @Nonnull InteractionHand hand, @Nonnull ItemStack stack,
                                                       @Nonnull BlockHitResult hit) {
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
 
         BlockPos pos = hit.getBlockPos();
-        BlockEntity be = level.getBlockEntity(pos);
-
-        UUID playerId = player.getUUID();
-        LinkableTileEntity linkable = be instanceof LinkableTileEntity tile ? tile : null;
-
-        // Pure receivers (ritual pedestal, altar, ...) can only be the target of a link
-        if (linkable == null && !(be instanceof IStarlightReceiver && activeSessions.containsKey(playerId))) {
-            return InteractionResult.PASS;
-        }
-
-        LinkSession session = activeSessions.get(playerId);
-
-        // Sneak-click to unlink the selected source from the clicked block
-        if (player.isShiftKeyDown()) {
-            if (session != null && session.dimension().equals(level.dimension())
-                    && level.getBlockEntity(session.sourcePos()) instanceof LinkableTileEntity source) {
-                source.tryUnlink(player, pos);
-            }
-            clearSession(playerId);
-            return InteractionResult.SUCCESS;
-        }
-
+        LinkableTileEntity clicked = getTile(level, pos);
+        LinkSession session = sessions.get(player.getUUID());
         if (session == null) {
-            // First click — select source
-            if (linkable == null || !linkable.onSelect(player)) {
-                return InteractionResult.FAIL;
+            selectBlock(level, player, pos, clicked);
+        } else if (session.entity() != null) {
+            sessions.remove(player.getUUID());
+            if (clicked != null && clicked.tryLinkEntity(player, session.entity())) {
+                clicked.onEntityLinkCreate(player, session.entity());
             }
-            activeSessions.put(playerId, new LinkSession(level.dimension(), pos));
-            return InteractionResult.SUCCESS;
+        } else {
+            LinkableTileEntity source = getTile(level, session.pos());
+            if (source == null) {
+                sessions.remove(player.getUUID());
+                selectBlock(level, player, pos, clicked);
+            } else if (player.isShiftKeyDown()) {
+                unlink(player, source, pos, clicked);
+            } else {
+                link(player, source, pos, clicked);
+            }
         }
-
-        // Second click — attempt link
-        if (!session.dimension().equals(level.dimension())) {
-            clearSession(playerId);
-            return InteractionResult.FAIL;
-        }
-
-        BlockPos sourcePos = session.sourcePos();
-        BlockEntity sourceBe = level.getBlockEntity(sourcePos);
-
-        if (!(sourceBe instanceof LinkableTileEntity sourceLinkable)) {
-            clearSession(playerId);
-            return InteractionResult.FAIL;
-        }
-
-        if (sourcePos.equals(pos)) {
-            // Clicking same block — deselect
-            clearSession(playerId);
-            return InteractionResult.SUCCESS;
-        }
-
-        // Links are directed: starlight flows from the first selected block to the second
-        boolean linked = sourceLinkable.tryLinkBlock(player, pos);
-        AstralSorcery.log.debug("Link attempt: player={}, source={}, target={}, linked={}",
-                player.getName().getString(), sourcePos, pos, linked);
-        if (linked) {
-            sourceLinkable.onBlockLinkCreate(player, pos);
-        }
-
-        clearSession(playerId);
-        return linked ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        return InteractionResult.SUCCESS;
     }
 
-    /**
-     * Handle a right-click interaction on an entity from a linking tool.
-     *
-     * @param level  the level
-     * @param player the player
-     * @param entity the targeted entity
-     * @return the interaction result
-     */
+    private static void selectBlock(@Nonnull Level level, @Nonnull Player player, @Nonnull BlockPos pos,
+                                    @Nullable LinkableTileEntity clicked) {
+        if (clicked != null && clicked.onSelect(player)) {
+            sessions.put(player.getUUID(), new LinkSession(level.dimension(), pos.immutable(), null));
+            send(player, ChatFormatting.GREEN, "astralsorcery.misc.link.start", clicked.getUnLocalizedDisplayName());
+        }
+    }
+
+    private static void link(@Nonnull Player player, @Nonnull LinkableTileEntity source, @Nonnull BlockPos pos,
+                             @Nullable LinkableTileEntity clicked) {
+        if (clicked != null && !clicked.doesAcceptLinks() || !source.tryLinkBlock(player, pos)) return;
+        source.onBlockLinkCreate(player, pos);
+        send(player, ChatFormatting.GREEN, "astralsorcery.misc.link.link",
+                source.getUnLocalizedDisplayName(), getName(clicked));
+    }
+
+    private static void unlink(@Nonnull Player player, @Nonnull LinkableTileEntity source, @Nonnull BlockPos pos,
+                               @Nullable LinkableTileEntity clicked) {
+        if (source.tryUnlink(player, pos)) {
+            send(player, ChatFormatting.GREEN, "astralsorcery.misc.link.unlink",
+                    source.getUnLocalizedDisplayName(), getName(clicked));
+        }
+    }
+
+    /** Called when an entity is clicked with a linking tool. */
     @Nonnull
-    public static InteractionResult handleEntityInteraction(@Nonnull Level level,
-                                                            @Nonnull Player player,
-                                                            @Nonnull Entity entity) {
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+    public static InteractionResult handleEntityInteraction(@Nonnull Level level, @Nonnull Player player,
+                                                            @Nonnull LivingEntity entity) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        LinkSession session = sessions.get(player.getUUID());
+        if (session == null || session.entity() != null) {
+            sessions.put(player.getUUID(), new LinkSession(level.dimension(), BlockPos.ZERO, entity));
+            send(player, ChatFormatting.GREEN, "astralsorcery.misc.link.start", entity.getDisplayName());
         }
-
-        UUID playerId = player.getUUID();
-        LinkSession session = activeSessions.get(playerId);
-
-        if (session == null) {
-            return InteractionResult.PASS;
-        }
-
-        if (!session.dimension().equals(level.dimension())) {
-            clearSession(playerId);
-            return InteractionResult.FAIL;
-        }
-
-        BlockPos sourcePos = session.sourcePos();
-        BlockEntity sourceBe = level.getBlockEntity(sourcePos);
-
-        if (!(sourceBe instanceof LinkableTileEntity sourceLinkable)) {
-            clearSession(playerId);
-            return InteractionResult.FAIL;
-        }
-
-        boolean linked = sourceLinkable.tryLinkEntity(player, entity);
-        if (linked) {
-            sourceLinkable.onEntityLinkCreate(player, entity);
-        }
-
-        clearSession(playerId);
-        return linked ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        return InteractionResult.SUCCESS;
     }
 
-    /**
-     * Get the currently selected source position for a player, if any.
-     *
-     * @param player the player
-     * @return the session, or null if no link is in progress
-     */
+    /** Ends the selection of players who put the linking tool away or went to another dimension. */
+    public static void tick(@Nonnull MinecraftServer server) {
+        sessions.entrySet().removeIf(entry -> {
+            Player player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null) return true;
+            LinkSession session = entry.getValue();
+            LivingEntity entity = session.entity();
+            if (holdsTool(player) && session.dimension() == player.level().dimension()
+                    && (entity == null || entity.isAlive() && entity.level() == player.level())) {
+                return false;
+            }
+            send(player, ChatFormatting.RED, "astralsorcery.misc.link.stop");
+            return true;
+        });
+    }
+
+    private static boolean holdsTool(@Nonnull Player player) {
+        return player.getMainHandItem().getItem() instanceof IItemLinkingTool
+                || player.getOffhandItem().getItem() instanceof IItemLinkingTool;
+    }
+
     @Nullable
-    public static LinkSession getSession(@Nonnull Player player) {
-        return activeSessions.get(player.getUUID());
+    private static LinkableTileEntity getTile(@Nonnull Level level, @Nonnull BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockEntity(pos) instanceof LinkableTileEntity tile ? tile : null;
     }
 
-    /**
-     * Clear any active linking session for the given player.
-     *
-     * @param playerId the player's UUID
-     */
+    @Nonnull
+    private static Component getName(@Nullable LinkableTileEntity tile) {
+        return tile != null ? tile.getUnLocalizedDisplayName()
+                : Component.translatable("astralsorcery.misc.link.link.block");
+    }
+
+    private static void send(@Nonnull Player player, @Nonnull ChatFormatting color, @Nonnull String key,
+                             @Nonnull Object... args) {
+        MutableComponent message = Component.translatable(key, args);
+        player.sendSystemMessage(message.withStyle(color));
+    }
+
     public static void clearSession(@Nonnull UUID playerId) {
-        activeSessions.remove(playerId);
+        sessions.remove(playerId);
     }
 
-    /**
-     * Clear all sessions (e.g., on server stop).
-     */
+    /** Called on server stop. */
     public static void clearAll() {
-        activeSessions.clear();
+        sessions.clear();
     }
 
-    /**
-     * A linking session holds the dimension and position of the first-selected tile.
-     */
-    public record LinkSession(@Nonnull net.minecraft.resources.ResourceKey<Level> dimension,
-                              @Nonnull BlockPos sourcePos) {
-    }
+    /** What a player selected, either the block at the position or the entity. */
+    private record LinkSession(@Nonnull ResourceKey<Level> dimension, @Nonnull BlockPos pos,
+                               @Nullable LivingEntity entity) {}
 }

@@ -1,158 +1,92 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.auxiliary;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.crafting.recipe.BlockTransmutation;
+import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-/**
- * Manages block transmutation progress. When concentrated starlight
- * hits a block that has a matching {@link BlockTransmutation} recipe,
- * progress accumulates over time until the block transforms.
- *
- * <p>Each position tracked has a starlight counter. Once it reaches the
- * recipe's required starlight amount, the block state is replaced with
- * the recipe output. Progress decays slowly if no starlight arrives
- * (prevents permanent partial progress).</p>
- *
- * <p>Transmutation is triggered by the starlight network when a beam
- * terminates at a non-receiver block, or when liquid starlight flows
- * adjacent to a transmutable block.</p>
- */
-public class TransmutationHelper {
+/** Turns blocks into others when they get enough starlight for a {@link BlockTransmutation}. */
+public final class TransmutationHelper {
 
-    /** Starlight progress per position per dimension. */
-    private static final Map<TransmutationKey, Double> progressMap = new HashMap<>();
+    /** Ticks without starlight after which a block has to start over. */
+    private static final int TIMEOUT = 300;
+    private static final double EFFECT_RANGE = 24.0;
+    private static final double PROGRESS_RANGE = 15.0;
 
-    /** How much progress decays per tick with no new starlight. */
-    private static final double DECAY_PER_TICK = 0.5;
-
-    /** Positions that were advanced this tick (skip decay). */
-    private static final Set<TransmutationKey> activeThisTick = new HashSet<>();
+    private static final Map<GlobalPos, ActiveTransmutation> running = new HashMap<>();
 
     private TransmutationHelper() {}
 
-    /**
-     * Adds starlight to a block position for transmutation.
-     * Called by the starlight network when a beam hits a block,
-     * or by liquid starlight fluid interactions.
-     *
-     * @param level    the server level
-     * @param pos      the target block position
-     * @param amount   starlight amount to add
-     * @return true if the transmutation completed this tick
-     */
-    public static boolean addStarlight(@Nonnull ServerLevel level,
-                                        @Nonnull BlockPos pos,
-                                        double amount) {
-        BlockState state = level.getBlockState(pos);
-        BlockTransmutation recipe = findRecipe(level, state);
-        if (recipe == null) {
+    /** @return true if the block was transmuted */
+    public static boolean receiveStarlight(@Nonnull ServerLevel level, @Nonnull BlockPos pos, double amount) {
+        BlockTransmutation recipe = findRecipe(level, level.getBlockState(pos));
+        if (recipe == null) return false;
+
+        long now = level.getGameTime();
+        running.values().removeIf(active -> Math.abs(now - active.lastTick) >= TIMEOUT);
+        GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
+        ActiveTransmutation active = running.get(key);
+        if (active == null || active.recipe != recipe) {
+            active = new ActiveTransmutation(recipe);
+            running.put(key, active);
+        }
+        active.starlight += amount;
+        active.lastTick = now;
+        PacketChannel.sendToNearby(new PktPlayEffect(PktPlayEffect.EffectType.TRANSMUTATION_TICK, pos),
+                level, pos, EFFECT_RANGE);
+
+        if (active.starlight < recipe.getStarlightRequired()) return false;
+        if (!level.setBlock(pos, recipe.getOutputState(), Block.UPDATE_ALL_IMMEDIATE)) {
+            active.starlight *= 0.9;
             return false;
         }
-
-        TransmutationKey key = new TransmutationKey(level.dimension().location().toString(), pos.immutable());
-        double current = progressMap.getOrDefault(key, 0.0);
-        current += amount;
-        activeThisTick.add(key);
-
-        if (current >= recipe.getStarlightRequired()) {
-            // Transmutation complete!
-            level.setBlock(pos, recipe.getOutputState(), 3);
-            progressMap.remove(key);
-            AstralSorcery.log.debug("Transmutation complete at {}: {} -> {}",
-                    pos.toShortString(),
-                    state.getBlock().getName().getString(),
-                    recipe.getOutputState().getBlock().getName().getString());
-            return true;
-        }
-
-        progressMap.put(key, current);
-        return false;
-    }
-
-    /**
-     * Gets the current progress ratio [0, 1] for a position.
-     * Used by client rendering to show particle intensity.
-     *
-     * @param level the level
-     * @param pos   the block position
-     * @return progress ratio, or 0 if no progress
-     */
-    public static float getProgress(@Nonnull Level level, @Nonnull BlockPos pos) {
-        TransmutationKey key = new TransmutationKey(level.dimension().location().toString(), pos.immutable());
-        double current = progressMap.getOrDefault(key, 0.0);
-        if (current <= 0) return 0f;
-
-        BlockState state = level.getBlockState(pos);
-        BlockTransmutation recipe = findRecipe(level, state);
-        if (recipe == null) return 0f;
-
-        return (float) Math.min(1.0, current / recipe.getStarlightRequired());
-    }
-
-    /**
-     * Ticks decay for all tracked positions.
-     * Called once per server tick (from StarlightNetworkRegistry or similar).
-     */
-    public static void tickDecay() {
-        Iterator<Map.Entry<TransmutationKey, Double>> it = progressMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<TransmutationKey, Double> entry = it.next();
-            if (activeThisTick.contains(entry.getKey())) {
-                continue; // Was advanced this tick — no decay
-            }
-            double newProgress = entry.getValue() - DECAY_PER_TICK;
-            if (newProgress <= 0) {
-                it.remove();
-            } else {
-                entry.setValue(newProgress);
+        running.remove(key);
+        if (recipe.getOutputState().getBlock() instanceof BlockAltar) {
+            BlockAltar.AltarType type = recipe.getOutputState().getValue(BlockAltar.ALTAR_TYPE);
+            for (ServerPlayer player : level.players()) {
+                if (player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) <= PROGRESS_RANGE * PROGRESS_RANGE) {
+                    ResearchManager.informCraftedAltar(player, type);
+                }
             }
         }
-        activeThisTick.clear();
+        PacketChannel.sendToNearby(new PktPlayEffect(PktPlayEffect.EffectType.TRANSMUTATION_COMPLETE, pos),
+                level, pos, EFFECT_RANGE);
+        return true;
     }
 
-    /**
-     * Clears all tracked transmutation progress.
-     * Called on server stop.
-     */
+    /** Called on server stop. */
     public static void clearAll() {
-        progressMap.clear();
-        activeThisTick.clear();
+        running.clear();
     }
 
-    /**
-     * Finds a matching transmutation recipe for the given block state.
-     */
     @Nullable
-    private static BlockTransmutation findRecipe(@Nonnull Level level, @Nonnull BlockState state) {
-        List<BlockTransmutation> allRecipes = level.getRecipeManager()
-                .getAllRecipesFor(RecipeTypesAS.BLOCK_TRANSMUTATION.get());
-        for (BlockTransmutation recipe : allRecipes) {
-            if (recipe.matchesInput(state)) {
-                return recipe;
-            }
-        }
-        return null;
+    private static BlockTransmutation findRecipe(@Nonnull ServerLevel level, @Nonnull BlockState state) {
+        if (state.isAir()) return null;
+        return level.getRecipeManager().getAllRecipesFor(RecipeTypesAS.BLOCK_TRANSMUTATION.get()).stream()
+                .filter(recipe -> recipe.matchesInput(state)).findFirst().orElse(null);
     }
 
-    /**
-     * Key for tracking transmutation progress per dimension+position.
-     */
-    private record TransmutationKey(@Nonnull String dimension, @Nonnull BlockPos pos) {}
+    private static class ActiveTransmutation {
+
+        private final BlockTransmutation recipe;
+        private double starlight = 0;
+        private long lastTick = 0;
+
+        ActiveTransmutation(@Nonnull BlockTransmutation recipe) {
+            this.recipe = recipe;
+        }
+    }
 }

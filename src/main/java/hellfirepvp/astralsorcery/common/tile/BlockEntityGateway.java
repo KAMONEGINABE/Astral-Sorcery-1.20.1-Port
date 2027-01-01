@@ -6,7 +6,6 @@ import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
-import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -41,7 +40,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
     private static final int STRUCTURE_CHECK_INTERVAL = 60;
 
     private static final double MAX_STARLIGHT_BUFFER = 1000.0;
-    private static final double MAX_STARLIGHT_INPUT = 10.0;
 
     @Nonnull
     private UUID gatewayId = UUID.randomUUID();
@@ -64,7 +62,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         super.onFirstTick();
         if (!isClientSide()) {
             registerInNetwork();
-            StarlightNetworkHelper.registerReceiver(getLevel(), getBlockPos(), this);
         }
     }
 
@@ -115,9 +112,6 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
     @Override
     public void setRemoved() {
         unregisterFromNetwork();
-        if (!isChunkUnloaded()) {
-            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
-        }
         super.setRemoved();
     }
 
@@ -139,16 +133,7 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         this.starlightBuffer = Math.min(MAX_STARLIGHT_BUFFER, this.starlightBuffer + amount);
     }
 
-    @Override
-    public double getMaxStarlightInput() {
-        return MAX_STARLIGHT_INPUT;
-    }
 
-    @Override
-    @Nullable
-    public Level getReceiverLevel() {
-        return getLevel();
-    }
 
     /**
      * Attempts to consume the given amount of starlight from the buffer.

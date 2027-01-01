@@ -12,7 +12,6 @@ import hellfirepvp.astralsorcery.common.data.config.ClientConfig;
 import hellfirepvp.astralsorcery.common.starlight.ClientStarlightNetworkCache;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
@@ -66,7 +65,7 @@ public class LightbeamRenderHelper {
 
         // Several sources can share links, e.g. when they feed the same lens
         Set<TransmissionLink> links = new HashSet<>();
-        ClientStarlightNetworkCache.getAllSources().values().forEach(data -> links.addAll(data.links()));
+        ClientStarlightNetworkCache.getLinks().values().forEach(links::addAll);
 
         for (TransmissionLink link : links) {
             Vec3 from = Vec3.atCenterOf(link.getFrom());
@@ -81,9 +80,6 @@ public class LightbeamRenderHelper {
     /** Color of the beams leaving a lens or prism with a colored lens installed, otherwise null. */
     @Nullable
     private static Color getBeamColor(@Nullable BlockEntity tile) {
-        if (tile instanceof BlockEntityLens lens) {
-            return lens.getBeamColor();
-        }
-        return tile instanceof BlockEntityPrism prism ? prism.getBeamColor() : null;
+        return tile instanceof BlockEntityLens lens ? lens.getBeamColor() : null;
     }
 }

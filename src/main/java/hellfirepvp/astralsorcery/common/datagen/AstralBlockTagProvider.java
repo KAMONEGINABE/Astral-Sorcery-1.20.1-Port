@@ -69,7 +69,6 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.WELL.get())
                 .add(BlocksAS.LENS.get())
                 .add(BlocksAS.PRISM.get())
-                .add(BlocksAS.RELAY.get())
                 .add(BlocksAS.SPECTRAL_RELAY.get())
                 .add(BlocksAS.CHALICE.get())
                 .add(BlocksAS.TELESCOPE.get())

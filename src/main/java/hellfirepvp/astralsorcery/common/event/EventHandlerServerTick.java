@@ -3,6 +3,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.event;
 
+import hellfirepvp.astralsorcery.common.auxiliary.BlockBreakHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.TransmutationHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperDamageCancelling;
@@ -10,13 +11,10 @@ import hellfirepvp.astralsorcery.common.event.helper.EventHelperInvulnerability;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperSpawnDeny;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperTemporaryFlight;
 import hellfirepvp.astralsorcery.common.util.tick.TickManager;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 
@@ -45,23 +43,8 @@ public class EventHandlerServerTick {
     @SubscribeEvent
     public void onServerTick(@Nonnull TickEvent.ServerTickEvent event) {
         SERVER_TICK_MANAGER.tick(event);
-    }
-
-    @SubscribeEvent
-    public void onLevelTick(@Nonnull TickEvent.LevelTickEvent event) {
-        if (event.side != LogicalSide.SERVER) {
-            return;
-        }
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
-        if (!(event.level instanceof ServerLevel serverLevel)) {
-            return;
-        }
-
-        // Transmutation decay only needs to run once per server tick (overworld gate)
-        if (serverLevel.dimension() == Level.OVERWORLD) {
-            TransmutationHelper.tickDecay();
+        if (event.phase == TickEvent.Phase.END) {
+            LinkHandler.tick(event.getServer());
         }
     }
 
@@ -73,6 +56,7 @@ public class EventHandlerServerTick {
     @SubscribeEvent
     public void onServerStopping(@Nonnull ServerStoppingEvent event) {
         TransmutationHelper.clearAll();
+        BlockBreakHelper.clearAll();
         LinkHandler.clearAll();
         EventHelperDamageCancelling.clearServer();
         EventHelperInvulnerability.clearServer();

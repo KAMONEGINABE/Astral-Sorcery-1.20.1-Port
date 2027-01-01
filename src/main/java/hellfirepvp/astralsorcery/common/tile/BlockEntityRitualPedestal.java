@@ -19,7 +19,6 @@ import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
-import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -83,35 +82,12 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
     private int effectRange = defaultEffectRange();
     private double storedStarlight = 0;
     private double effectProgress = 0;
-    private boolean registeredInNetwork = false;
 
     public BlockEntityRitualPedestal(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.RITUAL_PEDESTAL.get(), pos, state);
     }
 
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (!isClientSide() && !isChunkUnloaded() && registeredInNetwork) {
-            hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler handler =
-                    StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) handler.removeAutoLinkTo(getBlockPos());
-            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
-            registeredInNetwork = false;
-        }
-    }
 
-    @Override
-    protected void onFirstTick() {
-        super.onFirstTick();
-        if (!isClientSide() && !registeredInNetwork) {
-            StarlightNetworkHelper.registerReceiver(getLevel(), getBlockPos(), this);
-            registeredInNetwork = true;
-            hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler handler =
-                    StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) handler.attemptAutoLinkTo(getBlockPos());
-        }
-    }
 
     @Override
     public void tick() {
@@ -214,16 +190,7 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         }
     }
 
-    @Override
-    public double getMaxStarlightInput() {
-        return STARLIGHT_CAPACITY * 0.1;
-    }
 
-    @Nullable
-    @Override
-    public Level getReceiverLevel() {
-        return getLevel();
-    }
 
     @Nonnull
     @Override

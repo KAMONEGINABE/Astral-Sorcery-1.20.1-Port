@@ -10,8 +10,6 @@ import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
-import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
-import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import hellfirepvp.astralsorcery.common.util.tile.FluidTankAccess;
 import hellfirepvp.astralsorcery.common.util.tile.PrecisionSingleFluidTank;
@@ -75,25 +73,7 @@ public class BlockEntityWell extends BlockEntityTick implements IStarlightReceiv
                 toAdd.isEmpty() || existing.isEmpty() && findRecipe(toAdd) != null);
     }
 
-    @Override
-    protected void onFirstTick() {
-        super.onFirstTick();
-        if (!isClientSide()) {
-            StarlightNetworkHelper.registerReceiver(getLevel(), getBlockPos(), this);
-            WorldNetworkHandler handler = StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) handler.attemptAutoLinkTo(getBlockPos());
-        }
-    }
 
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (!isClientSide() && !isChunkUnloaded()) {
-            WorldNetworkHandler handler = StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) handler.removeAutoLinkTo(getBlockPos());
-            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
-        }
-    }
 
     @Override
     public void tick() {
@@ -202,16 +182,7 @@ public class BlockEntityWell extends BlockEntityTick implements IStarlightReceiv
         starlightBuffer += amount;
     }
 
-    @Override
-    public double getMaxStarlightInput() {
-        return Double.MAX_VALUE;
-    }
 
-    @Nullable
-    @Override
-    public Level getReceiverLevel() {
-        return getLevel();
-    }
 
     @Nonnull
     public ItemStack getCatalyst() {

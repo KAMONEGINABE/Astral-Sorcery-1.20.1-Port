@@ -184,13 +184,13 @@ public class CommandAstralSorcery {
                             "--- Starlight Network (" + level.dimension().location() + ") ---"),
                             false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "Nodes: " + handler.getNodeCount()), false);
+                            "Nodes: " + (handler.getGraph().getSources().size() + handler.getGraph().getLensCount())), false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "Links: " + handler.getLinkCount()), false);
+                            "Links: " + handler.getGraph().getLinkCount()), false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "Sources: " + handler.getSourcePositions().size()), false);
+                            "Sources: " + handler.getGraph().getSources().size()), false);
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "Receivers: " + handler.getReceiverPositions().size()), false);
+                            "Lenses and prisms: " + handler.getGraph().getLensCount()), false);
 
                     return 1;
                 });
