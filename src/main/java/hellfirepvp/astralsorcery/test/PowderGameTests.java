@@ -14,16 +14,22 @@ import hellfirepvp.astralsorcery.common.lib.DataAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.projectile.ThrowableProjectile;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -162,6 +168,42 @@ public class PowderGameTests {
         helper.assertTrue(crystal != null && crystal.feature().value().place(helper.getLevel(),
                 helper.getLevel().getChunkSource().getGenerator(), helper.getLevel().getRandom(),
                 helper.absolutePos(CENTER)), "Rock crystals have to generate in deepslate");
+        helper.succeed();
+    }
+
+    /** Dispensers throw both powders, whatever direction they face. */
+    @GameTest(template = PLATFORM, batch = "powder_dispenser")
+    public void testDispensedPowders(GameTestHelper helper) {
+        StringBuilder failures = new StringBuilder();
+        for (Item powder : List.of(ItemsAS.ILLUMINATION_POWDER.get(), ItemsAS.NOCTURNAL_POWDER.get())) {
+            for (Direction face : Direction.values()) {
+                BlockPos pos = CENTER.above(200);
+                // The world above the platform keeps what earlier test runs placed
+                BlockPos.betweenClosed(pos.offset(-5, -5, -5), pos.offset(5, 5, 5))
+                        .forEach(at -> helper.setBlock(at, Blocks.AIR));
+                helper.setBlock(pos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, face));
+                DispenserBlockEntity dispenser = (DispenserBlockEntity) helper.getBlockEntity(pos);
+                dispenser.setItem(0, new ItemStack(powder, 2));
+                helper.getBlockState(pos).tick(helper.getLevel(), helper.absolutePos(pos),
+                        helper.getLevel().getRandom());
+                List<ThrowableProjectile> sparks = helper.getLevel().getEntitiesOfClass(ThrowableProjectile.class,
+                        new AABB(helper.absolutePos(pos)).inflate(2));
+                helper.assertTrue(sparks.size() == 1 && dispenser.getItem(0).getCount() == 1,
+                        powder + " must be thrown once to the " + face);
+                ThrowableProjectile spark = sparks.get(0);
+                for (int i = 0; i < 5; i++) {
+                    spark.tick();
+                }
+                Vec3 flown = spark.position().subtract(Vec3.atCenterOf(helper.absolutePos(pos)));
+                boolean flies = spark.isAlive() && flown.dot(Vec3.atLowerCornerOf(face.getNormal())) > 1;
+                spark.discard();
+                helper.setBlock(pos, Blocks.AIR);
+                if (!flies) {
+                    failures.append(powder).append(' ').append(face).append(' ').append(flown).append("; ");
+                }
+            }
+        }
+        helper.assertTrue(failures.isEmpty(), "Powders must fly away from the dispenser: " + failures);
         helper.succeed();
     }
 }

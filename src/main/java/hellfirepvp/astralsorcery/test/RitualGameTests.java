@@ -18,6 +18,8 @@ import hellfirepvp.astralsorcery.common.constellation.effect.CEffectPelotrio;
 import hellfirepvp.astralsorcery.common.constellation.effect.CEffectVicio;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffect;
 import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectProperties;
+import hellfirepvp.astralsorcery.common.data.config.registry.EntityTransmutationRegistry;
+import hellfirepvp.astralsorcery.common.data.config.registry.sets.EntityTransmutationEntry;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperSpawnDeny;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
@@ -35,11 +37,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Pig;
@@ -49,7 +55,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
@@ -367,6 +375,128 @@ public class RitualGameTests {
         helper.assertTrue(flies, "Players must be able to fly");
         helper.assertTrue(grounded, "The corrupted ritual must keep players on the ground");
         helper.succeed();
+    }
+
+    // =========================================================================
+    // Corrupted rituals
+    // =========================================================================
+
+    /** Time runs backwards about half as fast as it passes, but only at night. */
+    @GameTest(template = PLATFORM)
+    public void testCorruptedLucerna(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        long before = level.getDayTime();
+        boolean daylight = level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);
+        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(true, null);
+        level.setDayTime(18000);
+        runLucerna(helper);
+        long night = level.getDayTime();
+        level.setDayTime(6000);
+        runLucerna(helper);
+        long day = level.getDayTime();
+        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+        level.setDayTime(18000);
+        runLucerna(helper);
+        long stopped = level.getDayTime();
+        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(daylight, null);
+        level.setDayTime(before);
+        helper.assertTrue(night > 18000 - 700 && night < 18000 - 300, "Nights must be longer, but it is " + night);
+        helper.assertTrue(day == 6000, "Days must not change");
+        helper.assertTrue(stopped == 18000, "Must not change a time that is fixed");
+        helper.assertFalse(isSpawnDenied(helper, CENTER), "Must not keep mobs away");
+        helper.succeed();
+    }
+
+    private static void runLucerna(GameTestHelper helper) {
+        CEffectLucerna lucerna = new CEffectLucerna();
+        ConstellationEffectProperties properties = new ConstellationEffectProperties(SIZE).setCorrupted(true);
+        for (int i = 0; i < 1000; i++) {
+            lucerna.runStatusEffect(helper.getLevel(), helper.absolutePos(CENTER), properties);
+        }
+    }
+
+    /** Fills the air with stone and a few ores, and leaves everything else alone. */
+    @GameTest(template = PLATFORM)
+    public void testCorruptedMineralis(GameTestHelper helper) {
+        int radius = 7;
+        BlockPos wood = ALONE.offset(6, 0, 0);
+        helper.setBlock(wood, Blocks.OAK_PLANKS);
+        run(helper, new CEffectMineralis(), ALONE, true, 4000, radius);
+        int stone = 0;
+        int ores = 0;
+        int others = 0;
+        for (BlockPos pos : getArea(ALONE, radius)) {
+            BlockState state = helper.getBlockState(pos);
+            if (state.is(Blocks.STONE)) {
+                stone++;
+            } else if (state.is(Tags.Blocks.ORES)) {
+                ores++;
+            } else if (!state.isAir()) {
+                others++;
+            }
+        }
+        boolean keptWood = helper.getBlockState(wood).is(Blocks.OAK_PLANKS);
+        boolean keptPedestal = helper.getBlockState(ALONE).isAir();
+        clear(helper, ALONE, radius + 1);
+        helper.assertTrue(stone > 30 && ores > 0 && ores < stone, stone + " stone and " + ores + " ores");
+        helper.assertTrue(keptWood && others == 1, "Must not replace other blocks");
+        helper.assertTrue(keptPedestal, "Must leave space for the ritual");
+        helper.succeed();
+    }
+
+    /** Floods everything but the ritual itself, and fish come with the water. */
+    @GameTest(template = PLATFORM)
+    public void testCorruptedOctans(GameTestHelper helper) {
+        int radius = 7;
+        run(helper, new CEffectOctans(), ALONE, true, 1500, radius);
+        int flooded = 0;
+        boolean dry = true;
+        for (BlockPos pos : getArea(ALONE, radius)) {
+            if (!helper.getBlockState(pos).is(Blocks.WATER)) continue;
+            flooded++;
+            BlockPos offset = pos.subtract(ALONE);
+            dry &= offset.getY() < 0 || Math.abs(offset.getX()) > 5 || Math.abs(offset.getZ()) > 5;
+        }
+        AABB area = new AABB(helper.absolutePos(ALONE)).inflate(radius + 1);
+        List<ItemEntity> loot = helper.getLevel().getEntitiesOfClass(ItemEntity.class, area);
+        boolean fish = loot.stream().anyMatch(item -> item.getItem().is(ItemTags.FISHES));
+        loot.forEach(Entity::discard);
+        clear(helper, ALONE, radius + 1);
+        helper.assertTrue(flooded > 50, "Must flood the area, but only did " + flooded);
+        helper.assertTrue(dry, "The ritual itself must stay dry");
+        helper.assertTrue(fish, "There must be fish");
+        helper.succeed();
+    }
+
+    /** Creatures turn into what the registry says, and stay who they were. */
+    @GameTest(template = PLATFORM)
+    public void testCorruptedPelotrio(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        AABB area = new AABB(helper.absolutePos(ALONE)).inflate(3);
+        for (EntityTransmutationEntry entry : EntityTransmutationRegistry.INSTANCE.getEntries()) {
+            Entity before = spawn(helper, entry.getFromEntity(), ALONE);
+            before.setCustomName(Component.literal("transmuted"));
+            run(helper, new CEffectPelotrio(), ALONE, true, 6000);
+            List<LivingEntity> after = level.getEntitiesOfClass(LivingEntity.class, area, Entity::isAlive);
+            boolean transmuted = after.size() == 1 && after.get(0).getType() == entry.getToEntity()
+                    && after.get(0).hasCustomName() && after.get(0).position().equals(before.position())
+                    && after.get(0).hasEffect(EffectsAS.EFFECT_DROP_MODIFIER.get());
+            after.forEach(Entity::discard);
+            helper.assertTrue(transmuted && before.isRemoved(),
+                    entry.getFromEntity() + " must turn into " + entry.getToEntity() + ", but there is " + after);
+        }
+        helper.succeed();
+    }
+
+    private static Iterable<BlockPos> getArea(BlockPos center, int radius) {
+        return BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius));
+    }
+
+    private static void clear(GameTestHelper helper, BlockPos center, int radius) {
+        for (BlockPos pos : getArea(helper.absolutePos(center), radius)) {
+            helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
     }
 
     // =========================================================================
