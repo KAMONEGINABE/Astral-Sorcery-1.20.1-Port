@@ -262,6 +262,17 @@ public class PacketChannel {
     }
 
     /**
+     * Sends a packet from the server to all players in the given level.
+     *
+     * @param msg   the packet to send
+     * @param level the level whose players receive it
+     */
+    public static <MSG> void sendToDimension(@Nonnull MSG msg,
+                                             @Nonnull net.minecraft.server.level.ServerLevel level) {
+        CHANNEL.send(PacketDistributor.DIMENSION.with(level::dimension), msg);
+    }
+
+    /**
      * Sends a packet from the server to all connected players.
      *
      * @param msg the packet to send
