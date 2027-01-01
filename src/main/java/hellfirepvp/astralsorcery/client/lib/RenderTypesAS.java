@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.client.resource.AbstractRenderableTexture;
+import net.minecraft.Util;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -19,6 +20,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.util.function.Function;
 
 /**
  * All custom {@link RenderType} definitions for Astral Sorcery rendering.
@@ -340,6 +342,27 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_ENABLED)
                     .setOutputState(Shaders.TRANSLUCENT)
                     .createCompositeState(true));
+
+    /** Glowing sprite from its own texture. */
+    @Nonnull
+    public static RenderType facingSprite(@Nonnull ResourceLocation texture) {
+        return FACING_SPRITE.apply(texture);
+    }
+
+    private static final Function<ResourceLocation, RenderType> FACING_SPRITE = Util.memoize(texture -> createType(
+            "facing_sprite",
+            DefaultVertexFormat.POSITION_COLOR_TEX,
+            VertexFormat.Mode.QUADS,
+            256,
+            false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR_TEX)
+                    .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false)));
 
     /** Blocks of a structure that still have to be placed, visible through everything. */
     public static final RenderType STRUCTURE_PREVIEW = createType(

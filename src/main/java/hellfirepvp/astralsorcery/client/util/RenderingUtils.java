@@ -127,6 +127,14 @@ public final class RenderingUtils {
                                          float x, float y, float z,
                                          float scale,
                                          float r, float g, float b, float a) {
+        renderFacingQuad(buffer, poseStack, x, y, z, scale, 0, 0, 1, 1, r, g, b, a);
+    }
+
+    /** Renders a part of the texture on a quad that faces the camera. */
+    public static void renderFacingQuad(@Nonnull VertexConsumer buffer, @Nonnull PoseStack poseStack,
+                                        float x, float y, float z, float scale,
+                                        float uMin, float vMin, float uMax, float vMax,
+                                        float r, float g, float b, float a) {
         poseStack.pushPose();
         poseStack.translate(x, y, z);
 
@@ -138,10 +146,10 @@ public final class RenderingUtils {
         poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(pitch));
 
         Matrix4f mat = poseStack.last().pose();
-        vertex(buffer, mat, -scale, -scale, 0, r, g, b, a, 0, 1);
-        vertex(buffer, mat,  scale, -scale, 0, r, g, b, a, 1, 1);
-        vertex(buffer, mat,  scale,  scale, 0, r, g, b, a, 1, 0);
-        vertex(buffer, mat, -scale,  scale, 0, r, g, b, a, 0, 0);
+        vertex(buffer, mat, -scale, -scale, 0, r, g, b, a, uMin, vMax);
+        vertex(buffer, mat,  scale, -scale, 0, r, g, b, a, uMax, vMax);
+        vertex(buffer, mat,  scale,  scale, 0, r, g, b, a, uMax, vMin);
+        vertex(buffer, mat, -scale,  scale, 0, r, g, b, a, uMin, vMin);
 
         poseStack.popPose();
     }

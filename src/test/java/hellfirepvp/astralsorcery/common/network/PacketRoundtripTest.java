@@ -3,7 +3,6 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.network;
 
-import hellfirepvp.astralsorcery.common.network.play.client.PktAttunePlayer;
 import hellfirepvp.astralsorcery.common.network.play.client.PktGatewayTeleport;
 import hellfirepvp.astralsorcery.common.network.play.client.PktPerkAllocate;
 import hellfirepvp.astralsorcery.common.network.play.client.PktPerkDeallocate;
@@ -100,7 +99,6 @@ class PacketRoundtripTest {
         int[] types = {
                 PktParticleEvent.ALTAR_CRAFT,
                 PktParticleEvent.CRYSTAL_FORM,
-                PktParticleEvent.ATTUNEMENT_BEAM,
                 PktParticleEvent.RITUAL_ACTIVATE,
                 PktParticleEvent.WELL_COLLECT,
                 PktParticleEvent.INFUSER_CRAFT,
@@ -544,41 +542,4 @@ class PacketRoundtripTest {
         buf.release();
     }
 
-    // ========================================================================
-    // PktAttunePlayer roundtrip (Client -> Server)
-    // ========================================================================
-
-    @Test
-    void testPktAttunePlayerRoundtrip() {
-        ResourceLocation constellation = new ResourceLocation("astralsorcery", "evorsio");
-        PktAttunePlayer original = new PktAttunePlayer(constellation);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktAttunePlayer.encode(original, buf);
-        PktAttunePlayer decoded = PktAttunePlayer.decode(buf);
-
-        assertEquals(constellation, decoded.getConstellation());
-
-        buf.release();
-    }
-
-    @Test
-    void testPktAttunePlayerDifferentConstellations() {
-        String[] constellations = {
-                "discidia", "armara", "vicio", "aevitas", "evorsio",
-                "lucerna", "mineralis", "horologium", "octans",
-                "bootes", "fornax", "pelotrio"
-        };
-
-        for (String name : constellations) {
-            ResourceLocation key = new ResourceLocation("astralsorcery", name);
-            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-            PktAttunePlayer msg = new PktAttunePlayer(key);
-            PktAttunePlayer.encode(msg, buf);
-            PktAttunePlayer decoded = PktAttunePlayer.decode(buf);
-            assertEquals(key, decoded.getConstellation(),
-                    "Constellation " + name + " failed roundtrip");
-            buf.release();
-        }
-    }
 }

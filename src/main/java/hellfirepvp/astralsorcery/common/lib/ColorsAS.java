@@ -43,6 +43,7 @@ public class ColorsAS {
     public static final Color ROCK_CRYSTAL = new Color(0xDDDDFF);
     public static final Color CELESTIAL_CRYSTAL = new Color(0x0088FF);
 
+    public static final Color DEFAULT_GENERIC_PARTICLE = new Color(60, 0, 255);
     public static final Color EFFECT_BLUE_LIGHT = new Color(0x5D98D8);
     public static final Color EFFECT_BLUE_DARK = new Color(0x005ABE);
 

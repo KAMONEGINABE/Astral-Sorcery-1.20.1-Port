@@ -51,6 +51,15 @@ public class ClientSoundHelper {
         return s;
     }
 
+    public static FadeSound playSoundFadeInClient(@Nonnull SoundEvent sound, @Nonnull SoundSource source,
+                                                  @Nonnull Vec3 pos, float volume, float pitch, boolean isGlobal,
+                                                  @Nonnull Predicate<FadeSound> func) {
+        FadeSound s = new FadeSound(sound, source, volume, pitch, pos, isGlobal);
+        s.setRefreshFunction(func);
+        Minecraft.getInstance().getSoundManager().play(s);
+        return s;
+    }
+
     public static FadeLoopSound playSoundLoopFadeInClient(@Nonnull SoundEvent sound,
                                                           @Nonnull SoundSource source,
                                                           @Nonnull Vec3 pos,

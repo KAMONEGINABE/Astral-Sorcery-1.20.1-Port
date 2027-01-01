@@ -115,11 +115,6 @@ public class PktPlayEffect {
                             0.6F, 1F, false);
                 }
             }
-            case ATTUNEMENT_COMPLETE -> {
-                EffectHelper.flareStarlight(center);
-                EffectHelper.orbitalStarlight(center, 1.5f);
-                EffectHelper.orbitalStarlight(center, 2.5f);
-            }
             case RITUAL_ACTIVATE -> {
                 EffectHelper.flareStarlight(center);
                 EffectHelper.vortexStarlight(center);
@@ -195,9 +190,6 @@ public class PktPlayEffect {
     public enum EffectType {
         /** Altar crafting complete â€” burst of starlight particles upward. */
         ALTAR_CRAFT_COMPLETE,
-
-        /** Attunement complete â€” expanding ring of constellation particles. */
-        ATTUNEMENT_COMPLETE,
 
         /** Ritual activation â€” swirl of constellation-colored particles. */
         RITUAL_ACTIVATE,

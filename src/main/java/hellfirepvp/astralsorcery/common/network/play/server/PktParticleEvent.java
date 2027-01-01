@@ -96,8 +96,6 @@ public class PktParticleEvent {
     public static final int ALTAR_CRAFT = 0;
     /** Crystal formation shimmer */
     public static final int CRYSTAL_FORM = 1;
-    /** Attunement beam activation */
-    public static final int ATTUNEMENT_BEAM = 2;
     /** Ritual pedestal activation pulse */
     public static final int RITUAL_ACTIVATE = 3;
     /** Starlight well collection sparkle */
@@ -154,10 +152,6 @@ public class PktParticleEvent {
                 burst(level, center, ParticleTypes.ENCHANT, 20, rand, 0.5);
             }
             case CRYSTAL_FORM -> burst(level, center, ParticleTypes.ELECTRIC_SPARK, 20, rand, 0.5);
-            case ATTUNEMENT_BEAM -> {
-                burst(level, center, ParticleTypes.END_ROD, 20, rand, 0.6);
-                burst(level, center, ParticleTypes.WITCH, 12, rand, 0.4);
-            }
             case RITUAL_ACTIVATE -> {
                 level.addParticle(ParticleTypes.FLASH, center.x, center.y, center.z, 0, 0, 0);
                 burst(level, center, ParticleTypes.END_ROD, 16, rand, 0.6);

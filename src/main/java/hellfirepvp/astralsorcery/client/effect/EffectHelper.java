@@ -7,6 +7,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.effect;
 
+import hellfirepvp.astralsorcery.client.resource.AbstractRenderableTexture;
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,6 +18,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import javax.annotation.Nonnull;
 import java.awt.Color;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /**
  * Static convenience factory for spawning common Astral Sorcery effects.
@@ -227,6 +229,40 @@ public final class EffectHelper {
             sparkle(pos.add(direction.scale(7.5)), light ? ColorsAS.EFFECT_BLUE_LIGHT : ColorsAS.EFFECT_BLUE_DARK,
                     light ? 1.2F : 1.5F, 14 + random.nextInt(6)).setMotion(motion.x, motion.y, motion.z);
         }
+    }
+
+    // =========================================================================
+    // Sprites
+    // =========================================================================
+
+    /** An animation that faces the camera for as long as the condition is met. */
+    @Nonnull
+    public static FXFacingSprite facingSprite(@Nonnull Vec3 pos, @Nonnull AbstractRenderableTexture sheet,
+                                              int columns, int rows, float scale,
+                                              @Nonnull Predicate<FXFacingSprite> condition) {
+        FXFacingSprite sprite = new FXFacingSprite(pos.x, pos.y, pos.z, sheet.getKey(), columns, rows,
+                condition);
+        sprite.setScale(scale);
+        return EffectManager.getInstance().spawn(sprite);
+    }
+
+    /** A sparkle that is drawn to the target and fades out there. */
+    @Nonnull
+    public static FXParticle sparkleTo(@Nonnull Vec3 from, @Nonnull Vec3 target, @Nonnull Vec3 motion,
+                                       double strength, @Nonnull Color color, float scale, int maxAge) {
+        FXParticle particle = sparkle(from, color, scale, maxAge);
+        particle.setMotion(motion.x, motion.y, motion.z);
+        particle.setMotionController(fx -> {
+            Vec3 pull = target.subtract(fx.getPosX(), fx.getPosY(), fx.getPosZ());
+            if (pull.lengthSqr() < 0.04) {
+                fx.setDead();
+                return;
+            }
+            Vec3 next = new Vec3(fx.getMotionX(), fx.getMotionY(), fx.getMotionZ()).scale(1 - strength)
+                    .add(pull.normalize().scale(strength * 0.5));
+            fx.setMotion(next.x, next.y, next.z);
+        });
+        return particle;
     }
 
     // =========================================================================

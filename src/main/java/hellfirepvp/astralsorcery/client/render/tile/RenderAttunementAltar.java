@@ -3,7 +3,6 @@ package hellfirepvp.astralsorcery.client.render.tile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import hellfirepvp.astralsorcery.client.ClientScheduler;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAttunementAltar;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,12 +17,13 @@ import javax.annotation.Nonnull;
 
 /**
  * BER for the Attunement Altar.
- * Renders the altar base geometry and 8 orbiting crystal cubes.
+ * Renders the altar and the 8 parts that circle around it.
  */
 @OnlyIn(Dist.CLIENT)
 public class RenderAttunementAltar implements BlockEntityRenderer<BlockEntityAttunementAltar> {
 
-    private static final float SPIN_DURATION = 30f;
+    private static final float RESTING_HEIGHT = -0.5F;
+    private static final float RAISED_HEIGHT = 0.2F;
 
     private final ModelAttunementAltar model;
 
@@ -38,23 +38,21 @@ public class RenderAttunementAltar implements BlockEntityRenderer<BlockEntityAtt
         poseStack.pushPose();
         poseStack.translate(0.5, 0.5, 0.5);
         poseStack.mulPose(Axis.XP.rotationDegrees(180));
-
         VertexConsumer buffer = bufferSource.getBuffer(RenderType.entitySolid(ModelAttunementAltar.TEXTURE));
         model.renderBase(poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
 
-        double animTick = (ClientScheduler.getClientTick() + partialTick) / 4.0;
-
-        for (int i = 1; i < 9; i++) {
-            float increment = (SPIN_DURATION / 8f) * i;
-            double frame = (animTick + increment) % SPIN_DURATION;
-            float normalized = (float) (frame / SPIN_DURATION * 2f * Math.PI);
-
-            float xOffset = Mth.cos(normalized);
-            float zOffset = Mth.sin(normalized);
-
-            model.renderHovering(poseStack, buffer, packedLight, packedOverlay, xOffset, zOffset, 1f);
+        // The parts around the altar rise and start to circle while it can attune something
+        float activation = altar.getActivation(partialTick);
+        double spin = altar.getSpin(partialTick);
+        poseStack.pushPose();
+        poseStack.translate(0.5, Mth.lerp(activation, RESTING_HEIGHT, RAISED_HEIGHT), 0.5);
+        poseStack.mulPose(Axis.XP.rotationDegrees(180));
+        for (int i = 0; i < 8; i++) {
+            float angle = (float) (spin + i * Math.PI / 4);
+            model.renderHovering(poseStack, buffer, packedLight, packedOverlay, Mth.cos(angle), Mth.sin(angle),
+                    activation);
         }
-
         poseStack.popPose();
     }
 

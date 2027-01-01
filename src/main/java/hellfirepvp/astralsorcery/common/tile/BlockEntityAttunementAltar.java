@@ -1,81 +1,66 @@
 package hellfirepvp.astralsorcery.common.tile;
 
-import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
-import hellfirepvp.astralsorcery.client.util.sound.FadeLoopSound;
-import hellfirepvp.astralsorcery.client.util.sound.PositionedLoopSound;
-import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
+import hellfirepvp.astralsorcery.client.effect.AttunementEffects;
+import hellfirepvp.astralsorcery.common.base.MoonPhase;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
+import hellfirepvp.astralsorcery.common.constellation.star.StarLocation;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
-import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
-import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
+import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
+import hellfirepvp.astralsorcery.common.crafting.nojson.AttunementCraftingRegistry;
+import hellfirepvp.astralsorcery.common.crafting.nojson.attunement.AttunementRecipe;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
-import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktAttunementActive;
-import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
-import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.List;
-import java.util.UUID;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Block entity for the Attunement Altar.
- * Attunes players and crystals to specific constellations.
- * Requires a valid multiblock structure with spectral relays.
- *
- * <p>Uses a held crystal ItemStack field rather than TileInventory,
- * since only a single crystal can be placed on the altar at a time.</p>
- *
- * <p>1.16 -> 1.20 changes:
- * TileEntity -> BlockEntity, tick via BlockEntityTicker,
- * ResourceLocation for constellation keying</p>
+ * Finds the constellation the spectral relays around it are laid out as, and runs the recipes for it.
  */
 public class BlockEntityAttunementAltar extends BlockEntityTick {
 
-    private static final int CRYSTAL_ATTUNEMENT_DURATION = 200;  // 10 seconds
-    private static final int PLAYER_ATTUNEMENT_DURATION  = 800;  // 40 seconds
+    /** Time the parts that hover around the altar take to rise. */
+    public static final int MAX_ACTIVATION_TICK = 60;
 
-    /** How often to re-check multiblock structure validity. */
-
-    @Nonnull
-    private ItemStack heldCrystal = ItemStack.EMPTY;
-
-    private int attunementTick = 0;
-    private boolean isAttuning = false;
+    private static final int SPIN_DURATION = 400;
+    private static final double RESTING_SPIN = 0.0725;
+    private static final int SEARCH_INTERVAL = 20;
+    /** Stars have coordinates from 0 to 30, which is twice the size of the structure. */
+    private static final int STRUCTURE_RADIUS = 7;
 
     @Nullable
-    private ResourceLocation attunedConstellation = null;
+    private IConstellation activeConstellation = null;
     @Nullable
-    private UUID attunedPlayerUUID = null;
+    private AttunementRecipe.Active<?> currentRecipe = null;
 
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    private Object idleSound;
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    private Object activeSound;
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    private boolean prevAttuning;
+    private int activationTick = 0;
+    private int prevActivationTick = 0;
+    private int spinTick = 0;
+    private int prevSpinTick = 0;
+    @Nullable
+    private Object clientEffects = null;
+
+    /** Older versions kept a crystal in the altar. */
+    private ItemStack legacyCrystal = ItemStack.EMPTY;
 
     public BlockEntityAttunementAltar(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.ATTUNEMENT_ALTAR.get(), pos, state);
@@ -84,201 +69,129 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
     @Override
     public void tick() {
         super.tick();
-        if (isClientSide()) {
-            tickIdleSound();
-            tickActiveSound();
-            return;
-        }
-
         Level level = getLevel();
         if (level == null) return;
+        AttunementRecipe.Active<?> recipe = currentRecipe;
 
-        boolean ready = doesSeeSky() & hasMultiblock();
-
-        // Attunement requires: valid structure and target constellation set
-        ResourceLocation cstKey = attunedConstellation;
-        if (!ready || cstKey == null) {
-            if (isAttuning) abortAttunement();
+        if (level.isClientSide()) {
+            tickClient();
+            if (recipe != null) {
+                recipe.tick(LogicalSide.CLIENT, this);
+            }
             return;
         }
-        // Must be nighttime and the target constellation must be visible
-        if (!DayTimeHelper.isNight(level) || !isConstellationVisible(level, cstKey)) {
-            if (isAttuning) abortAttunement();
-            return;
+        if (!legacyCrystal.isEmpty()) {
+            Block.popResource(level, getBlockPos().above(), legacyCrystal);
+            legacyCrystal = ItemStack.EMPTY;
+            setChanged();
         }
-
-        if (!heldCrystal.isEmpty()) {
-            // ── Crystal attunement path ──
-            if (!isAttuning) {
-                isAttuning = true;
+        // Both have to be checked every tick, as they update themselves
+        boolean seesSky = doesSeeSky();
+        boolean complete = hasMultiblock();
+        if (!seesSky || !complete) {
+            if (activeConstellation != null || recipe != null) {
+                activeConstellation = null;
+                currentRecipe = null;
                 markForUpdate();
             }
-            attunementTick++;
-            if (attunementTick >= CRYSTAL_ATTUNEMENT_DURATION) completeAttunement();
-        } else {
-            // ── Player attunement path ──
-            ServerPlayer target = findEligiblePlayer(level);
-            if (target == null) {
-                if (isAttuning) abortAttunement();
-                return;
-            }
-            if (!isAttuning || !target.getUUID().equals(attunedPlayerUUID)) {
-                isAttuning = true;
-                attunedPlayerUUID = target.getUUID();
-                attunementTick = 0;
-                target.setInvulnerable(true);
-                PacketChannel.sendToPlayer(new PktAttunementActive(true, worldPosition), target);
-                markForUpdate();
-            }
-            attunementTick++;
-            if (attunementTick >= PLAYER_ATTUNEMENT_DURATION) completePlayerAttunement(level);
-        }
-    }
-
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    private void tickIdleSound() {
-        boolean active = isStructureValid() && !isAttuning;
-        if (ClientSoundHelper.getSoundVolume(SoundSource.BLOCKS) <= 0) {
-            idleSound = null;
             return;
         }
-        if (active) {
-            if (idleSound == null || ((PositionedLoopSound) idleSound).hasStoppedPlaying()) {
-                net.minecraft.world.phys.Vec3 center = net.minecraft.world.phys.Vec3.atCenterOf(worldPosition).add(0, 0.5, 0);
-                idleSound = ClientSoundHelper.playSoundLoopFadeInClient(
-                        SoundsAS.ATTUNEMENT_ALTAR_IDLE.get(), SoundSource.BLOCKS, center, 0.4F, 1F, false,
-                        s -> isRemoved() || ClientSoundHelper.getSoundVolume(SoundSource.BLOCKS) <= 0
-                                || !isStructureValid() || isAttuning)
-                        .setFadeInTicks(20).setFadeOutTicks(20);
-            }
-        } else {
-            idleSound = null;
+        if (getTicksExisted() % SEARCH_INTERVAL == 0) {
+            updateActiveConstellation(level);
         }
-    }
-
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    private void tickActiveSound() {
-        if (ClientSoundHelper.getSoundVolume(SoundSource.BLOCKS) <= 0) {
-            activeSound = null;
-            prevAttuning = isAttuning;
+        if (recipe == null) {
+            startMatchingRecipe();
             return;
         }
-        if (isAttuning) {
-            if (!prevAttuning) {
-                // Transition to attuning: fire one-shot start sound
-                ClientSoundHelper.playSoundClientWorld(SoundsAS.ATTUNEMENT_ALTAR_ITEM_START.get(),
-                        SoundSource.BLOCKS, worldPosition, 1F, 1F);
-                activeSound = null; // force loop to (re)start fresh
-            }
-            if (activeSound == null || ((FadeLoopSound) activeSound).hasStoppedPlaying()) {
-                net.minecraft.world.phys.Vec3 center = net.minecraft.world.phys.Vec3.atCenterOf(worldPosition).add(0, 0.5, 0);
-                activeSound = ClientSoundHelper.playSoundLoopFadeInClient(
-                        SoundsAS.ATTUNEMENT_ALTAR_ITEM_LOOP.get(), SoundSource.BLOCKS, center, 0.8F, 1F, false,
-                        s -> isRemoved() || ClientSoundHelper.getSoundVolume(SoundSource.BLOCKS) <= 0 || !isAttuning)
-                        .setFadeInTicks(20).setFadeOutTicks(20);
-            }
-        } else {
-            if (prevAttuning) {
-                // Transition out of attuning: fire one-shot finish sound
-                ClientSoundHelper.playSoundClientWorld(SoundsAS.ATTUNEMENT_ALTAR_ITEM_FINISH.get(),
-                        SoundSource.BLOCKS, worldPosition, 1F, 1F);
-            }
-            activeSound = null;
-        }
-        prevAttuning = isAttuning;
-    }
-
-    /**
-     * Complete the attunement process — mark the crystal with the constellation.
-     */
-    private void completeAttunement() {
-        ResourceLocation ac = attunedConstellation;
-        if (heldCrystal.isEmpty() || ac == null) return;
-
-        // Write the constellation attunement to the crystal's NBT
-        CompoundTag itemTag = heldCrystal.getOrCreateTag();
-        itemTag.putString("attunedConstellation", ac.toString());
-        heldCrystal.setTag(itemTag);
-
-        // Reset state
-        isAttuning = false;
-        attunementTick = 0;
-        markForUpdate();
-
-        Level level = getLevel();
-        if (level != null) {
-            PacketChannel.sendToAllTracking(
-                    new PktParticleEvent(PktParticleEvent.ATTUNEMENT_BEAM, getBlockPos()),
-                    (net.minecraft.server.level.ServerLevel) level, getBlockPos());
-            PacketChannel.sendToAllTracking(
-                    new PktPlayEffect(PktPlayEffect.EffectType.ATTUNEMENT_COMPLETE, getBlockPos()),
-                    (net.minecraft.server.level.ServerLevel) level, getBlockPos());
-            level.playSound(null, getBlockPos(), SoundEvents.BEACON_ACTIVATE,
-                    SoundSource.BLOCKS, 1.0F, 1.2F);
+        recipe.tick(LogicalSide.SERVER, this);
+        if (!recipe.matches(this)) {
+            currentRecipe = null;
+            markForUpdate();
+        } else if (recipe.isFinished(this)) {
+            recipe.finishRecipe(this);
+            currentRecipe = null;
+            markForUpdate();
         }
     }
 
-    /**
-     * Abort an in-progress attunement (conditions no longer met).
-     */
-    private void abortAttunement() {
-        if (attunedPlayerUUID != null) {
-            UUID pid = attunedPlayerUUID;
-            MinecraftServer srv = ServerLifecycleHooks.getCurrentServer();
-            if (srv != null) {
-                ServerPlayer p = srv.getPlayerList().getPlayer(pid);
-                if (p != null) {
-                    p.setInvulnerable(false);
-                    PacketChannel.sendToPlayer(new PktAttunementActive(false, worldPosition), p);
-                }
-            }
-            attunedPlayerUUID = null;
+    private void updateActiveConstellation(@Nonnull Level level) {
+        IConstellation found = searchActiveConstellation(level);
+        if (activeConstellation != found) {
+            activeConstellation = found;
+            markForUpdate();
         }
-        isAttuning = false;
-        attunementTick = 0;
-        markForUpdate();
+        if (found == null) return;
+        // Relays can't collect starlight for other altars while they are part of a constellation
+        for (BlockPos pos : getConstellationPositions(found)) {
+            if (level.getBlockEntity(pos) instanceof BlockEntitySpectralRelay relay && !relay.getHeldItem().isEmpty()) {
+                Block.popResource(level, pos.above(), relay.getHeldItem());
+                relay.setHeldItem(ItemStack.EMPTY);
+            }
+        }
     }
 
     @Nullable
-    private ServerPlayer findEligiblePlayer(@Nonnull Level level) {
-        ResourceLocation acLoc = attunedConstellation;
-        if (acLoc == null) return null;
-        IConstellation cst = ConstellationRegistry.getConstellation(acLoc);
-        if (!(cst instanceof IMajorConstellation)) return null;
-        AABB box = new AABB(worldPosition).inflate(3.0);
-        List<ServerPlayer> nearby = level.getEntitiesOfClass(ServerPlayer.class, box);
-        for (ServerPlayer candidate : nearby) {
-            PlayerProgress progress = PlayerProgressHelper.getProgress(candidate);
-            if (progress != null && progress.isAtLeast(ProgressionTier.ATTUNEMENT)
-                    && progress.getAttunedConstellation() == null) {
-                return candidate;
+    private IConstellation searchActiveConstellation(@Nonnull Level level) {
+        for (IConstellation constellation : ConstellationRegistry.getAllConstellations()) {
+            if (getConstellationPositions(constellation).stream().allMatch(pos -> isStar(level, pos))) {
+                return isConstellationActive(constellation) ? constellation : null;
             }
         }
         return null;
     }
 
-    private void completePlayerAttunement(@Nonnull Level level) {
-        UUID uuid = attunedPlayerUUID;
-        ResourceLocation cst = attunedConstellation;
-        if (uuid == null || cst == null) { abortAttunement(); return; }
-        MinecraftServer srv = ServerLifecycleHooks.getCurrentServer();
-        if (srv != null) {
-            ServerPlayer sp = srv.getPlayerList().getPlayer(uuid);
-            if (sp != null) {
-                sp.setInvulnerable(false);
-                PacketChannel.sendToPlayer(new PktAttunementActive(false, worldPosition), sp);
-                ResearchManager.attuneTo(sp, cst);
+    private static boolean isStar(@Nonnull Level level, @Nonnull BlockPos pos) {
+        BlockEntity tile = level.getBlockEntity(pos);
+        return tile instanceof BlockEntitySpectralRelay || tile instanceof BlockEntityAttunementAltar;
+    }
+
+    private boolean isConstellationActive(@Nonnull IConstellation constellation) {
+        Level level = getLevel();
+        WorldContext context = SkyHandler.getContext(level);
+        return level != null && context != null
+                && context.getConstellationHandler().isActiveCurrently(constellation, MoonPhase.fromWorld(level));
+    }
+
+    private void startMatchingRecipe() {
+        for (AttunementRecipe<?> recipe : AttunementCraftingRegistry.INSTANCE.getRecipes()) {
+            if (recipe.canStartCrafting(this)) {
+                AttunementRecipe.Active<?> active = recipe.createRecipe(this);
+                currentRecipe = active;
+                active.startCrafting(this);
+                markForUpdate();
+                return;
             }
         }
-        if (level instanceof ServerLevel sl) {
-            PacketChannel.sendToAllTracking(
-                    new PktParticleEvent(PktParticleEvent.CONSTELLATION_DISCOVER, worldPosition),
-                    sl, worldPosition);
-        }
-        attunedPlayerUUID = null;
-        isAttuning = false;
-        attunementTick = 0;
-        markForUpdate();
+    }
+
+    /** The places the stars of the constellation have around this altar. */
+    @Nonnull
+    public Set<BlockPos> getConstellationPositions(@Nonnull IConstellation constellation) {
+        return constellation.getStars().stream().map(this::getStarPosition).collect(Collectors.toSet());
+    }
+
+    /** Where a star of a constellation is around this altar. */
+    @Nonnull
+    public BlockPos getStarPosition(@Nonnull StarLocation star) {
+        return getBlockPos().offset(star.x / 2 - STRUCTURE_RADIUS, 0, star.y / 2 - STRUCTURE_RADIUS);
+    }
+
+    @Nullable
+    public IConstellation getActiveConstellation() {
+        return activeConstellation;
+    }
+
+    @Nullable
+    public AttunementRecipe.Active<?> getActiveRecipe() {
+        return currentRecipe;
+    }
+
+    /** Whether the altar could attune something right now. */
+    public boolean isActive() {
+        Level level = getLevel();
+        IConstellation constellation = activeConstellation;
+        return level != null && !isRemoved() && constellation != null && hasMultiblock() && doesSeeSky()
+                && DayTimeHelper.isNight(level) && isConstellationActive(constellation);
     }
 
     @Nonnull
@@ -287,100 +200,85 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
         return StructuresAS.getAttunementAltar();
     }
 
-    /**
-     * Checks if the target constellation is currently visible in the sky.
-     */
-    private boolean isConstellationVisible(@Nonnull Level level,
-                                            @Nonnull ResourceLocation constellationKey) {
-        for (IConstellation visible : CelestialHandler.getVisibleConstellations(level)) {
-            if (visible.getRegistryName().equals(constellationKey)) {
-                return true;
-            }
+    // ========================================================================
+    // Client
+    // ========================================================================
+
+    @OnlyIn(Dist.CLIENT)
+    private void tickClient() {
+        prevActivationTick = activationTick;
+        activationTick = Mth.clamp(activationTick + (isActive() ? 1 : -1), 0, MAX_ACTIVATION_TICK);
+        prevSpinTick = spinTick;
+        // The parts only stop where they are supposed to rest, which is an eighth of a turn apart
+        if (isActive() || spinTick % (SPIN_DURATION / 8) != 0) {
+            spinTick++;
         }
-        return false;
+        if (clientEffects == null) {
+            clientEffects = new AttunementEffects(this);
+        }
+        ((AttunementEffects) clientEffects).tick();
     }
 
-    @Nonnull
-    public ItemStack getHeldCrystal() {
-        return heldCrystal;
+    /** How far the parts around the altar have risen, from 0 to 1. */
+    @OnlyIn(Dist.CLIENT)
+    public float getActivation(float partialTick) {
+        return Mth.lerp(partialTick, prevActivationTick, activationTick) / MAX_ACTIVATION_TICK;
     }
 
-    public void setHeldCrystal(@Nonnull ItemStack stack) {
-        this.heldCrystal = stack;
-        markForUpdate();
+    /** Angle of the parts around the altar. */
+    @OnlyIn(Dist.CLIENT)
+    public double getSpin(float partialTick) {
+        return (RESTING_SPIN + Mth.lerp(partialTick, prevSpinTick, spinTick) / SPIN_DURATION) * Math.PI * 2;
     }
 
-    public int getAttunementTick() {
-        return attunementTick;
+    @OnlyIn(Dist.CLIENT)
+    @Override
+    public AABB getRenderBoundingBox() {
+        return super.getRenderBoundingBox().inflate(3.5, 2, 3.5);
     }
 
-    public boolean isStructureValid() {
-        return hasMultiblock() && doesSeeSky();
-    }
+    // ========================================================================
+    // NBT
+    // ========================================================================
 
-    public boolean isAttuning() {
-        return isAttuning;
-    }
-
-    @Nullable
-    public ResourceLocation getAttunedConstellation() {
-        return attunedConstellation;
-    }
-
-    public void setAttunedConstellation(@Nullable ResourceLocation constellation) {
-        this.attunedConstellation = constellation;
-        markForUpdate();
+    @Override
+    public void writeNetNBT(@Nonnull CompoundTag compound) {
+        super.writeNetNBT(compound);
+        IConstellation constellation = activeConstellation;
+        if (constellation != null) {
+            compound.putString("activeConstellation", constellation.getRegistryName().toString());
+        }
+        AttunementRecipe.Active<?> recipe = currentRecipe;
+        if (recipe != null) {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("recipe", recipe.getRecipe().getKey().toString());
+            recipe.writeToNBT(tag);
+            compound.put("currentRecipe", tag);
+        }
     }
 
     @Override
-    public void readCustomNBT(@Nonnull CompoundTag compound) {
-        super.readCustomNBT(compound);
-        this.heldCrystal = compound.contains("heldCrystal")
-                ? ItemStack.of(compound.getCompound("heldCrystal"))
-                : ItemStack.EMPTY;
-        if (compound.contains("attunedConstellation")) {
-            this.attunedConstellation = ResourceLocation.tryParse(
-                    compound.getString("attunedConstellation"));
-        } else {
-            this.attunedConstellation = null;
-        }
-        this.isAttuning = compound.getBoolean("isAttuning");
-    }
-
-    @Override
-    public void writeCustomNBT(@Nonnull CompoundTag compound) {
-        super.writeCustomNBT(compound);
-        if (!heldCrystal.isEmpty()) {
-            CompoundTag crystalTag = new CompoundTag();
-            heldCrystal.save(crystalTag);
-            compound.put("heldCrystal", crystalTag);
-        }
-        ResourceLocation ac2 = attunedConstellation;
-        if (ac2 != null) {
-            compound.putString("attunedConstellation", ac2.toString());
-        }
-        compound.putBoolean("isAttuning", isAttuning);
+    public void readNetNBT(@Nonnull CompoundTag compound) {
+        super.readNetNBT(compound);
+        activeConstellation = ConstellationRegistry.getConstellation(
+                ResourceLocation.tryParse(compound.getString("activeConstellation")));
+        CompoundTag tag = compound.getCompound("currentRecipe");
+        AttunementRecipe<?> recipe = tag.isEmpty() ? null : AttunementCraftingRegistry.INSTANCE.getRecipe(
+                ResourceLocation.tryParse(tag.getString("recipe")));
+        currentRecipe = recipe != null ? recipe.deserialize(tag) : null;
     }
 
     @Override
     public void readSaveNBT(@Nonnull CompoundTag compound) {
         super.readSaveNBT(compound);
-        this.attunementTick = compound.getInt("attunementTick");
-        this.isAttuning = compound.getBoolean("isAttuning");
-        if (compound.hasUUID("attunedPlayerUUID")) {
-            this.attunedPlayerUUID = compound.getUUID("attunedPlayerUUID");
-        } else {
-            this.attunedPlayerUUID = null;
-        }
+        legacyCrystal = ItemStack.of(compound.getCompound("heldCrystal"));
     }
 
     @Override
     public void writeSaveNBT(@Nonnull CompoundTag compound) {
         super.writeSaveNBT(compound);
-        compound.putInt("attunementTick", attunementTick);
-        compound.putBoolean("isAttuning", isAttuning);
-        if (attunedPlayerUUID != null) {
-            compound.putUUID("attunedPlayerUUID", attunedPlayerUUID);
+        if (!legacyCrystal.isEmpty()) {
+            compound.put("heldCrystal", legacyCrystal.save(new CompoundTag()));
         }
     }
 }

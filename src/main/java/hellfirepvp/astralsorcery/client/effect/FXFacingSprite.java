@@ -1,115 +1,62 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.client.effect;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
-import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
+import hellfirepvp.astralsorcery.client.util.RenderingUtils;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
+import java.util.function.Predicate;
 
-/**
- * A camera-facing textured sprite effect. Used for:
- * <ul>
- *   <li>Constellation star points (bright dots in the sky)</li>
- *   <li>Hovering icons over altars/pedestals</li>
- *   <li>Gateway portal particles</li>
- *   <li>Ritual pedestal effect indicators</li>
- * </ul>
- *
- * <p>Unlike FXSparkle which always fades out, FXFacingSprite supports
- * persistent rendering (infinite lifetime) for static UI-like indicators.</p>
- */
+/** An animated sprite that faces the camera, and stays until its condition isn't met anymore. */
 @OnlyIn(Dist.CLIENT)
 public class FXFacingSprite extends EntityVisualFX {
 
-    private float uMin = 0;
-    private float vMin = 0;
-    private float uMax = 1;
-    private float vMax = 1;
+    private final ResourceLocation texture;
+    private final int columns;
+    private final int rows;
+    private final Predicate<FXFacingSprite> condition;
 
-    public FXFacingSprite(double x, double y, double z) {
+    /** @param columns number of frames next to each other in the texture, which are shown one per tick */
+    public FXFacingSprite(double x, double y, double z, @Nonnull ResourceLocation texture, int columns, int rows,
+                          @Nonnull Predicate<FXFacingSprite> condition) {
         super(x, y, z);
-        setMaxAge(Integer.MAX_VALUE); // Persistent until removed
+        this.texture = texture;
+        this.columns = columns;
+        this.rows = rows;
+        this.condition = condition;
+        setMaxAge(Integer.MAX_VALUE);
     }
 
-    /**
-     * Sets the UV coordinates for texture atlas sampling.
-     */
-    @Nonnull
-    public FXFacingSprite setUV(float uMin, float vMin, float uMax, float vMax) {
-        this.uMin = uMin;
-        this.vMin = vMin;
-        this.uMax = uMax;
-        this.vMax = vMax;
-        return this;
+    @Override
+    public void tick() {
+        super.tick();
+        if (!condition.test(this)) {
+            setDead();
+        }
     }
 
     @Nonnull
     @Override
     public RenderType getRenderType() {
-        return RenderTypesAS.EFFECT_FX_GENERIC_PARTICLE;
+        return RenderTypesAS.facingSprite(texture);
     }
 
     @Override
-    public void renderEffect(@Nonnull PoseStack poseStack,
-                              @Nonnull VertexConsumer buffer,
-                              float partialTick) {
-        float effectiveAlpha = getAlpha();
-        if (effectiveAlpha <= 0.01f) return;
-
-        Vec3 pos = getInterpolatedPosition(partialTick);
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        Vec3 cameraPos = camera.getPosition();
-
-        double relX = pos.x - cameraPos.x;
-        double relY = pos.y - cameraPos.y;
-        double relZ = pos.z - cameraPos.z;
-
-        poseStack.pushPose();
-        poseStack.translate(relX, relY, relZ);
-        poseStack.mulPose(camera.rotation());
-
-        Matrix4f matrix = poseStack.last().pose();
-
-        float r = getColor().getRed() / 255.0f;
-        float g = getColor().getGreen() / 255.0f;
-        float b = getColor().getBlue() / 255.0f;
-        int light = 0xF000F0;
-        int l1 = light >> 16 & 0xFFFF;
-        int l2 = light & 0xFFFF;
-
-        float half = getScaleX();
-
-        buffer.vertex(matrix, -half, -half, 0)
-                .color(r, g, b, effectiveAlpha)
-                .uv(uMin, vMax)
-                .uv2(l1, l2)
-                .endVertex();
-        buffer.vertex(matrix, half, -half, 0)
-                .color(r, g, b, effectiveAlpha)
-                .uv(uMax, vMax)
-                .uv2(l1, l2)
-                .endVertex();
-        buffer.vertex(matrix, half, half, 0)
-                .color(r, g, b, effectiveAlpha)
-                .uv(uMax, vMin)
-                .uv2(l1, l2)
-                .endVertex();
-        buffer.vertex(matrix, -half, half, 0)
-                .color(r, g, b, effectiveAlpha)
-                .uv(uMin, vMin)
-                .uv2(l1, l2)
-                .endVertex();
-
-        poseStack.popPose();
+    public void renderEffect(@Nonnull PoseStack poseStack, @Nonnull VertexConsumer buffer, float partialTick) {
+        int frame = getAge() % (columns * rows);
+        float u = (float) (frame % columns) / columns;
+        int row = frame / columns;
+        float v = (float) row / rows;
+        Color color = getColor();
+        RenderingUtils.renderFacingQuad(buffer, poseStack, (float) getInterpolatedX(partialTick),
+                (float) getInterpolatedY(partialTick), (float) getInterpolatedZ(partialTick), getScaleX(),
+                u, v, u + 1F / columns, v + 1F / rows, color.getRed() / 255F, color.getGreen() / 255F,
+                color.getBlue() / 255F, getAlpha());
     }
 }
