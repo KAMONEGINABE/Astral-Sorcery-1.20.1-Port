@@ -181,12 +181,6 @@ public final class CrystalAttributes {
         return deserialize(serialize());
     }
 
-    /** Stores the attributes together with the simplified values tools and lenses read. */
-    public void storeWithProperties(@Nonnull ItemStack stack) {
-        store(stack);
-        CrystalProperties.setOnStack(stack, CrystalProperties.deriveFrom(this));
-    }
-
     public void store(@Nonnull ItemStack stack) {
         if (!stack.isEmpty()) {
             this.store(NBTHelper.getPersistentData(stack));
@@ -198,7 +192,7 @@ public final class CrystalAttributes {
     }
 
     public static void storeNull(@Nonnull ItemStack stack) {
-        if (!stack.isEmpty()) {
+        if (NBTHelper.hasPersistentData(stack)) {
             storeNull(NBTHelper.getPersistentData(stack));
         }
     }
@@ -209,7 +203,7 @@ public final class CrystalAttributes {
 
     @Nullable
     public static CrystalAttributes getCrystalAttributes(@Nonnull ItemStack stack) {
-        return !stack.isEmpty() ? getCrystalAttributes(NBTHelper.getPersistentData(stack)) : null;
+        return NBTHelper.hasPersistentData(stack) ? getCrystalAttributes(NBTHelper.getPersistentData(stack)) : null;
     }
 
     @Nullable

@@ -1,25 +1,26 @@
 package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.item.ItemChisel;
 import hellfirepvp.astralsorcery.common.item.ItemConstellationPaper;
 import hellfirepvp.astralsorcery.common.item.ItemEnchantmentAmulet;
 import hellfirepvp.astralsorcery.common.item.ItemFormationStone;
+import hellfirepvp.astralsorcery.common.item.ItemGlassLens;
 import hellfirepvp.astralsorcery.common.item.ItemHandTelescope;
 import hellfirepvp.astralsorcery.common.item.ItemIlluminationPowder;
-import hellfirepvp.astralsorcery.common.item.ItemNocturnalPowder;
 import hellfirepvp.astralsorcery.common.item.ItemInfusedGlass;
 import hellfirepvp.astralsorcery.common.item.ItemKnowledgeFragment;
 import hellfirepvp.astralsorcery.common.item.ItemKnowledgeShare;
 import hellfirepvp.astralsorcery.common.item.ItemLinkingTool;
+import hellfirepvp.astralsorcery.common.item.ItemNocturnalPowder;
 import hellfirepvp.astralsorcery.common.item.ItemParchment;
+import hellfirepvp.astralsorcery.common.item.ItemPerkSeal;
 import hellfirepvp.astralsorcery.common.item.ItemResonatingGem;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.item.ItemStardust;
 import hellfirepvp.astralsorcery.common.item.ItemStarmetalDust;
 import hellfirepvp.astralsorcery.common.item.ItemStarmetalIngot;
-import hellfirepvp.astralsorcery.common.item.ItemGlassLens;
-import hellfirepvp.astralsorcery.common.item.ItemPerkSeal;
 import hellfirepvp.astralsorcery.common.item.ItemTome;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantleAevitas;
@@ -34,19 +35,19 @@ import hellfirepvp.astralsorcery.common.item.armor.ItemMantleMineralis;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantleOctans;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantlePelotrio;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantleVicio;
-import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.item.base.ItemBlockAS;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockAltar;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
+import hellfirepvp.astralsorcery.common.item.block.ItemBlockLens;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCelestialCrystal;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCelestialCrystal;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemRockCrystalSimple;
+import hellfirepvp.astralsorcery.common.item.crystal.ItemRockCrystal;
 import hellfirepvp.astralsorcery.common.item.gem.ItemAquamarine;
 import hellfirepvp.astralsorcery.common.item.gem.ItemPerkGem;
+import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
 import hellfirepvp.astralsorcery.common.item.quality.ItemDazzlingFrame;
 import hellfirepvp.astralsorcery.common.item.quality.ItemDazzlingGem;
-import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
 import hellfirepvp.astralsorcery.common.item.tool.ItemCrystalAxe;
 import hellfirepvp.astralsorcery.common.item.tool.ItemCrystalPickaxe;
 import hellfirepvp.astralsorcery.common.item.tool.ItemCrystalShovel;
@@ -103,8 +104,8 @@ public class ItemsAS {
             ITEMS.register("chisel", ItemChisel::new);
 
     // ---- Crystals ----
-    public static final RegistryObject<ItemRockCrystalSimple> ROCK_CRYSTAL =
-            ITEMS.register("rock_crystal", ItemRockCrystalSimple::new);
+    public static final RegistryObject<ItemRockCrystal> ROCK_CRYSTAL =
+            ITEMS.register("rock_crystal", ItemRockCrystal::new);
     public static final RegistryObject<ItemAttunedRockCrystal> ATTUNED_ROCK_CRYSTAL =
             ITEMS.register("attuned_rock_crystal", ItemAttunedRockCrystal::new);
     public static final RegistryObject<ItemCelestialCrystal> CELESTIAL_CRYSTAL =
@@ -365,9 +366,9 @@ public class ItemsAS {
     public static final RegistryObject<ItemBlockCollectorCrystal> CELESTIAL_COLLECTOR_CRYSTAL_ITEM =
             ITEMS.register("celestial_collector_crystal", () -> new ItemBlockCollectorCrystal(BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get()));
     public static final RegistryObject<BlockItem> LENS_ITEM =
-            ITEMS.register("lens", () -> new ItemBlockAS(BlocksAS.LENS.get()));
+            ITEMS.register("lens", () -> new ItemBlockLens(BlocksAS.LENS.get()));
     public static final RegistryObject<BlockItem> PRISM_ITEM =
-            ITEMS.register("prism", () -> new ItemBlockAS(BlocksAS.PRISM.get()));
+            ITEMS.register("prism", () -> new ItemBlockLens(BlocksAS.PRISM.get()));
     public static final RegistryObject<BlockItem> WELL_ITEM =
             ITEMS.register("well", () -> new ItemBlockAS(BlocksAS.WELL.get()));
     public static final RegistryObject<BlockItem> INFUSER_ITEM =

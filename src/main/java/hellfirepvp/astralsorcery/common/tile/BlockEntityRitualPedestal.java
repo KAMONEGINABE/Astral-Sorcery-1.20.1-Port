@@ -138,7 +138,7 @@ public class BlockEntityRitualPedestal extends BlockEntityTick implements IStarl
         CrystalAttributes attributes = heldCrystal.getItem() instanceof CrystalAttributeItem item
                 ? item.getAttributes(heldCrystal) : null;
         double crystalRate = attributes != null
-                ? CrystalCalculations.getCollectorCrystalCollectionRate(attributes) : DEFAULT_CRYSTAL_RATE;
+                ? CrystalCalculations.getCollectorCrystalCollectionRate(attributes, null) : DEFAULT_CRYSTAL_RATE;
         return BASE_COLLECTION_RATE * crystalRate
                 * CelestialHandler.getStarlightDistributionFactor(level)
                 * CelestialHandler.getAttunementBonus(level, attunedConstellation);

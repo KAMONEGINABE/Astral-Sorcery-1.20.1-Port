@@ -12,6 +12,7 @@
         "MixinItemStack",
         "MixinLevelChunk",
         "MixinLivingEntity",
+        "MixinServerGamePacketListener",
         "MixinWorld",
         "accessor.ServerItemCooldownsAccessor",
         "accessor.LevelSkyDarkenAccessor"

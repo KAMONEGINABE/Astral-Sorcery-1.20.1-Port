@@ -7,6 +7,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.lib;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import hellfirepvp.astralsorcery.AstralSorcery;
@@ -119,6 +120,15 @@ public final class RenderTypesAS {
     /** Depth test disabled. */
     private static final RenderStateShard.DepthTestStateShard NO_DEPTH_TEST =
             new RenderStateShard.DepthTestStateShard("always", 519); // GL_ALWAYS
+
+    /** Visible through everything. {@link #NO_DEPTH_TEST} keeps the depth test of what was drawn before. */
+    private static final RenderStateShard.DepthTestStateShard SEE_THROUGH =
+            new RenderStateShard.DepthTestStateShard("always", 519) {
+                @Override
+                public void setupRenderState() {
+                    RenderSystem.disableDepthTest();
+                }
+            };
 
     // =========================================================================
     // 12a: Effect render types — particles, beams, lightning, bursts
@@ -342,7 +352,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.ENTITY_TRANSLUCENT)
                     .setTextureState(Shaders.BLOCK_SHEET)
                     .setTransparencyState(NORMAL_TRANSPARENCY)
-                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setDepthTestState(SEE_THROUGH)
                     .setLightmapState(LIGHTMAP_ENABLED)
                     .setOverlayState(Shaders.WITH_OVERLAY)
                     .setWriteMaskState(COLOR_WRITE)

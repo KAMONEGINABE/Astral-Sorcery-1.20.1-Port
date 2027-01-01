@@ -8,8 +8,12 @@
 package hellfirepvp.astralsorcery.common.lib;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
 import hellfirepvp.astralsorcery.common.crystal.CrystalPropertyRegistry;
+import hellfirepvp.astralsorcery.common.crystal.calc.AttunedSourceInstance;
+import hellfirepvp.astralsorcery.common.crystal.calc.PropertySource;
 import hellfirepvp.astralsorcery.common.crystal.calc.PropertyUsage;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertyCollectionRate;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertyConstellation;
@@ -20,6 +24,8 @@ import hellfirepvp.astralsorcery.common.crystal.property.PropertyShape;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertySize;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertyToolDurability;
 import hellfirepvp.astralsorcery.common.crystal.property.PropertyToolEfficiency;
+
+import javax.annotation.Nullable;
 
 /**
  * Defines all crystal property and usage singletons, and registers them.
@@ -77,6 +83,20 @@ public class CrystalPropertiesAS {
         public static PropertyUsage USE_TOOL_EFFECTIVENESS;
     }
 
+    public static class Sources {
+
+        public static PropertySource<IWeakConstellation, AttunedSourceInstance> SOURCE_COLLECTOR_CRYSTAL;
+    }
+
+    // =========================================================================
+    // Attributes of things that are not crafted
+    // =========================================================================
+
+    public static CrystalAttributes CREATIVE_CRYSTAL_TOOL_ATTRIBUTES;
+    public static CrystalAttributes CREATIVE_COLLECTOR_ATTRIBUTES;
+    public static CrystalAttributes CREATIVE_LENS_ATTRIBUTES;
+    public static CrystalAttributes WORLDGEN_SHRINE_COLLECTOR_ATTRIBUTES;
+
     public static void init() {
         // Usages must be set before property constructors run (they reference Usages.*).
         Usages.USE_RITUAL_EFFECT       = new PropertyUsage(AstralSorcery.key("ritual.effect"));
@@ -86,6 +106,13 @@ public class CrystalPropertiesAS {
         Usages.USE_LENS_EFFECT         = new PropertyUsage(AstralSorcery.key("lens.effect"));
         Usages.USE_TOOL_DURABILITY     = new PropertyUsage(AstralSorcery.key("tool.durability"));
         Usages.USE_TOOL_EFFECTIVENESS  = new PropertyUsage(AstralSorcery.key("tool.effectiveness"));
+
+        Sources.SOURCE_COLLECTOR_CRYSTAL = new PropertySource<>(AstralSorcery.key("crystal_network")) {
+            @Override
+            public AttunedSourceInstance createInstance(@Nullable IWeakConstellation constellation) {
+                return new AttunedSourceInstance(this, constellation);
+            }
+        };
 
         CrystalPropertyRegistry reg = CrystalPropertyRegistry.INSTANCE;
 
@@ -111,6 +138,29 @@ public class CrystalPropertiesAS {
         Properties.PROPERTY_CST_HOROLOGIUM  = register(reg, new PropertyConstellation(ConstellationsAS.HOROLOGIUM));
         Properties.PROPERTY_CST_FORNAX      = register(reg, new PropertyConstellation(ConstellationsAS.FORNAX));
         Properties.PROPERTY_CST_PELOTRIO    = register(reg, new PropertyConstellation(ConstellationsAS.PELOTRIO));
+
+        CREATIVE_CRYSTAL_TOOL_ATTRIBUTES = CrystalAttributes.Builder.newBuilder(false)
+                .addProperty(Properties.PROPERTY_SIZE, 3)
+                .addProperty(Properties.PROPERTY_SHAPE, 3)
+                .addProperty(Properties.PROPERTY_TOOL_DURABILITY, 3)
+                .addProperty(Properties.PROPERTY_TOOL_EFFICIENCY, 3)
+                .build();
+        CREATIVE_COLLECTOR_ATTRIBUTES = CrystalAttributes.Builder.newBuilder(false)
+                .addProperty(Properties.PROPERTY_SIZE, 3)
+                .addProperty(Properties.PROPERTY_SHAPE, 3)
+                .addProperty(Properties.PROPERTY_PURITY, 2)
+                .addProperty(Properties.PROPERTY_COLLECTOR_COLLECTION_RATE, 3)
+                .build();
+        CREATIVE_LENS_ATTRIBUTES = CrystalAttributes.Builder.newBuilder(false)
+                .addProperty(Properties.PROPERTY_PURITY, 2)
+                .addProperty(Properties.PROPERTY_SHAPE, 3)
+                .build();
+        WORLDGEN_SHRINE_COLLECTOR_ATTRIBUTES = CrystalAttributes.Builder.newBuilder(false)
+                .addProperty(Properties.PROPERTY_SIZE, 2)
+                .addProperty(Properties.PROPERTY_SHAPE, 2)
+                .addProperty(Properties.PROPERTY_PURITY, 2)
+                .addProperty(Properties.PROPERTY_COLLECTOR_COLLECTION_RATE, 2)
+                .build();
     }
 
     private static <T extends CrystalProperty> T register(CrystalPropertyRegistry reg, T prop) {

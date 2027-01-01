@@ -8,6 +8,7 @@
 package hellfirepvp.astralsorcery.common.crystal;
 
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchProgression;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -29,7 +30,7 @@ public abstract class CrystalProperty implements Comparable<CrystalProperty> {
     private final ResourceLocation registryName;
 
     @Nullable
-    private ResourceLocation requiredResearch = null;
+    private ResearchProgression requiredResearch = null;
     private final List<CrystalPropertyModifierFunction> modifiers = new ArrayList<>();
     private Predicate<CalculationContext> usageTests = ctx -> false;
 
@@ -42,7 +43,7 @@ public abstract class CrystalProperty implements Comparable<CrystalProperty> {
         return registryName;
     }
 
-    public CrystalProperty setRequiredResearch(@Nullable ResourceLocation research) {
+    public CrystalProperty setRequiredResearch(@Nullable ResearchProgression research) {
         this.requiredResearch = research;
         return this;
     }

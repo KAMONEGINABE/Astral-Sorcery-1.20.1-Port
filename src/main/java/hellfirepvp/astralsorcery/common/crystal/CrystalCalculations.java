@@ -1,65 +1,48 @@
 package hellfirepvp.astralsorcery.common.crystal;
 
+import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
-import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nonnull;
-
-import static hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS.Usages.USE_COLLECTOR_CRYSTAL;
+import javax.annotation.Nullable;
 
 /**
- * Calculation formulas for crystal-dependent systems.
- * Centralizes the math so individual systems don't reimplement formulas.
- *
- * <p>1.16 -> 1.20 changes: MathHelper -> Mth</p>
+ * What the attributes of a crystal do to the things made from it.
  */
-public class CrystalCalculations {
+public final class CrystalCalculations {
 
     private CrystalCalculations() {}
 
-    /**
-     * Apply CrystalAttributes property modifiers to derive the collection rate multiplier.
-     * Starts at 1.0 and applies each property's modifier with USE_COLLECTOR_CRYSTAL context.
-     * Range approximately 1.0–11.0 depending on property tiers.
-     */
-    public static double getCollectorCrystalCollectionRate(@Nonnull CrystalAttributes attributes) {
-        CalculationContext ctx = CalculationContext.Builder.withUsage(USE_COLLECTOR_CRYSTAL).build();
-        double rate = 1.0;
-        for (CrystalAttributes.Attribute attr : attributes.getCrystalAttributes()) {
-            rate = attr.getProperty().modify(rate, attr.getTier(), ctx);
+    /** Lets every attribute change the value, if it has an effect in the context. */
+    public static double calculate(double value, @Nonnull CrystalAttributes attributes,
+                                   @Nonnull CalculationContext context) {
+        for (CrystalAttributes.Attribute attribute : attributes.getCrystalAttributes()) {
+            value = attribute.getProperty().modify(value, attribute.getTier(), context);
         }
-        return rate;
+        return value;
     }
 
-    /**
-     * Calculate transmission efficiency through a lens/prism.
-     *
-     * @return fraction of starlight that passes through [0.1, 1.0]
-     */
-    public static double getTransmissionEfficiency(@Nonnull CrystalProperties properties) {
-        double cuttingFactor = (double) properties.getCutting() / CrystalProperties.MAX_CUTTING;
-        double purityFactor = (double) properties.getPurity() / CrystalProperties.MAX_PURITY;
-        return Mth.clamp(0.1 + cuttingFactor * 0.7 + purityFactor * 0.2, 0.1, 1.0);
+    /** @param constellation the one the collector crystal collects the starlight of */
+    public static double getCollectorCrystalCollectionRate(@Nonnull CrystalAttributes attributes,
+                                                           @Nullable IWeakConstellation constellation) {
+        return calculate(1.0, attributes, CalculationContext.Builder
+                .withSource(CrystalPropertiesAS.Sources.SOURCE_COLLECTOR_CRYSTAL.createInstance(constellation))
+                .addUsage(CrystalPropertiesAS.Usages.USE_COLLECTOR_CRYSTAL)
+                .build());
     }
 
-    /**
-     * Calculate tool speed multiplier based on crystal cutting quality.
-     *
-     * @return speed multiplier [0.5, 2.0]
-     */
-    public static float getToolSpeedMultiplier(@Nonnull CrystalProperties properties) {
-        float cutting = (float) properties.getCutting() / CrystalProperties.MAX_CUTTING;
-        return 0.5F + cutting * 1.5F;
+    public static int getToolDurability(int durability, @Nonnull ItemStack tool) {
+        CrystalAttributes attributes = CrystalAttributes.getCrystalAttributes(tool);
+        return attributes == null ? durability : (int) Math.round(durability * calculate(1.0, attributes,
+                CalculationContext.Builder.withUsage(CrystalPropertiesAS.Usages.USE_TOOL_DURABILITY).build()));
     }
 
-    /**
-     * Calculate effective tool durability.
-     *
-     * @return actual max durability
-     */
-    public static int getToolDurability(@Nonnull CrystalProperties properties, int baseDurability) {
-        float sizeMultiplier = (float) properties.getSize() / (CrystalProperties.MAX_SIZE / 2.0F);
-        return Math.max(1, Mth.floor(baseDurability * sizeMultiplier));
+    /** Changes the mining speed or the damage of a tool. */
+    public static float getToolEfficiency(float efficiency, @Nonnull ItemStack tool) {
+        CrystalAttributes attributes = CrystalAttributes.getCrystalAttributes(tool);
+        return attributes == null ? efficiency : (float) (efficiency * calculate(1.0, attributes,
+                CalculationContext.Builder.withUsage(CrystalPropertiesAS.Usages.USE_TOOL_EFFECTIVENESS).build()));
     }
 
     /** Number of lenses one crystal yields, which grows with its size. */

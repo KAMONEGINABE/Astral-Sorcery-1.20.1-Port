@@ -3,23 +3,22 @@ package hellfirepvp.astralsorcery.common.lib;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
+import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
+import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
+import hellfirepvp.astralsorcery.common.crystal.CrystalPropertyRegistry;
 import hellfirepvp.astralsorcery.common.item.ItemConstellationPaper;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCelestialCrystal;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
+import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCrystalBase;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 
 /**
  * Creative mode tab registration for Astral Sorcery.
@@ -75,35 +74,30 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.ENCHANTMENT_AMULET.get());
         output.accept(ItemsAS.KNOWLEDGE_SHARE.get());
 
-        // === Crystal Tools — shown with max-quality properties pre-applied ===
-        output.accept(maxToolStack(ItemsAS.CRYSTAL_PICKAXE.get()));
-        output.accept(maxToolStack(ItemsAS.CRYSTAL_AXE.get()));
-        output.accept(maxToolStack(ItemsAS.CRYSTAL_SHOVEL.get()));
-        output.accept(maxToolStack(ItemsAS.CRYSTAL_SWORD.get()));
-        output.accept(maxToolStack(ItemsAS.INFUSED_CRYSTAL_PICKAXE.get()));
-        output.accept(maxToolStack(ItemsAS.INFUSED_CRYSTAL_AXE.get()));
-        output.accept(maxToolStack(ItemsAS.INFUSED_CRYSTAL_SHOVEL.get()));
-        output.accept(maxToolStack(ItemsAS.INFUSED_CRYSTAL_SWORD.get()));
+        // === Crystal Tools — with the best attributes ===
+        output.accept(withAttributes(ItemsAS.CRYSTAL_PICKAXE.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.CRYSTAL_AXE.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.CRYSTAL_SHOVEL.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.CRYSTAL_SWORD.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.INFUSED_CRYSTAL_PICKAXE.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.INFUSED_CRYSTAL_AXE.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.INFUSED_CRYSTAL_SHOVEL.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.INFUSED_CRYSTAL_SWORD.get(),
+                CrystalPropertiesAS.CREATIVE_CRYSTAL_TOOL_ATTRIBUTES));
 
         // === Crystals & Materials ===
-        output.accept(maxCrystalStack(ItemsAS.ROCK_CRYSTAL.get()));
-        output.accept(maxCrystalStack(ItemsAS.ATTUNED_ROCK_CRYSTAL.get())); // blank
-        for (IConstellation cst : ConstellationRegistry.getMajorConstellations()) {
-            if (cst instanceof IMajorConstellation major) {
-                ItemStack stack = maxCrystalStack(ItemsAS.ATTUNED_ROCK_CRYSTAL.get());
-                ((ItemAttunedRockCrystal) stack.getItem()).setAttunedConstellation(stack, major);
-                output.accept(stack);
-            }
-        }
-        output.accept(maxCrystalStack(ItemsAS.CELESTIAL_CRYSTAL.get()));
-        output.accept(maxCrystalStack(ItemsAS.ATTUNED_CELESTIAL_CRYSTAL.get())); // blank
-        for (IConstellation cst : ConstellationRegistry.getMajorConstellations()) {
-            if (cst instanceof IMajorConstellation major) {
-                ItemStack stack = maxCrystalStack(ItemsAS.ATTUNED_CELESTIAL_CRYSTAL.get());
-                ((ItemAttunedCelestialCrystal) stack.getItem()).setAttunedConstellation(stack, major);
-                output.accept(stack);
-            }
-        }
+        // These get random attributes in the inventory
+        output.accept(ItemsAS.ROCK_CRYSTAL.get());
+        addAttunedCrystals(output, ItemsAS.ATTUNED_ROCK_CRYSTAL.get());
+        output.accept(ItemsAS.CELESTIAL_CRYSTAL.get());
+        addAttunedCrystals(output, ItemsAS.ATTUNED_CELESTIAL_CRYSTAL.get());
         output.accept(ItemsAS.AQUAMARINE.get());
         output.accept(ItemsAS.STARDUST.get());
         output.accept(ItemsAS.STARMETAL_INGOT.get());
@@ -198,21 +192,11 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.REFRACTION_TABLE_ITEM.get());
         output.accept(ItemsAS.RITUAL_LINK_ITEM.get());
 
-        // === Starlight Network — plain then per-major-constellation variants ===
-        output.accept(collectorStack(ItemsAS.COLLECTOR_CRYSTAL_ITEM.get(), null));
-        for (IConstellation cst : ConstellationRegistry.getMajorConstellations()) {
-            if (cst instanceof IMajorConstellation major) {
-                output.accept(collectorStack(ItemsAS.COLLECTOR_CRYSTAL_ITEM.get(), major));
-            }
-        }
-        output.accept(collectorStack(ItemsAS.CELESTIAL_COLLECTOR_CRYSTAL_ITEM.get(), null));
-        for (IConstellation cst : ConstellationRegistry.getMajorConstellations()) {
-            if (cst instanceof IMajorConstellation major) {
-                output.accept(collectorStack(ItemsAS.CELESTIAL_COLLECTOR_CRYSTAL_ITEM.get(), major));
-            }
-        }
-        output.accept(ItemsAS.LENS_ITEM.get());
-        output.accept(ItemsAS.PRISM_ITEM.get());
+        // === Starlight Network — one collector crystal per constellation ===
+        addCollectorCrystals(output, ItemsAS.COLLECTOR_CRYSTAL_ITEM.get());
+        addCollectorCrystals(output, ItemsAS.CELESTIAL_COLLECTOR_CRYSTAL_ITEM.get());
+        output.accept(withAttributes(ItemsAS.LENS_ITEM.get(), CrystalPropertiesAS.CREATIVE_LENS_ATTRIBUTES));
+        output.accept(withAttributes(ItemsAS.PRISM_ITEM.get(), CrystalPropertiesAS.CREATIVE_LENS_ATTRIBUTES));
         output.accept(ItemsAS.SPECTRAL_RELAY_ITEM.get());
 
         // === Crystal Clusters ===
@@ -265,42 +249,33 @@ public class CreativeTabsAS {
     // Helpers
     // -------------------------------------------------------------------------
 
-    /** Create an attuned collector crystal stack. Pass null constellation for the plain (untuned) variant. */
-    @Nonnull
-    private static ItemStack collectorStack(@Nonnull ItemBlockCollectorCrystal item,
-                                            @Nullable IMajorConstellation constellation) {
-        ItemStack stack = new ItemStack(item);
-        if (constellation != null) {
+    private static void addAttunedCrystals(@Nonnull CreativeModeTab.Output output,
+                                           @Nonnull ItemAttunedCrystalBase item) {
+        for (IWeakConstellation constellation : ConstellationRegistry.getWeakConstellations()) {
+            ItemStack stack = new ItemStack(item);
             item.setAttunedConstellation(stack, constellation);
+            output.accept(stack);
         }
-        return stack;
     }
 
-    /** Create a crystal ItemStack with all physical properties at max tier. */
-    @Nonnull
-    private static ItemStack maxCrystalStack(@Nonnull net.minecraft.world.item.Item item) {
-        ItemStack stack = new ItemStack(item);
-        if (item instanceof ItemCrystalBase crystal) {
-            CrystalAttributes maxAttrs = CrystalAttributes.Builder.newBuilder(true)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_SIZE, 3)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_PURITY, 2)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_SHAPE, 3)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_COLLECTOR_COLLECTION_RATE, 3)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_TOOL_DURABILITY, 3)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_TOOL_EFFICIENCY, 3)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_RITUAL_RANGE, 2)
-                    .addProperty(CrystalPropertiesAS.Properties.PROPERTY_RITUAL_EFFECT, 3)
-                    .build();
-            crystal.setAttributes(stack, maxAttrs);
+    private static void addCollectorCrystals(@Nonnull CreativeModeTab.Output output,
+                                             @Nonnull ItemBlockCollectorCrystal item) {
+        for (IWeakConstellation constellation : ConstellationRegistry.getWeakConstellations()) {
+            CrystalAttributes attributes = CrystalPropertiesAS.CREATIVE_COLLECTOR_ATTRIBUTES;
+            CrystalProperty focus = CrystalPropertyRegistry.INSTANCE.getConstellationProperty(constellation);
+            if (focus != null) {
+                attributes = attributes.modifyLevel(focus, focus.getMaxTier());
+            }
+            ItemStack stack = withAttributes(item, attributes);
+            item.setAttunedConstellation(stack, constellation);
+            output.accept(stack);
         }
-        return stack;
     }
 
-    /** Create a tool ItemStack with maximum crystal properties pre-applied (for creative tab display). */
     @Nonnull
-    private static ItemStack maxToolStack(@Nonnull net.minecraft.world.item.Item item) {
+    private static ItemStack withAttributes(@Nonnull Item item, @Nonnull CrystalAttributes attributes) {
         ItemStack stack = new ItemStack(item);
-        CrystalProperties.setOnStack(stack, CrystalProperties.createMaximum());
+        attributes.store(stack);
         return stack;
     }
 }

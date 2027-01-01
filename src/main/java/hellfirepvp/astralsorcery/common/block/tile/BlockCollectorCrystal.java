@@ -2,7 +2,6 @@ package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
-import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
@@ -72,9 +71,6 @@ public class BlockCollectorCrystal extends BlockEntityBlock {
         BlockEntity be = level.getBlockEntity(pos);
         if (!(be instanceof BlockEntityCollectorCrystal collector)) return;
         Item item = stack.getItem();
-        if (item instanceof CrystalAttributeItem attrItem) {
-            collector.setAttributes(attrItem.getAttributes(stack));
-        }
         if (item instanceof ConstellationItem cItem) {
             collector.setAttunedConstellation(cItem.getAttunedConstellation(stack));
             collector.setTraitConstellation(cItem.getTraitConstellation(stack));

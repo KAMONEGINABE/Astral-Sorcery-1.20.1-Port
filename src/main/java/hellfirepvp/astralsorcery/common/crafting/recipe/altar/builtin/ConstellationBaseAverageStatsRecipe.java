@@ -1,6 +1,7 @@
 package hellfirepvp.astralsorcery.common.crafting.recipe.altar.builtin;
 
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +35,7 @@ public class ConstellationBaseAverageStatsRecipe extends ConstellationBaseItemRe
     }
 
     private static void setStats(@Nonnull ItemStack out, @Nonnull Iterable<ItemStack> inventoryContents) {
+        if (!(out.getItem() instanceof CrystalAttributeItem item)) return;
         CrystalAttributes.Builder builder = CrystalAttributes.Builder.newBuilder(true);
         int count = 0;
         for (ItemStack stack : inventoryContents) {
@@ -44,7 +46,7 @@ public class ConstellationBaseAverageStatsRecipe extends ConstellationBaseItemRe
             }
         }
         if (count > 0) {
-            builder.buildAverage(count).storeWithProperties(out);
+            item.setAttributes(out, builder.buildAverage(count));
         }
     }
 }

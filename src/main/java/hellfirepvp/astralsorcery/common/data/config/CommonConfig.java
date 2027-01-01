@@ -62,9 +62,6 @@ public final class CommonConfig {
     // Crystal Properties
     // ========================================================================
 
-    /** Maximum crystal size when grown via starlight. */
-    public final ForgeConfigSpec.IntValue maxCrystalSize;
-
     /** Chance per tick for crystal growth (0.0-1.0). */
     public final ForgeConfigSpec.DoubleValue crystalGrowthChance;
 
@@ -196,9 +193,6 @@ public final class CommonConfig {
 
         // --- Crystal Properties ---
         builder.push("crystal");
-        maxCrystalSize = builder
-                .comment("Maximum crystal size when fully grown")
-                .defineInRange("maxSize", 900, 100, 9000);
         crystalGrowthChance = builder
                 .comment("Chance per tick for a crystal to grow (starlight permitting)")
                 .defineInRange("growthChance", 0.01, 0.001, 1.0);

@@ -7,6 +7,8 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.crystal;
 
+import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.crystal.property.PropertyConstellation;
 import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nonnull;
@@ -35,6 +37,17 @@ public class CrystalPropertyRegistry {
     @Nullable
     public CrystalProperty getProperty(@Nonnull ResourceLocation key) {
         return registry.get(key);
+    }
+
+    /** @return the property that strengthens crystals for this constellation */
+    @Nullable
+    public CrystalProperty getConstellationProperty(@Nonnull IWeakConstellation constellation) {
+        for (CrystalProperty property : registry.values()) {
+            if (property instanceof PropertyConstellation focus && constellation.equals(focus.getConstellation())) {
+                return property;
+            }
+        }
+        return null;
     }
 
     @Nonnull

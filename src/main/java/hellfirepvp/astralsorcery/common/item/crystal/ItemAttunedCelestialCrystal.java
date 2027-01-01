@@ -1,120 +1,44 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.item.crystal;
 
-import hellfirepvp.astralsorcery.common.constellation.ConstellationItem;
-import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
-import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
-import hellfirepvp.astralsorcery.common.item.base.IConstellationFocus;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
-
-import java.util.List;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import java.awt.Color;
 
-/**
- * Attuned Celestial Crystal — a celestial crystal attuned to a major constellation.
- * Higher quality than attuned rock crystals; used in Radiance-tier recipes.
- * Implements {@link ConstellationItem} so it can hold a primary (major) and
- * optional trait (minor) constellation.
- */
-public class ItemAttunedCelestialCrystal extends ItemCelestialCrystal implements ConstellationItem, IConstellationFocus {
+/** A celestial crystal from the attunement altar. */
+public class ItemAttunedCelestialCrystal extends ItemAttunedCrystalBase {
 
-    private static final String TAG_CONSTELLATION = "constellation";
-    private static final String TAG_TRAIT = "trait";
+    public ItemAttunedCelestialCrystal() {
+        super(defaultProperties().rarity(Rarity.RARE));
+    }
 
     @Nonnull
     @Override
-    public Rarity getRarity(@Nonnull ItemStack stack) {
-        return Rarity.EPIC;
+    protected Color getItemEntityColor() {
+        return ColorsAS.CELESTIAL_CRYSTAL;
     }
 
     @Override
-    @Nullable
-    public IConstellation getFocusConstellation(ItemStack stack) {
-        return getAttunedConstellation(stack);
+    public int getGeneratedPropertyTiers() {
+        return 8;
     }
 
     @Override
-    @Nullable
-    public IWeakConstellation getAttunedConstellation(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(TAG_CONSTELLATION)) return null;
-        ResourceLocation key = ResourceLocation.tryParse(tag.getString(TAG_CONSTELLATION));
-        if (key == null) return null;
-        IConstellation c = ConstellationRegistry.getConstellation(key);
-        return c instanceof IWeakConstellation weak ? weak : null;
+    public int getMaxPropertyTiers() {
+        return 10;
     }
 
+    @Nonnull
     @Override
-    public boolean setAttunedConstellation(ItemStack stack, @Nullable IWeakConstellation cst) {
-        if (cst == null) {
-            CompoundTag tag = stack.getTag();
-            if (tag != null) tag.remove(TAG_CONSTELLATION);
-            return true;
-        }
-        stack.getOrCreateTag().putString(TAG_CONSTELLATION, cst.getRegistryName().toString());
-        return true;
+    public ItemAttunedCrystalBase getTunedItemVariant() {
+        return ItemsAS.ATTUNED_CELESTIAL_CRYSTAL.get();
     }
 
+    @Nonnull
     @Override
-    @Nullable
-    public IMinorConstellation getTraitConstellation(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(TAG_TRAIT)) return null;
-        ResourceLocation key = ResourceLocation.tryParse(tag.getString(TAG_TRAIT));
-        if (key == null) return null;
-        IConstellation c = ConstellationRegistry.getConstellation(key);
-        return c instanceof IMinorConstellation minor ? minor : null;
-    }
-
-    @Override
-    public boolean setTraitConstellation(ItemStack stack, @Nullable IMinorConstellation cst) {
-        if (cst == null) {
-            CompoundTag tag = stack.getTag();
-            if (tag != null) tag.remove(TAG_TRAIT);
-            return true;
-        }
-        stack.getOrCreateTag().putString(TAG_TRAIT, cst.getRegistryName().toString());
-        return true;
-    }
-
-    @Override
-    public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level,
-                                @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
-        IWeakConstellation cst = getAttunedConstellation(stack);
-        if (cst != null) {
-            tooltip.add(Component.translatable(
-                    "item.astralsorcery.rock_crystal.constellation",
-                    cst.getConstellationName()));
-        }
-        IMinorConstellation trait = getTraitConstellation(stack);
-        if (trait != null) {
-            tooltip.add(Component.translatable(
-                    "item.astralsorcery.rock_crystal.trait",
-                    trait.getConstellationName()));
-        }
-    }
-
-    @Override
-    @Nullable
-    public Item getTunedItemVariant() {
-        return null; // already the attuned form
+    public ItemCrystalBase getInertDuplicateItem() {
+        return ItemsAS.CELESTIAL_CRYSTAL.get();
     }
 }

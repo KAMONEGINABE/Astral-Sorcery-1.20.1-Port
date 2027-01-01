@@ -24,6 +24,7 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktSyncSeed;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAttunementActive;
 import hellfirepvp.astralsorcery.common.network.play.server.PktLiquidLine;
+import hellfirepvp.astralsorcery.common.network.play.server.PktOreScan;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncAttunement;
@@ -64,7 +65,7 @@ import java.util.function.Supplier;
  */
 public class PacketChannel {
 
-    private static final String PROTOCOL_VERSION = "4";
+    private static final String PROTOCOL_VERSION = "5";
 
     /**
      * The mod's network channel. All custom packets are sent and received through this.
@@ -170,6 +171,11 @@ public class PacketChannel {
                 PktRequestGatewayList::handle);
 
         // Additional server -> client packets
+        register(PktOreScan.class,
+                PktOreScan::encode,
+                PktOreScan::decode,
+                PktOreScan::handle);
+
         register(PktPlayEffect.class,
                 PktPlayEffect::encode,
                 PktPlayEffect::decode,

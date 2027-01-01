@@ -18,7 +18,15 @@ import javax.annotation.Nullable;
 public interface CrystalAttributeItem {
 
     @Nullable
-    CrystalAttributes getAttributes(@Nonnull ItemStack stack);
+    default CrystalAttributes getAttributes(@Nonnull ItemStack stack) {
+        return CrystalAttributes.getCrystalAttributes(stack);
+    }
 
-    void setAttributes(@Nonnull ItemStack stack, @Nullable CrystalAttributes attributes);
+    default void setAttributes(@Nonnull ItemStack stack, @Nullable CrystalAttributes attributes) {
+        if (attributes != null) {
+            attributes.store(stack);
+        } else {
+            CrystalAttributes.storeNull(stack);
+        }
+    }
 }

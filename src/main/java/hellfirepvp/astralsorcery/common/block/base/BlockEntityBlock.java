@@ -1,7 +1,12 @@
 package hellfirepvp.astralsorcery.common.block.base;
 
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeItem;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeTile;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -31,6 +36,16 @@ public abstract class BlockEntityBlock extends BlockAS implements EntityBlock {
     @Nullable
     @Override
     public abstract BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state);
+
+    @Override
+    public void setPlacedBy(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
+                            @Nullable LivingEntity placer, @Nonnull ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (stack.getItem() instanceof CrystalAttributeItem item
+                && level.getBlockEntity(pos) instanceof CrystalAttributeTile tile) {
+            tile.setAttributes(item.getAttributes(stack));
+        }
+    }
 
     /**
      * Standard ticker helper — call from your block's {@code getTicker()} to wire

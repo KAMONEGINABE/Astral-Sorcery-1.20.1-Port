@@ -43,8 +43,8 @@ public class ColorsAS {
     public static final Color ROCK_CRYSTAL = new Color(0xDDDDFF);
     public static final Color CELESTIAL_CRYSTAL = new Color(0x0088FF);
 
-    public static final Color EFFECT_BLUE_LIGHT = new Color(0x5555FF);
-    public static final Color EFFECT_BLUE_DARK = new Color(0x0000AA);
+    public static final Color EFFECT_BLUE_LIGHT = new Color(0x5D98D8);
+    public static final Color EFFECT_BLUE_DARK = new Color(0x005ABE);
 
     // Mob effect colors
     public static final Color EFFECT_BLEED        = new Color(0xAA0000);

@@ -117,7 +117,7 @@ public class StarlightSource {
         }
         double time = 0.3 + 0.7 * DayTimeHelper.getCurrentDaytimeDistribution(level);
         return CommonConfig.CONFIG.baseCollectorOutput.get()
-                * CrystalCalculations.getCollectorCrystalCollectionRate(attributes)
+                * CrystalCalculations.getCollectorCrystalCollectionRate(attributes, constellation)
                 * (enhanced ? 0.6 + 0.5 * time : 0.2 + 0.8 * time)
                 * distanceMultiplier
                 * (1.0 + 0.3 * skyNoise)
