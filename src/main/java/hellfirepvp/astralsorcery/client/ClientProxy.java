@@ -10,6 +10,7 @@ package hellfirepvp.astralsorcery.client;
 import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
 import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
 import hellfirepvp.astralsorcery.client.effect.TimeStopEffects;
+import hellfirepvp.astralsorcery.client.gateway.GatewayUIHandler;
 import hellfirepvp.astralsorcery.client.event.ClientRenderEventHandler;
 import hellfirepvp.astralsorcery.client.event.EventHandlerClientMantleTick;
 import hellfirepvp.astralsorcery.client.event.ItemHeldEffectRenderer;
@@ -41,7 +42,6 @@ import hellfirepvp.astralsorcery.client.render.tile.RenderAttunementAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderChalice;
 import hellfirepvp.astralsorcery.client.render.tile.RenderCollectorCrystal;
 import hellfirepvp.astralsorcery.client.render.tile.RenderFountain;
-import hellfirepvp.astralsorcery.client.render.tile.RenderGateway;
 import hellfirepvp.astralsorcery.client.render.tile.RenderInfuser;
 import hellfirepvp.astralsorcery.client.render.tile.RenderLens;
 import hellfirepvp.astralsorcery.client.render.tile.RenderObservatory;
@@ -170,6 +170,7 @@ public class ClientProxy extends CommonProxy {
         forgeBus.register(StructurePreview.INSTANCE);
         forgeBus.register(AreaOfInfluencePreview.INSTANCE);
         forgeBus.register(TimeStopEffects.INSTANCE);
+        forgeBus.register(GatewayUIHandler.INSTANCE);
 
         // Attunement camera orbit effect
         forgeBus.register(hellfirepvp.astralsorcery.client.effect.AttunementCameraEffect.INSTANCE);
@@ -193,7 +194,6 @@ public class ClientProxy extends CommonProxy {
         event.registerBlockEntityRenderer(BlockEntityTypesAS.RITUAL_PEDESTAL.get(), RenderRitualPedestal::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.CHALICE.get(), RenderChalice::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.TELESCOPE.get(), RenderTelescope::new);
-        event.registerBlockEntityRenderer(BlockEntityTypesAS.GATEWAY.get(), RenderGateway::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.FOUNTAIN.get(), RenderFountain::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.OBSERVATORY.get(), RenderObservatory::new);
         event.registerBlockEntityRenderer(BlockEntityTypesAS.TREE_BEACON.get(), RenderTreeBeacon::new);

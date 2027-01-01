@@ -455,6 +455,20 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
 
+    /** The black sphere around players on a gateway. Hides everything that is drawn behind it later on. */
+    public static final RenderType GATEWAY_SPHERE = createType(
+            "gateway_sphere",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            32768,
+            false, false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false));
+
     // Constellations lying in the world: depth-tested so blocks hide them, and normal alpha blended
     // to match 1.16.5 (Blending.DEFAULT) so colors do not wash out on bright floors or in daylight.
     public static final RenderType CONSTELLATION_WORLD_STAR = createType(

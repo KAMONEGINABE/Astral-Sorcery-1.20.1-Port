@@ -21,6 +21,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.functions.CopyNameFunction;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.ApplyExplosionDecay;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
@@ -121,8 +122,9 @@ public class AstralLootTableProvider extends LootTableProvider {
             add(BlocksAS.PRISM.get(), crystalBlockDrop(BlocksAS.PRISM.get(),
                     CopyCrystalProperties.create()));
 
-            // ---- Gateway: drop self + copy color ----
+            // ---- Gateway: drop self + copy name and color ----
             add(BlocksAS.GATEWAY.get(), crystalBlockDrop(BlocksAS.GATEWAY.get(),
+                    CopyNameFunction.copyName(CopyNameFunction.NameSource.BLOCK_ENTITY),
                     CopyGatewayColor.create()));
 
             // ---- Collector crystals: drop self + copy attributes + copy constellation ----

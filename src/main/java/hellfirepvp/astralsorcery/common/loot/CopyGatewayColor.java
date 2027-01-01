@@ -3,6 +3,7 @@ package hellfirepvp.astralsorcery.common.loot;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonObject;
 import hellfirepvp.astralsorcery.common.lib.LootAS;
+import hellfirepvp.astralsorcery.common.block.tile.BlockGateway;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -38,7 +39,7 @@ public class CopyGatewayColor extends LootItemConditionalFunction {
         if (context.hasParam(LootContextParams.BLOCK_ENTITY)) {
             BlockEntity tile = context.getParam(LootContextParams.BLOCK_ENTITY);
             if (tile instanceof BlockEntityGateway gateway) {
-                BlockEntityGateway.setItemColor(stack, gateway.getColor());
+                BlockGateway.setColor(stack, gateway.getColor());
             }
         }
         return stack;

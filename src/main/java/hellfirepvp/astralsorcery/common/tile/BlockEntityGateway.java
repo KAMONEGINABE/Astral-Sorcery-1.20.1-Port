@@ -1,118 +1,112 @@
+/*******************************************************************************
+ * HellFirePvP / Astral Sorcery 2024
+ ******************************************************************************/
 package hellfirepvp.astralsorcery.common.tile;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.gateway.GatewayEffects;
+import hellfirepvp.astralsorcery.common.auxiliary.gateway.GatewayNode;
+import hellfirepvp.astralsorcery.common.auxiliary.link.LinkableTileEntity;
 import hellfirepvp.astralsorcery.common.data.world.GatewayHandler;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
-import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
+import hellfirepvp.astralsorcery.common.util.PlayerReference;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 /**
- * Block entity for the Celestial Gateway.
- * A teleportation node in the gateway network for cross-dimension travel.
- * Stores display name and multiblock validity; registers/unregisters
- * with {@link GatewayHandler} on placement and removal.
- *
- * <p>On first tick, registers with the GatewayHandler to join the
- * teleportation network. On removal, unregisters so the network
- * stays consistent. The gateway ID is persistent via NBT.</p>
- *
- * <p>1.16 -> 1.20 changes:
- * TileEntity -> BlockEntity, tick via BlockEntityTicker,
- * GatewayHelper -> GatewayHandler (SavedData)</p>
+ * The celestial gateway. With a complete structure and a view of the sky it is part of the network of
+ * gateways, and players standing on it see the others as stars. Its owner can lock it; then only
+ * players who were granted access with a linking tool see it and travel to it.
  */
-public class BlockEntityGateway extends BlockEntityTick implements IStarlightReceiver {
+public class BlockEntityGateway extends BlockEntityTick implements Nameable, LinkableTileEntity {
 
-    /** How often to re-validate the multiblock structure (ticks). */
-    private static final int STRUCTURE_CHECK_INTERVAL = 60;
+    /** Where the constellations of players with access are shown, around the structure. */
+    private static final List<BlockPos> ALLOWED_USER_OFFSETS = List.of(
+            new BlockPos(-3, 0, -2), new BlockPos(-3, 0, -1), new BlockPos(-3, 0, 0), new BlockPos(-3, 0, 1),
+            new BlockPos(-3, 0, 2), new BlockPos(-2, 0, 3), new BlockPos(-1, 0, 3), new BlockPos(0, 0, 3),
+            new BlockPos(1, 0, 3), new BlockPos(2, 0, 3), new BlockPos(3, 0, 2), new BlockPos(3, 0, 1),
+            new BlockPos(3, 0, 0), new BlockPos(3, 0, -1), new BlockPos(3, 0, -2), new BlockPos(2, 0, -3),
+            new BlockPos(1, 0, -3), new BlockPos(0, 0, -3), new BlockPos(-1, 0, -3), new BlockPos(-2, 0, -3));
 
-    private static final double MAX_STARLIGHT_BUFFER = 1000.0;
-
-    @Nonnull
-    private UUID gatewayId = UUID.randomUUID();
-
+    private boolean registered = false;
     @Nullable
-    private String displayName = null;
-
-    @Nonnull
-    private DyeColor color = DyeColor.WHITE;
-
-    private boolean registeredInNetwork = false;
-    private double starlightBuffer = 0.0;
+    private Component displayText = null;
+    @Nullable
+    private DyeColor color = null;
+    private boolean locked = false;
+    @Nullable
+    private PlayerReference owner = null;
+    private final Map<Integer, PlayerReference> allowedUsers = new HashMap<>();
 
     public BlockEntityGateway(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.GATEWAY.get(), pos, state);
     }
 
-    @Override
-    protected void onFirstTick() {
-        super.onFirstTick();
-        if (!isClientSide()) {
-            registerInNetwork();
-        }
+    @Nonnull
+    public static BlockPos getAllowedUserOffset(int index) {
+        return ALLOWED_USER_OFFSETS.get(Math.floorMod(index, ALLOWED_USER_OFFSETS.size()));
     }
 
     @Override
     public void tick() {
         super.tick();
         if (isClientSide()) {
-            // Client-side: portal vortex particles handled by renderer
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> GatewayEffects.tick(this));
             return;
         }
-
-        doesSeeSky();
-        hasMultiblock();
+        boolean complete = isComplete();
+        if (complete && !registered) {
+            registered = true;
+            updateNetwork();
+        } else if (!complete && (registered || getTicksExisted() == 1)) {
+            registered = false;
+            removeFromNetwork();
+        }
     }
 
-    /**
-     * Registers this gateway in the server-wide network.
-     * Called on first tick and when loaded from NBT.
-     */
-    private void registerInNetwork() {
-        Level level = getLevel();
-        if (level == null || level.isClientSide()) return;
-        if (registeredInNetwork) return;
-
-        ServerLevel serverLevel = (ServerLevel) level;
-        GatewayHandler handler = GatewayHandler.get(serverLevel.getServer());
-        handler.registerGateway(gatewayId, serverLevel.dimension(), worldPosition, displayName);
-        registeredInNetwork = true;
-        AstralSorcery.log.debug("Gateway BE registered: {} at {}", gatewayId, worldPosition);
+    /** Whether the structure is complete and the sky visible, so this can be used. */
+    public boolean isComplete() {
+        boolean sky = doesSeeSky();
+        return hasMultiblock() && sky;
     }
 
-    /**
-     * Unregisters this gateway from the network.
-     * Called when the block is broken or the BE is removed.
-     */
-    private void unregisterFromNetwork() {
-        Level level = getLevel();
-        if (level == null || level.isClientSide()) return;
-        if (!registeredInNetwork) return;
-
-        ServerLevel serverLevel = (ServerLevel) level;
-        GatewayHandler handler = GatewayHandler.get(serverLevel.getServer());
-        handler.unregisterGateway(gatewayId);
-        registeredInNetwork = false;
-        AstralSorcery.log.debug("Gateway BE unregistered: {} at {}", gatewayId, worldPosition);
+    private void updateNetwork() {
+        if (registered && getLevel() instanceof ServerLevel level) {
+            GatewayHandler.get(level.getServer()).updateGateway(level.dimension(),
+                    new GatewayNode(getBlockPos(), displayText, color, locked, owner, allowedUsers));
+        }
     }
 
-    @Override
-    public void setRemoved() {
-        unregisterFromNetwork();
-        super.setRemoved();
+    public void removeFromNetwork() {
+        if (getLevel() instanceof ServerLevel level) {
+            GatewayHandler.get(level.getServer()).removeGateway(level.dimension(), getBlockPos());
+        }
+    }
+
+    private void onChange() {
+        updateNetwork();
+        markForUpdate();
     }
 
     @Nonnull
@@ -126,115 +120,175 @@ public class BlockEntityGateway extends BlockEntityTick implements IStarlightRec
         return true;
     }
 
-    // ---- IStarlightReceiver ----
+    // --- Access ---------------------------------------------------------------------------------
 
-    @Override
-    public void receiveStarlight(double amount, @Nullable ResourceLocation constellation) {
-        this.starlightBuffer = Math.min(MAX_STARLIGHT_BUFFER, this.starlightBuffer + amount);
+    public boolean isLocked() {
+        return locked;
     }
 
-
-
-    /**
-     * Attempts to consume the given amount of starlight from the buffer.
-     *
-     * @return true if the buffer had enough starlight and it was deducted; false otherwise
-     */
-    public boolean consumeStarlight(double amount) {
-        if (this.starlightBuffer >= amount) {
-            this.starlightBuffer -= amount;
-            markForUpdate();
-            return true;
-        }
-        return false;
-    }
-
-    public double getStarlightBuffer() {
-        return starlightBuffer;
-    }
-
-    // ---- Public API ----
-
-    @Nonnull
-    public UUID getGatewayId() {
-        return gatewayId;
+    /** Lets only the owner and players who were granted access use this. */
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+        onChange();
     }
 
     @Nullable
-    public String getDisplayName() {
-        return displayName;
+    public PlayerReference getOwner() {
+        return owner;
     }
 
-    public void setDisplayName(@Nullable String name) {
-        this.displayName = name;
-        // Update display name in the network as well
-        if (!isClientSide() && registeredInNetwork) {
-            Level level = getLevel();
-            if (level instanceof ServerLevel serverLevel) {
-                GatewayHandler handler = GatewayHandler.get(serverLevel.getServer());
-                handler.unregisterGateway(gatewayId);
-                handler.registerGateway(gatewayId, serverLevel.dimension(), worldPosition, name);
-            }
-        }
-        markForUpdate();
+    public void setOwner(@Nullable PlayerReference owner) {
+        this.owner = owner;
+        onChange();
     }
 
-    public boolean isStructureValid() {
-        return hasMultiblock() && doesSeeSky();
+    public boolean isOwner(@Nonnull Player player) {
+        return owner != null && owner.isPlayer(player);
     }
 
     @Nonnull
+    public Map<Integer, PlayerReference> getAllowedUsers() {
+        return Map.copyOf(allowedUsers);
+    }
+
+    public boolean canAddAllowedUser(@Nonnull PlayerReference player) {
+        return owner != null && allowedUsers.size() < ALLOWED_USER_OFFSETS.size()
+                && !allowedUsers.containsValue(player);
+    }
+
+    public boolean addAllowedUser(@Nonnull PlayerReference player) {
+        Level level = getLevel();
+        if (level == null || !canAddAllowedUser(player)) return false;
+        List<Integer> free = IntStream.range(0, ALLOWED_USER_OFFSETS.size())
+                .filter(index -> !allowedUsers.containsKey(index)).boxed().toList();
+        allowedUsers.put(free.get(level.random.nextInt(free.size())), player);
+        onChange();
+        return true;
+    }
+
+    /** @return the player who lost access, null if they had none */
+    @Nullable
+    public PlayerReference removeAllowedUser(@Nonnull UUID player) {
+        for (Map.Entry<Integer, PlayerReference> entry : allowedUsers.entrySet()) {
+            if (entry.getValue().getPlayerUUID().equals(player)) {
+                allowedUsers.remove(entry.getKey());
+                onChange();
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    // --- Name and color -------------------------------------------------------------------------
+
+    public void setDisplayText(@Nullable Component displayText) {
+        this.displayText = displayText;
+        onChange();
+    }
+
+    @Nonnull
+    @Override
+    public Component getName() {
+        return displayText != null ? displayText : getBlockState().getBlock().getName();
+    }
+
+    @Nullable
+    @Override
+    public Component getCustomName() {
+        return displayText;
+    }
+
+    @Nullable
     public DyeColor getColor() {
         return color;
     }
 
-    public void setColor(@Nonnull DyeColor color) {
+    public void setColor(@Nullable DyeColor color) {
         this.color = color;
-        markForUpdate();
+        onChange();
     }
 
-    /**
-     * Stores the given DyeColor in the item's NBT so the placed gateway can read it.
-     * Called by the change_gateway_color crafting recipe.
-     */
-    public static void setItemColor(@Nonnull ItemStack stack, @Nonnull DyeColor color) {
-        stack.getOrCreateTag().putInt("gatewayColor", color.getId());
-    }
+    // --- Linking tool ---------------------------------------------------------------------------
 
     @Nullable
-    public static DyeColor getItemColor(@Nonnull ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains("gatewayColor")) return null;
-        return DyeColor.byId(tag.getInt("gatewayColor"));
+    @Override
+    public Level getLinkWorld() {
+        return getLevel();
     }
+
+    @Nonnull
+    @Override
+    public BlockPos getLinkPos() {
+        return getBlockPos();
+    }
+
+    @Nonnull
+    @Override
+    public Component getUnLocalizedDisplayName() {
+        return getBlockState().getBlock().getName();
+    }
+
+    @Override
+    public boolean doesAcceptLinks() {
+        return false;
+    }
+
+    @Override
+    public boolean onSelect(@Nonnull Player player) {
+        return false;
+    }
+
+    @Override
+    public void onBlockLinkCreate(@Nonnull Player player, @Nonnull BlockPos other) {}
+
+    @Override
+    public boolean tryLinkBlock(@Nonnull Player player, @Nonnull BlockPos other) {
+        return false;
+    }
+
+    @Override
+    public boolean tryLinkEntity(@Nonnull Player player, @Nonnull Entity entity) {
+        return entity instanceof Player other && canAddAllowedUser(PlayerReference.of(other));
+    }
+
+    @Override
+    public void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity) {
+        if (entity instanceof Player other && addAllowedUser(PlayerReference.of(other))) {
+            Component message = Component.translatable("astralsorcery.misc.link.gateway.link",
+                    other.getDisplayName()).withStyle(ChatFormatting.GREEN);
+            player.sendSystemMessage(message);
+            other.sendSystemMessage(message);
+        }
+    }
+
+    @Override
+    public boolean tryUnlink(@Nonnull Player player, @Nonnull BlockPos other) {
+        return false;
+    }
+
+    @Nonnull
+    @Override
+    public List<BlockPos> getLinkedPositions() {
+        return List.of();
+    }
+
+    // --- Saving ---------------------------------------------------------------------------------
 
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
-        if (compound.contains("gatewayId")) {
-            this.gatewayId = compound.getUUID("gatewayId");
-        }
-        if (compound.contains("displayName")) {
-            this.displayName = compound.getString("displayName");
-        } else {
-            this.displayName = null;
-        }
-        if (compound.contains("gatewayColor")) {
-            this.color = DyeColor.byId(compound.getInt("gatewayColor"));
-        }
-        this.starlightBuffer = compound.getDouble("starlightBuffer");
+        GatewayNode node = GatewayNode.readDetails(getBlockPos(), compound);
+        this.displayText = node.name();
+        this.color = node.color();
+        this.locked = node.locked();
+        this.owner = node.owner();
+        this.allowedUsers.clear();
+        this.allowedUsers.putAll(node.allowedUsers());
     }
 
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
-        compound.putUUID("gatewayId", gatewayId);
-        String dn = displayName;
-        if (dn != null) {
-            compound.putString("displayName", dn);
-        }
-        compound.putInt("gatewayColor", color.getId());
-        compound.putDouble("starlightBuffer", starlightBuffer);
+        GatewayNode.writeDetails(compound, displayText, color, locked, owner, allowedUsers);
     }
-
 }

@@ -126,10 +126,6 @@ public class PktPlayEffect {
                 EffectHelper.burstStarlight(center);
                 EffectHelper.burstStarlight(center);
             }
-            case GATEWAY_TELEPORT -> {
-                EffectHelper.vortexStarlight(center);
-                EffectHelper.orbitalStarlight(center, 1.0f);
-            }
             case CELESTIAL_CRYSTAL_DESCEND -> {
                 EffectHelper.crystalGrowthCluster(center, new Color(180, 220, 255), 8, 0.3f);
                 EffectHelper.sparkleCloud(center, 0.5f, EffectHelper.randomStarlightColor(), 8, 0.1f, 40);
@@ -201,9 +197,6 @@ public class PktPlayEffect {
 
         /** Shooting star impact â€” explosion of starlight particles. */
         SHOOTING_STAR_IMPACT,
-
-        /** Gateway teleport â€” swirl at departure location. */
-        GATEWAY_TELEPORT,
 
         /** Celestial crystal descent â€” trail of constellation sparks. */
         CELESTIAL_CRYSTAL_DESCEND,
