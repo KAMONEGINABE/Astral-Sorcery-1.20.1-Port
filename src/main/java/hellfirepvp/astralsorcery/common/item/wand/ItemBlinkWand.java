@@ -1,6 +1,11 @@
 package hellfirepvp.astralsorcery.common.item.wand;
 
 import com.google.common.collect.Iterables;
+import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
+import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktShootEntity;
+import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
 import hellfirepvp.astralsorcery.client.effect.EffectManager;
 import hellfirepvp.astralsorcery.client.effect.EffectProperties;
 import hellfirepvp.astralsorcery.client.effect.FXParticle;
@@ -146,6 +151,11 @@ public class ItemBlinkWand extends ItemAS implements AlignmentChargeConsumer {
                     }
                     player.setDeltaMovement(motion.getX(), motion.getY(), motion.getZ());
                     player.fallDistance = 0F;
+                    if (ItemMantle.getEffect(player, ConstellationsAS.VICIO) != null) {
+                        ServerScheduler.INSTANCE.schedule(player::startFallFlying, 2);
+                    }
+                    PacketChannel.sendToAllTracking(new PktShootEntity(player.getId(),
+                            player.getDeltaMovement(), strength), player.serverLevel(), player.blockPosition());
                     if (!entity.isFallFlying()) {
                         EventHelperDamageCancelling.markInvulnerableToNextDamage(player,
                                 level.damageSources().fall());

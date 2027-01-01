@@ -72,6 +72,7 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.PARCHMENT.get());
         output.accept(ItemsAS.ENCHANTMENT_AMULET.get());
         output.accept(ItemsAS.KNOWLEDGE_SHARE.get());
+        output.accept(ItemsAS.KNOWLEDGE_SHARE.get().createCreative());
 
         // === Crystal Tools — with the best attributes ===
         output.accept(withAttributes(ItemsAS.CRYSTAL_PICKAXE.get(),
