@@ -2,8 +2,10 @@ package hellfirepvp.astralsorcery.client.effect;
 
 import hellfirepvp.astralsorcery.common.tile.BlockEntityIlluminator;
 import hellfirepvp.astralsorcery.common.util.ColorUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -11,13 +13,34 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import javax.annotation.Nonnull;
 import java.awt.Color;
 
-/** Effects of the cave illuminator. */
+/** Effects of the cave illuminator, and of the lights it places. */
 @OnlyIn(Dist.CLIENT)
 public final class LightEffects {
 
     private static final int MAX_AGE = 30;
 
     private LightEffects() {}
+
+    /** The floating light itself. It has no model. */
+    public static void playFlareLight(@Nonnull BlockPos pos, @Nonnull DyeColor color, @Nonnull RandomSource random) {
+        Vec3 bottom = Vec3.atBottomCenterOf(pos);
+        for (int i = 0; i < 2; i++) {
+            EffectHelper.sparkle(bottom.add(spread(random, 0.1), 0.2 + spread(random, 0.1), spread(random, 0.1)),
+                            ColorUtils.flareColorFromDye(color), 0.4F + random.nextFloat() * 0.1F,
+                            50 + random.nextInt(20))
+                    .setMotion(0, random.nextFloat() * 0.01, 0)
+                    .setAlphaController(fx -> fx.setAlpha(0.35F * (1F - fx.getAgeProgress())));
+        }
+        if (random.nextBoolean()) {
+            EffectHelper.sparkle(bottom.add(spread(random, 0.02), 0.3 + spread(random, 0.1), spread(random, 0.02)),
+                            Color.WHITE, 0.15F + random.nextFloat() * 0.1F, 25 + random.nextInt(10))
+                    .setMotion(0, random.nextFloat() * 0.01, 0);
+        }
+    }
+
+    private static double spread(@Nonnull RandomSource random, double range) {
+        return (random.nextDouble() - 0.5) * 2 * range;
+    }
 
     public static void playIlluminator(@Nonnull BlockEntityIlluminator illuminator, boolean boosted) {
         RandomSource random = RandomSource.create();
