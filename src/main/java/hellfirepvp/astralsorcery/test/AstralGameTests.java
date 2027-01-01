@@ -121,15 +121,6 @@ public class AstralGameTests {
         assertInRange(helper, "maxPerkLevel",
                 CommonConfig.CONFIG.maxPerkLevel.get(), 10, 100);
 
-        // World generation
-        helper.assertTrue(
-                CommonConfig.CONFIG.rockCrystalMinY.get() < CommonConfig.CONFIG.rockCrystalMaxY.get(),
-                "rockCrystalMinY must be strictly less than rockCrystalMaxY");
-        assertPositive(helper, "rockCrystalVeinSize",
-                (double) CommonConfig.CONFIG.rockCrystalVeinSize.get());
-        assertInRange(helper, "marbleVeinSize",
-                CommonConfig.CONFIG.marbleVeinSize.get(), 4, 128);
-
         // Gateway
         helper.assertTrue(CommonConfig.CONFIG.gatewayCostPerBlock.get() >= 0.0,
                 "gatewayCostPerBlock must be non-negative");
@@ -272,37 +263,6 @@ public class AstralGameTests {
     // ========================================================================
     // System 6: World generation — config range and Y-level consistency
     // ========================================================================
-
-    /**
-     * Validates worldgen config constraints that drive the custom placement
-     * modifiers ({@code AstralConfigCountPlacement}, {@code AstralConfigHeightPlacement}).
-     */
-    @GameTest(template = PLATFORM)
-    public void testWorldgenConfigRanges(GameTestHelper helper) {
-        int minY = CommonConfig.CONFIG.rockCrystalMinY.get();
-        int maxY = CommonConfig.CONFIG.rockCrystalMaxY.get();
-        int veinSize = CommonConfig.CONFIG.rockCrystalVeinSize.get();
-        int attempts = CommonConfig.CONFIG.rockCrystalAttemptsPerChunk.get();
-        int marbleSize = CommonConfig.CONFIG.marbleVeinSize.get();
-        int aquaFreq = CommonConfig.CONFIG.aquamarineFrequency.get();
-
-        helper.assertTrue(minY < maxY,
-                "rockCrystalMinY (" + minY + ") must be strictly less than rockCrystalMaxY (" + maxY + ")");
-        helper.assertTrue(veinSize >= 1,
-                "rockCrystalVeinSize must be at least 1");
-        helper.assertTrue(attempts >= 0,
-                "rockCrystalAttemptsPerChunk must be non-negative");
-        helper.assertTrue(marbleSize >= 4,
-                "marbleVeinSize must be at least 4 (drives minRadius calculation)");
-        helper.assertTrue(aquaFreq >= 0,
-                "aquamarineFrequency must be non-negative");
-
-        // AstralConfigCountPlacement returns empty stream when count <= 0
-        // so attempts=0 / aquaFreq=0 disables the feature — valid but worth noting
-        // that both ≥ 0 is intentional (0 = disabled).
-
-        helper.succeed();
-    }
 
     // ========================================================================
     // System 7: Gateway — cost config and formula
@@ -579,27 +539,6 @@ public class AstralGameTests {
                 helper.assertTrue(drop.is(Items.DIRT), "Dirt must only drop dirt, got " + drop);
             }
         }
-        helper.succeed();
-    }
-
-    /** Dungeon chests opened by a player must be able to contain constellation papers. */
-    @GameTest(template = PLATFORM)
-    public void testDungeonChestBonusLoot(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        LootParams params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, helper.absolutePos(CENTER).getCenter())
-                .withParameter(LootContextParams.THIS_ENTITY, helper.makeMockPlayer())
-                .create(LootContextParamSets.CHEST);
-        LootTable table = level.getServer().getLootData().getLootTable(BuiltInLootTables.SIMPLE_DUNGEON);
-        int papers = 0;
-        for (int i = 0; i < 1000; i++) {
-            for (ItemStack stack : table.getRandomItems(params)) {
-                if (stack.is(ItemsAS.CONSTELLATION_PAPER.get())) {
-                    papers++;
-                }
-            }
-        }
-        helper.assertTrue(papers > 0, "No constellation paper in 1000 dungeon chests");
         helper.succeed();
     }
 

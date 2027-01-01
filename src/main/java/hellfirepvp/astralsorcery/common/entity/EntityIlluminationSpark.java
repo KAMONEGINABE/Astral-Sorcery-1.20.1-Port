@@ -1,142 +1,66 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.entity;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.Entity;
+import hellfirepvp.astralsorcery.client.effect.PowderEffects;
+import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
+import hellfirepvp.astralsorcery.common.util.block.BlockUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ThrowableProjectile;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.BlockSnapshot;
+import net.minecraftforge.event.ForgeEventFactory;
 
 import javax.annotation.Nonnull;
 
-/**
- * A floating illumination spark spawned by Illumination Powder or cave
- * illumination wand. Drifts upward slowly, emits light, and despawns
- * after a set duration. Placing a block where the spark hovers will
- * replace it with a permanent Illumination block.
- *
- * <p>No physics or collision — purely a light-emitting marker entity.</p>
- *
- * <p>1.16 → 1.20 changes:
- * DataParameter → EntityDataAccessor,
- * Entity constructor takes EntityType + Level.</p>
- */
-public class EntityIlluminationSpark extends Entity {
+/** Thrown illumination powder. Places a floating light at the block it hits. */
+public class EntityIlluminationSpark extends ThrowableProjectile {
 
-    private static final EntityDataAccessor<Integer> DATA_COLOR =
-            SynchedEntityData.defineId(EntityIlluminationSpark.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> DATA_ALPHA =
-            SynchedEntityData.defineId(EntityIlluminationSpark.class, EntityDataSerializers.FLOAT);
-
-    private int maxAge = 600; // 30 seconds default
-    private int age = 0;
-    private float driftSpeed = 0.005f;
-
-    public EntityIlluminationSpark(EntityType<?> type, Level level) {
+    public EntityIlluminationSpark(@Nonnull EntityType<? extends EntityIlluminationSpark> type, @Nonnull Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
     }
 
-    public EntityIlluminationSpark(EntityType<?> type, Level level,
-                                    double x, double y, double z, int color) {
-        this(type, level);
-        this.setPos(x, y, z);
-        this.entityData.set(DATA_COLOR, color);
-        this.entityData.set(DATA_ALPHA, 1.0f);
+    public EntityIlluminationSpark(@Nonnull Level level, @Nonnull Vec3 pos) {
+        super(EntityTypesAS.ILLUMINATION_SPARK.get(), pos.x, pos.y, pos.z, level);
+    }
+
+    /** @return true if a light was placed at the position or, if that is taken, next to it */
+    public static boolean placeLight(@Nonnull Level level, @Nonnull BlockPos clicked, @Nonnull Direction face,
+                                     @Nonnull Player player, @Nonnull ItemStack stack) {
+        BlockPos pos = BlockUtils.isReplaceable(level, clicked) ? clicked : clicked.relative(face);
+        return BlockUtils.isReplaceable(level, pos)
+                && player.mayUseItemAt(pos, face, stack)
+                && !ForgeEventFactory.onBlockPlace(player, BlockSnapshot.create(level.dimension(), level, pos), face)
+                && level.setBlockAndUpdate(pos, BlocksAS.FLARE_LIGHT.get().defaultBlockState());
     }
 
     @Override
     protected void defineSynchedData() {
-        this.entityData.define(DATA_COLOR, 0xFFFFFF);
-        this.entityData.define(DATA_ALPHA, 1.0f);
+        // Nothing to sync
     }
 
     @Override
     public void tick() {
         super.tick();
-        age++;
-
-        // Slow upward drift
-        this.setDeltaMovement(0, driftSpeed, 0);
-        this.setPos(getX(), getY() + driftSpeed, getZ());
-
-        // Fade out during last 100 ticks
-        if (age > maxAge - 100) {
-            float remaining = (float) (maxAge - age) / 100.0f;
-            this.entityData.set(DATA_ALPHA, Math.max(0, remaining));
-        }
-
-        if (age >= maxAge) {
-            this.discard();
+        if (level().isClientSide()) {
+            PowderEffects.playIlluminationSpark(this);
         }
     }
 
-    /**
-     * Sets the maximum lifetime in ticks before despawn.
-     *
-     * @param maxAge lifetime in ticks
-     */
-    public void setMaxAge(int maxAge) {
-        this.maxAge = Math.max(1, maxAge);
-    }
-
-    /**
-     * Sets the upward drift speed (blocks per tick).
-     *
-     * @param speed drift speed
-     */
-    public void setDriftSpeed(float speed) {
-        this.driftSpeed = speed;
-    }
-
-    public int getColor() {
-        return this.entityData.get(DATA_COLOR);
-    }
-
-    public float getAlpha() {
-        return this.entityData.get(DATA_ALPHA);
-    }
-
-    public int getAge() {
-        return age;
-    }
-
-    public int getMaxAge() {
-        return maxAge;
-    }
-
     @Override
-    protected void readAdditionalSaveData(@Nonnull CompoundTag tag) {
-        this.age = tag.getInt("Age");
-        this.maxAge = tag.getInt("MaxAge");
-        this.driftSpeed = tag.getFloat("DriftSpeed");
-        this.entityData.set(DATA_COLOR, tag.getInt("Color"));
-    }
-
-    @Override
-    protected void addAdditionalSaveData(@Nonnull CompoundTag tag) {
-        tag.putInt("Age", age);
-        tag.putInt("MaxAge", maxAge);
-        tag.putFloat("DriftSpeed", driftSpeed);
-        tag.putInt("Color", this.entityData.get(DATA_COLOR));
-    }
-
-    @Override
-    public boolean isAttackable() {
-        return false;
-    }
-
-    @Override
-    public boolean isPickable() {
-        return false;
+    protected void onHit(@Nonnull HitResult result) {
+        if (level().isClientSide()) {
+            return;
+        }
+        if (result instanceof BlockHitResult hit && getOwner() instanceof Player player) {
+            placeLight(level(), hit.getBlockPos(), hit.getDirection(), player, ItemStack.EMPTY);
+        }
+        discard();
     }
 }

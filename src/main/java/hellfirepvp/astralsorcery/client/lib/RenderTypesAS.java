@@ -156,6 +156,23 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
 
+    /** Like the generic particle, but it can also be darker than what is behind it. */
+    public static final RenderType EFFECT_FX_DARK_PARTICLE = createType(
+            "effect_fx_dark_particle",
+            DefaultVertexFormat.POSITION_COLOR_TEX,
+            VertexFormat.Mode.QUADS,
+            256,
+            false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR_TEX)
+                    .setTextureState(new RenderStateShard.TextureStateShard(
+                            TEX_PARTICLE_SMALL, false, false))
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false));
+
     /** Same as the generic particle, but visible through everything. */
     public static final RenderType EFFECT_FX_GENERIC_PARTICLE_SEE_THROUGH = createType(
             "effect_fx_generic_particle_see_through",
