@@ -3,6 +3,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.screen;
 
+import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRefractionTable;
@@ -48,7 +49,7 @@ public final class ClientScreenHandler {
      * Called when the player opens the perk allocation UI.
      */
     public static void openPerkTreeScreen() {
-        Minecraft.getInstance().setScreen(new ScreenPerkTree());
+        Minecraft.getInstance().setScreen(new ScreenJournalPerkTree());
     }
 
     /**

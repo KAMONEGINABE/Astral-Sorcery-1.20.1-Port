@@ -50,7 +50,6 @@ import hellfirepvp.astralsorcery.common.item.useeffect.ItemShiftingStarArmara;
 import hellfirepvp.astralsorcery.common.item.useeffect.ItemShiftingStarDiscidia;
 import hellfirepvp.astralsorcery.common.item.useeffect.ItemShiftingStarEvorsio;
 import hellfirepvp.astralsorcery.common.item.useeffect.ItemShiftingStarVicio;
-import hellfirepvp.astralsorcery.common.item.useeffect.ItemShiftingStone;
 import hellfirepvp.astralsorcery.common.item.wand.ItemArchitectWand;
 import hellfirepvp.astralsorcery.common.item.wand.ItemBlinkWand;
 import hellfirepvp.astralsorcery.common.item.wand.ItemExchangeWand;
@@ -170,8 +169,6 @@ public class ItemsAS {
             ITEMS.register("linking_tool", ItemLinkingTool::new);
     public static final RegistryObject<ItemHandTelescope> HAND_TELESCOPE =
             ITEMS.register("hand_telescope", ItemHandTelescope::new);
-    public static final RegistryObject<ItemShiftingStone> SHIFTING_STONE =
-            ITEMS.register("shifting_stone", ItemShiftingStone::new);
 
     // ---- Constellation Mantles ----
     /** Not attuned yet, without any effect. */

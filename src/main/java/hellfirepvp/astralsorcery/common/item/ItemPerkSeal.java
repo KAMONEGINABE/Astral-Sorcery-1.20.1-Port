@@ -1,6 +1,12 @@
 package hellfirepvp.astralsorcery.common.item;
 
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+import javax.annotation.Nonnull;
 
 /**
  * Perk Seal — consumable item that temporarily disables an allocated perk
@@ -14,5 +20,16 @@ public class ItemPerkSeal extends ItemAS {
 
     public ItemPerkSeal() {
         super(defaultProperties().stacksTo(16));
+    }
+
+    public static int getPlayerSealCount(@Nonnull Player player) {
+        return ItemUtils.findItemsInPlayerInventory(player, new ItemStack(ItemsAS.PERK_SEAL.get()), false).stream()
+                .mapToInt(ItemStack::getCount).sum();
+    }
+
+    /** Takes one seal from the player. */
+    public static boolean useSeal(@Nonnull Player player, boolean simulate) {
+        ItemStack seal = new ItemStack(ItemsAS.PERK_SEAL.get());
+        return ItemUtils.consumeFromPlayerInventory(player, seal, seal, simulate);
     }
 }

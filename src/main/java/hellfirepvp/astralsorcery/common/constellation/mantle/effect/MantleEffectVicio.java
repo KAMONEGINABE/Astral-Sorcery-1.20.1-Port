@@ -7,20 +7,17 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.constellation.mantle.effect;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.PlayerAffectionFlags;
 import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
-import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
+import hellfirepvp.astralsorcery.common.constellation.effect.CEffectVicio;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.event.helper.EventHelperTemporaryFlight;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
-import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
-import hellfirepvp.astralsorcery.common.perk.PerkTree;
+import hellfirepvp.astralsorcery.common.perk.node.key.KeyMantleFlight;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import hellfirepvp.astralsorcery.common.auxiliary.PlayerAffectionFlags;
-import hellfirepvp.astralsorcery.common.constellation.effect.CEffectVicio;
-import hellfirepvp.astralsorcery.common.event.helper.EventHelperTemporaryFlight;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.LogicalSide;
 
@@ -41,9 +38,9 @@ public class MantleEffectVicio extends MantleEffect {
     }
 
     private static boolean hasMantleFlightPerk(@Nonnull Player player) {
-        AbstractPerk perk = PerkTree.getPerk(AstralSorcery.key("key_mantle_flight"));
-        PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-        return perk != null && progress != null && progress.hasPerkAllocated(perk);
+        LogicalSide side = player.level().isClientSide() ? LogicalSide.CLIENT : LogicalSide.SERVER;
+        return ResearchHelper.getProgress(player, side).getPerkData()
+                .hasPerkEffect(perk -> perk instanceof KeyMantleFlight);
     }
 
     /** The mantle is an elytra, unless a perk has it grant real flight. */

@@ -6,9 +6,8 @@ package hellfirepvp.astralsorcery.client.render.overlay;
 import com.mojang.blaze3d.systems.RenderSystem;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.item.base.PerkExperienceRevealer;
-import hellfirepvp.astralsorcery.common.perk.PerkLevelManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -18,6 +17,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
+import net.minecraftforge.fml.LogicalSide;
 
 /**
  * Renders a vertical perk experience bar on the left edge of the screen.
@@ -92,12 +92,12 @@ public class OverlayPerkExperience implements IGuiOverlay {
                         float partialTick, int screenWidth, int screenHeight) {
         if (visibilityReveal <= 0f) return;
 
-        PlayerProgress progress = PlayerProgressManager.getClientProgress();
-        if (progress.getAttunedConstellation() == null) return;
+        PlayerProgress progress = ResearchHelper.getClientProgress();
+        Player player = Minecraft.getInstance().player;
+        if (player == null || !progress.isAttuned()) return;
 
-        long perkExp  = progress.getPerkExp();
-        float perc    = PerkLevelManager.getLevelProgress(perkExp);
-        int   level   = PerkLevelManager.getLevelFromExp(perkExp);
+        float perc    = progress.getPerkData().getPercentToNextLevel(player, LogicalSide.CLIENT);
+        int   level   = progress.getPerkData().getPerkLevel(player, LogicalSide.CLIENT);
         int   barHeight = (int) (BAR_HEIGHT * perc);
 
         RenderSystem.enableBlend();

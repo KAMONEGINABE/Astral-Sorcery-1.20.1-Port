@@ -1,5 +1,15 @@
 package hellfirepvp.astralsorcery.common.item.tool;
 
+import net.minecraftforge.fml.LogicalSide;
+import java.util.Collections;
+import java.util.Collection;
+import java.util.UUID;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
+import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
+import hellfirepvp.astralsorcery.common.perk.modifier.DynamicAttributeModifier;
+import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
+import hellfirepvp.astralsorcery.common.util.object.CacheReference;
+import hellfirepvp.astralsorcery.common.perk.source.provider.equipment.EquipmentAttributeModifierProvider;
 import hellfirepvp.astralsorcery.common.lib.TagsAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktOreScan;
@@ -20,7 +30,12 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /** Shows the ores around the player or the clicked block. */
-public class ItemInfusedCrystalPickaxe extends ItemCrystalPickaxe {
+public class ItemInfusedCrystalPickaxe extends ItemCrystalPickaxe implements EquipmentAttributeModifierProvider {
+
+    private static final CacheReference<PerkAttributeModifier> MODIFIER = new CacheReference<>(() ->
+            new DynamicAttributeModifier(UUID.fromString("ecf80c60-3da6-4952-90d0-5db5429ea44a"),
+                    PerkAttributeTypesAS.ATTR_TYPE_MINING_SIZE, ModifierType.ADDITION, 1F));
+
 
     private static final int SCAN_RADIUS = 16;
     private static final int COOLDOWN_TICKS = 120;
@@ -50,5 +65,11 @@ public class ItemInfusedCrystalPickaxe extends ItemCrystalPickaxe {
                 SCAN_RADIUS, BlockPredicates.isInTag(TagsAS.Blocks.ORES))), serverPlayer);
         player.getCooldowns().addCooldown(this, COOLDOWN_TICKS);
         return true;
+    }
+
+    @Override
+    public Collection<PerkAttributeModifier> getModifiers(ItemStack stack, Player player, LogicalSide side,
+                                                          boolean ignoreRequirements) {
+        return Collections.singletonList(MODIFIER.get());
     }
 }

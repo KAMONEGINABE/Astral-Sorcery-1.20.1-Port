@@ -3,6 +3,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.event;
 
+import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
 import hellfirepvp.astralsorcery.common.auxiliary.BlockBreakHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.PlayerAffectionFlags;
 import hellfirepvp.astralsorcery.common.auxiliary.TransmutationHelper;
@@ -49,6 +50,14 @@ public class EventHandlerServerTick {
         }
     }
 
+    /** The handlers only know the own player on clients. */
+    @SubscribeEvent
+    public void onPlayerTick(@Nonnull TickEvent.PlayerTickEvent event) {
+        if (event.side.isServer() || event.player.isLocalPlayer()) {
+            SERVER_TICK_MANAGER.tick(event);
+        }
+    }
+
     @SubscribeEvent
     public void onPlayerLogout(@Nonnull PlayerEvent.PlayerLoggedOutEvent event) {
         LinkHandler.clearSession(event.getEntity().getUUID());
@@ -64,5 +73,6 @@ public class EventHandlerServerTick {
         EventHelperTemporaryFlight.clearServer();
         EventHelperSpawnDeny.clearServer();
         PlayerAffectionFlags.clearServer();
+        ServerScheduler.INSTANCE.clear();
     }
 }

@@ -7,21 +7,33 @@ import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffectRegistry;
+import hellfirepvp.astralsorcery.common.constellation.mantle.effect.MantleEffectVicio;
+import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
+import hellfirepvp.astralsorcery.common.perk.modifier.DynamicAttributeModifier;
+import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
+import hellfirepvp.astralsorcery.common.perk.source.provider.equipment.EquipmentAttributeModifierProvider;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
+import hellfirepvp.astralsorcery.common.util.object.CacheReference;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.sounds.SoundEvent;
-import hellfirepvp.astralsorcery.common.lib.ItemsAS;
-import hellfirepvp.astralsorcery.common.constellation.mantle.effect.MantleEffectVicio;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.UUID;
 
 /**
  * Armor for the chest that has the effect of the constellation it's attuned to.
@@ -29,7 +41,12 @@ import javax.annotation.Nullable;
  * <p>An unattuned mantle is crafted first, and then attuned to a constellation
  * at an altar focused on it.</p>
  */
-public class ItemMantle extends ArmorItem {
+public class ItemMantle extends ArmorItem implements EquipmentAttributeModifierProvider {
+
+    private static final CacheReference<PerkAttributeModifier> MODIFIER = new CacheReference<>(() ->
+            new DynamicAttributeModifier(UUID.fromString("aae54b9d-e1c8-4e74-8ac6-efa06093bd1a"),
+                    PerkAttributeTypesAS.ATTR_TYPE_MINING_SIZE, ModifierType.ADDITION, 2F));
+
 
     @Nullable
     private final ResourceLocation constellation;
@@ -155,5 +172,12 @@ public class ItemMantle extends ArmorItem {
         public float getKnockbackResistance() {
             return 0F;
         }
+    }
+
+    @Override
+    public Collection<PerkAttributeModifier> getModifiers(ItemStack stack, Player player, LogicalSide side,
+                                                          boolean ignoreRequirements) {
+        return !ConstellationsAS.EVORSIO.getRegistryName().equals(constellation) ? Collections.emptyList()
+                : Collections.singletonList(MODIFIER.get());
     }
 }

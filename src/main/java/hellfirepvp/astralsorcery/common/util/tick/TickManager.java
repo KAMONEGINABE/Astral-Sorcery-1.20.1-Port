@@ -68,7 +68,7 @@ public class TickManager {
         if (event instanceof TickEvent.LevelTickEvent levelTick) {
             return new Object[]{ levelTick.level };
         } else if (event instanceof TickEvent.PlayerTickEvent playerTick) {
-            return new Object[]{ playerTick.player };
+            return new Object[]{ playerTick.player, playerTick.side };
         } else if (event instanceof TickEvent.RenderTickEvent renderTick) {
             return new Object[]{ renderTick.renderTickTime };
         }

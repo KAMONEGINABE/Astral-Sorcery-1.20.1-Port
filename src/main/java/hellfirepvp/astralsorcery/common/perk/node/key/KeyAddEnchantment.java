@@ -1,101 +1,135 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.node.key;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
+import com.google.common.collect.Lists;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.enchantment.dynamic.DynamicEnchantment;
 import hellfirepvp.astralsorcery.common.enchantment.dynamic.DynamicEnchantmentType;
 import hellfirepvp.astralsorcery.common.event.DynamicEnchantmentEvent;
 import hellfirepvp.astralsorcery.common.perk.node.KeyPerk;
+import hellfirepvp.astralsorcery.common.util.data.CollectionUtils;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import javax.annotation.Nonnull;
-import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Key perk that grants dynamic enchantment bonuses when allocated.
- * Enchantments can be registered by ResourceLocation (resolved lazily at
- * first event fire, when the Forge registry is fully populated) or directly
- * by Enchantment reference.
- *
- * EventHandlerPerkEffects dispatches applyEnchantments() on every
- * DynamicEnchantmentEvent.Add fired while this perk is allocated.
- */
-public class KeyAddEnchantment extends KeyPerk {
+public class KeyAddEnchantment
+extends KeyPerk {
+    private final List<DynamicEnchantment> enchantments = Lists.newArrayList();
 
-    // Pending keys to resolve on first use
-    private final List<ResourceLocation> pendingKeys = new ArrayList<>();
-    private final List<Integer> pendingLevels = new ArrayList<>();
-    private final List<DynamicEnchantment> enchantments = new ArrayList<>();
-    private boolean resolved = false;
-
-    public KeyAddEnchantment(int x, int y) {
-        super(AstralSorcery.key("key_add_enchantment"), x, y);
+    public KeyAddEnchantment(ResourceLocation name, float x, float y) {
+        super(name, x, y);
     }
 
-    public KeyAddEnchantment(@Nonnull ResourceLocation key, int x, int y) {
-        super(key, x, y);
+    @Override
+    public void attachListeners(LogicalSide side, IEventBus bus) {
+        super.attachListeners(side, bus);
+        if (side.isServer()) {
+            bus.addListener(this::onEnchantmentAddServer);
+        } else {
+            bus.addListener(this::onEnchantmentAddClient);
+        }
     }
 
-    /** Register an enchantment by registry key — resolved lazily on first use. */
-    @Nonnull
-    public KeyAddEnchantment addEnchantment(@Nonnull ResourceLocation enchantmentKey, int level) {
-        pendingKeys.add(enchantmentKey);
-        pendingLevels.add(level);
-        resolved = false;
+    public KeyAddEnchantment addEnchantment(Enchantment ench, int level) {
+        return addEnchantment(DynamicEnchantmentType.ADD_TO_SPECIFIC, ench, level);
+    }
+
+    public KeyAddEnchantment addEnchantment(DynamicEnchantmentType type, Enchantment ench, int level) {
+        this.enchantments.add(new DynamicEnchantment(type, ench, level));
         return this;
     }
 
-    @Nonnull
-    public KeyAddEnchantment addEnchantment(@Nonnull Enchantment ench, int level) {
-        enchantments.add(new DynamicEnchantment(DynamicEnchantmentType.ADD_TO_SPECIFIC, ench, level));
-        return this;
-    }
-
-    @Nonnull
     public KeyAddEnchantment addAllEnchantmentIncrease(int level) {
-        enchantments.add(new DynamicEnchantment(DynamicEnchantmentType.ADD_TO_EXISTING_ALL, level));
+        this.enchantments.add(new DynamicEnchantment(DynamicEnchantmentType.ADD_TO_EXISTING_ALL, level));
         return this;
     }
 
-    private void resolveIfNeeded() {
-        if (resolved) return;
-        resolved = true;
-        for (int i = 0; i < pendingKeys.size(); i++) {
-            Enchantment ench = ForgeRegistries.ENCHANTMENTS.getValue(pendingKeys.get(i));
-            if (ench != null) {
-                enchantments.add(new DynamicEnchantment(DynamicEnchantmentType.ADD_TO_SPECIFIC, ench, pendingLevels.get(i)));
+    private void onEnchantmentAddClient(DynamicEnchantmentEvent.Add event) {
+        Player player = event.getResolvedPlayer();
+        LogicalSide side = getSide(player);
+        if (side.isClient()) {
+            addEnchantments(player, side, event);
+        }
+    }
+
+    private void onEnchantmentAddServer(DynamicEnchantmentEvent.Add event) {
+        Player player = event.getResolvedPlayer();
+        LogicalSide side = getSide(player);
+        if (side.isServer()) {
+            addEnchantments(player, side, event);
+        }
+    }
+
+    private void addEnchantments(Player player, LogicalSide side, DynamicEnchantmentEvent.Add event) {
+        PlayerProgress prog = ResearchHelper.getProgress(player, side);
+        if (prog.getPerkData().hasPerkEffect(this)) {
+            List<DynamicEnchantment> listedEnchantments = event.getEnchantmentsToApply();
+            for (DynamicEnchantment ench : this.enchantments) {
+                DynamicEnchantment added = CollectionUtils.iterativeSearch(listedEnchantments, e -> (e.getEnchantment() == null ? ench.getEnchantment() == null : e.getEnchantment().equals(ench.getEnchantment())) && e.getType().equals(ench.getType()));
+                if (added != null) {
+                    added.setLevelAddition(added.getLevelAddition() + ench.getLevelAddition());
+                    continue;
+                }
+                listedEnchantments.add(ench.copy());
             }
         }
-        pendingKeys.clear();
-        pendingLevels.clear();
     }
 
-    public void applyEnchantments(@Nonnull DynamicEnchantmentEvent.Add event) {
-        resolveIfNeeded();
-        if (enchantments.isEmpty()) return;
-
-        Player player = event.getResolvedPlayer();
-        PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-        if (progress == null || !progress.hasPerkAllocated(this)) return;
-
-        List<DynamicEnchantment> toApply = event.getEnchantmentsToApply();
-        for (DynamicEnchantment ench : enchantments) {
-            DynamicEnchantment existing = toApply.stream()
-                    .filter(e -> e.getType() == ench.getType() && e.getEnchantment() == ench.getEnchantment())
-                    .findFirst().orElse(null);
-            if (existing != null) {
-                existing.setLevelAddition(existing.getLevelAddition() + ench.getLevelAddition());
-            } else {
-                toApply.add(ench.copy());
+    @Override
+    public void deserializeData(JsonObject perkData) {
+        super.deserializeData(perkData);
+        this.enchantments.clear();
+        if (perkData.has("enchantments")) {
+            JsonArray array = GsonHelper.getAsJsonArray(perkData, "enchantments");
+            for (int i = 0; i < array.size(); ++i) {
+                DynamicEnchantmentType type;
+                JsonObject serializedEnchantment = GsonHelper.convertToJsonObject((JsonElement)array.get(i), (String)"enchantments[%s]");
+                String typeKey = GsonHelper.getAsString(serializedEnchantment, "type");
+                try {
+                    type = DynamicEnchantmentType.valueOf(typeKey);
+                }
+                catch (Exception exc) {
+                    throw new IllegalArgumentException("Unknown dynamic enchantment type: " + typeKey);
+                }
+                int level = GsonHelper.getAsInt(serializedEnchantment, "level");
+                if (type.isEnchantmentSpecific()) {
+                    String enchantmentKey = GsonHelper.getAsString(serializedEnchantment, "enchantment");
+                    Enchantment ench = (Enchantment)ForgeRegistries.ENCHANTMENTS.getValue(new ResourceLocation(enchantmentKey));
+                    if (ench == null) {
+                        throw new IllegalArgumentException("Unknown Enchantment: " + enchantmentKey);
+                    }
+                    addEnchantment(type, ench, level);
+                    continue;
+                }
+                addAllEnchantmentIncrease(level);
             }
+        }
+    }
+
+    @Override
+    public void serializeData(JsonObject perkData) {
+        super.serializeData(perkData);
+        if (!this.enchantments.isEmpty()) {
+            JsonArray array = new JsonArray();
+            for (DynamicEnchantment enchantment : this.enchantments) {
+                JsonObject serializedEnchantment = new JsonObject();
+                serializedEnchantment.addProperty("type", enchantment.getType().name());
+                if (enchantment.getEnchantment() != null) {
+                    serializedEnchantment.addProperty("enchantment", String.valueOf(ForgeRegistries.ENCHANTMENTS.getKey(enchantment.getEnchantment())));
+                }
+                serializedEnchantment.addProperty("level", (Number)enchantment.getLevelAddition());
+                array.add((JsonElement)serializedEnchantment);
+            }
+            perkData.add("enchantments", (JsonElement)array);
         }
     }
 }

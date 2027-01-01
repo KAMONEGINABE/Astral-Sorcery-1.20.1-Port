@@ -3,20 +3,21 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.network;
 
+import hellfirepvp.astralsorcery.common.auxiliary.TimeStopZone;
 import hellfirepvp.astralsorcery.common.network.play.client.PktGatewayTeleport;
-import hellfirepvp.astralsorcery.common.network.play.client.PktPerkAllocate;
-import hellfirepvp.astralsorcery.common.network.play.client.PktPerkDeallocate;
+import hellfirepvp.astralsorcery.common.network.play.client.PktPerkGemModification;
+import hellfirepvp.astralsorcery.common.network.play.client.PktRequestPerkSealAction;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
+import hellfirepvp.astralsorcery.common.network.play.client.PktUnlockPerk;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
+import hellfirepvp.astralsorcery.common.network.play.server.PktLightning;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConstellation;
-import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkData;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightCharge;
-import hellfirepvp.astralsorcery.common.network.play.server.PktLightning;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightNetwork;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncTimeStopZones;
-import hellfirepvp.astralsorcery.common.auxiliary.TimeStopZone;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -25,9 +26,8 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -121,66 +121,6 @@ class PacketRoundtripTest {
                     "Event type " + type + " failed roundtrip");
             buf.release();
         }
-    }
-
-    // ========================================================================
-    // PktSyncPerkData roundtrip
-    // ========================================================================
-
-    @Test
-    void testPktSyncPerkDataRoundtrip() {
-        Set<ResourceLocation> perks = new HashSet<>();
-        perks.add(new ResourceLocation("astralsorcery", "perk.root.aevitas"));
-        perks.add(new ResourceLocation("astralsorcery", "perk.key.armor_1"));
-        perks.add(new ResourceLocation("astralsorcery", "perk.major.damage_2"));
-
-        PktSyncPerkData original = new PktSyncPerkData(perks, 154200L, 7);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktSyncPerkData.encode(original, buf);
-        PktSyncPerkData decoded = PktSyncPerkData.decode(buf);
-
-        assertEquals(perks, decoded.getAllocatedPerks());
-        assertEquals(154200L, decoded.getPerkExp());
-        assertEquals(7, decoded.getAvailablePoints());
-
-        buf.release();
-    }
-
-    @Test
-    void testPktSyncPerkDataEmpty() {
-        PktSyncPerkData original = new PktSyncPerkData(Set.of(), 0L, 0);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktSyncPerkData.encode(original, buf);
-        PktSyncPerkData decoded = PktSyncPerkData.decode(buf);
-
-        assertTrue(decoded.getAllocatedPerks().isEmpty());
-        assertEquals(0L, decoded.getPerkExp());
-        assertEquals(0, decoded.getAvailablePoints());
-
-        buf.release();
-    }
-
-    @Test
-    void testPktSyncPerkDataLargeSet() {
-        Set<ResourceLocation> perks = new HashSet<>();
-        for (int i = 0; i < 50; i++) {
-            perks.add(new ResourceLocation("astralsorcery", "perk.node_" + i));
-        }
-
-        PktSyncPerkData original = new PktSyncPerkData(perks, Long.MAX_VALUE - 1, 41);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktSyncPerkData.encode(original, buf);
-        PktSyncPerkData decoded = PktSyncPerkData.decode(buf);
-
-        assertEquals(50, decoded.getAllocatedPerks().size());
-        assertEquals(Long.MAX_VALUE - 1, decoded.getPerkExp());
-        assertEquals(41, decoded.getAvailablePoints());
-        assertTrue(decoded.getAllocatedPerks().containsAll(perks));
-
-        buf.release();
     }
 
     // ========================================================================
@@ -286,71 +226,6 @@ class PacketRoundtripTest {
         assertFalse(decoded.isCharging());
 
         buf.release();
-    }
-
-    // ========================================================================
-    // PktPerkAllocate roundtrip (Client -> Server)
-    // ========================================================================
-
-    @Test
-    void testPktPerkAllocateRoundtrip() {
-        ResourceLocation perkKey = new ResourceLocation("astralsorcery", "perk.root.discidia");
-        PktPerkAllocate original = new PktPerkAllocate(perkKey);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktPerkAllocate.encode(original, buf);
-        PktPerkAllocate decoded = PktPerkAllocate.decode(buf);
-
-        // Access field via decode result — the key should match
-        FriendlyByteBuf verifyBuf = new FriendlyByteBuf(Unpooled.buffer());
-        PktPerkAllocate.encode(decoded, verifyBuf);
-        // Re-decode to compare
-        PktPerkAllocate reDecoded = PktPerkAllocate.decode(verifyBuf);
-
-        FriendlyByteBuf finalBuf = new FriendlyByteBuf(Unpooled.buffer());
-        PktPerkAllocate.encode(original, finalBuf);
-        FriendlyByteBuf finalBuf2 = new FriendlyByteBuf(Unpooled.buffer());
-        PktPerkAllocate.encode(reDecoded, finalBuf2);
-
-        // Byte-level comparison of serialized forms
-        assertEquals(finalBuf.readableBytes(), finalBuf2.readableBytes());
-        while (finalBuf.isReadable()) {
-            assertEquals(finalBuf.readByte(), finalBuf2.readByte());
-        }
-
-        finalBuf.release();
-        finalBuf2.release();
-        buf.release();
-        verifyBuf.release();
-    }
-
-    // ========================================================================
-    // PktPerkDeallocate roundtrip (Client -> Server)
-    // ========================================================================
-
-    @Test
-    void testPktPerkDeallocateRoundtrip() {
-        ResourceLocation perkKey = new ResourceLocation("astralsorcery", "perk.major.health_3");
-        PktPerkDeallocate original = new PktPerkDeallocate(perkKey);
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktPerkDeallocate.encode(original, buf);
-        PktPerkDeallocate decoded = PktPerkDeallocate.decode(buf);
-
-        // Roundtrip byte-level verification
-        FriendlyByteBuf buf1 = new FriendlyByteBuf(Unpooled.buffer());
-        FriendlyByteBuf buf2 = new FriendlyByteBuf(Unpooled.buffer());
-        PktPerkDeallocate.encode(original, buf1);
-        PktPerkDeallocate.encode(decoded, buf2);
-
-        assertEquals(buf1.readableBytes(), buf2.readableBytes());
-        while (buf1.isReadable()) {
-            assertEquals(buf1.readByte(), buf2.readByte());
-        }
-
-        buf.release();
-        buf1.release();
-        buf2.release();
     }
 
     // ========================================================================
@@ -580,5 +455,29 @@ class PacketRoundtripTest {
         }
         assertEquals(0, buf.readableBytes());
         buf.release();
+    }
+
+    @Test
+    void perkPacketsKeepWhatThePlayerChose() {
+        ResourceLocation perk = new ResourceLocation("astralsorcery", "core_luck_1");
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+
+        PktUnlockPerk.encode(new PktUnlockPerk(perk), buf);
+        assertRewritten(buf, copy -> PktUnlockPerk.encode(PktUnlockPerk.decode(copy), copy));
+        PktRequestPerkSealAction.encode(new PktRequestPerkSealAction(perk, true), buf);
+        assertRewritten(buf, copy -> PktRequestPerkSealAction.encode(PktRequestPerkSealAction.decode(copy), copy));
+        PktPerkGemModification.encode(PktPerkGemModification.insertItem(perk, 7), buf);
+        assertRewritten(buf, copy -> PktPerkGemModification.encode(PktPerkGemModification.decode(copy), copy));
+        PktPerkGemModification.encode(PktPerkGemModification.dropItem(perk), buf);
+        assertRewritten(buf, copy -> PktPerkGemModification.encode(PktPerkGemModification.decode(copy), copy));
+        buf.release();
+    }
+
+    /** Lets the action read a packet and write it again, and compares both. */
+    private static void assertRewritten(FriendlyByteBuf buf, Consumer<FriendlyByteBuf> readAndWrite) {
+        byte[] expected = ByteBufUtil.getBytes(buf);
+        readAndWrite.accept(buf);
+        assertArrayEquals(expected, ByteBufUtil.getBytes(buf));
+        buf.clear();
     }
 }

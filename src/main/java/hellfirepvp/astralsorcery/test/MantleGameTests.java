@@ -1,5 +1,8 @@
 package hellfirepvp.astralsorcery.test;
 
+import net.minecraftforge.event.TickEvent;
+import hellfirepvp.astralsorcery.common.perk.source.ModifierManager;
+import hellfirepvp.astralsorcery.common.perk.node.key.KeyMantleFlight;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.auxiliary.TimeStopController;
 import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
@@ -138,7 +141,7 @@ public class MantleGameTests {
             ItemStack mantle = player.getItemBySlot(EquipmentSlot.CHEST);
             player.doTick();
             helper.assertTrue(mantle.canElytraFly(player) && !player.getAbilities().mayfly, "Must be an elytra");
-            PlayerProgressHelper.getProgressOrThrow(player).allocatePerk(AstralSorcery.key("key_mantle_flight"));
+            PerkGameTests.allocate(player, KeyMantleFlight.class);
             player.doTick();
             helper.assertTrue(!mantle.canElytraFly(player) && player.getAbilities().mayfly, "Must be able to fly");
         });
@@ -226,6 +229,7 @@ public class MantleGameTests {
             player.setYRot(0);
             player.setXRot(0);
             player.setOldPosAndRot();
+            ModifierManager.INSTANCE.tick(TickEvent.Type.PLAYER, player, LogicalSide.SERVER);
             player.gameMode.destroyBlock(helper.absolutePos(wall.above()));
         });
         long mined = IntStream.rangeClosed(-4, 4).mapToLong(x -> IntStream.rangeClosed(-1, 5)

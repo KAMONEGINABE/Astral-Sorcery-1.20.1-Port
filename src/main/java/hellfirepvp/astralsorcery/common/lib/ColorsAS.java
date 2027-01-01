@@ -64,9 +64,16 @@ public class ColorsAS {
     public static final Color EFFECT_BLUE_DARK = new Color(0x005ABE);
 
     // Mob effect colors
-    public static final Color EFFECT_BLEED        = new Color(0xAA0000);
-    public static final Color EFFECT_CHEAT_DEATH  = new Color(0xFFDD88);
-    public static final Color EFFECT_DROP_MODIFIER = new Color(0x00AA66);
+    public static final Color EFFECT_BLEED        = new Color(0x751200);
+    public static final Color EFFECT_CHEAT_DEATH  = new Color(0xFF5711);
+    public static final Color EFFECT_DROP_MODIFIER = new Color(0xFFD114);
+
+    public static final Color PERK_CONNECTION_UNALLOCATED = new Color(0xBBBBFF);
+    public static final Color PERK_CONNECTION_ALLOCATED   = new Color(0xEEEE00);
+    public static final Color PERK_CONNECTION_UNLOCKABLE  = new Color(0x0071FF);
+    public static final Color PERK_UNALLOCATED            = new Color(0x3333FF);
+    public static final Color PERK_ALLOCATED              = new Color(0xEEEE00);
+    public static final Color PERK_UNLOCKABLE             = new Color(0xC920DD);
 
     public static final Color STARLIGHT = new Color(0xAADDFF);
 

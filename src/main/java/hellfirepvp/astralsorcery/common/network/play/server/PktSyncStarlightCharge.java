@@ -3,6 +3,9 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.network.play.server;
 
+import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.client.Minecraft;
 import hellfirepvp.astralsorcery.client.ClientStarlightCache;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
@@ -52,6 +55,10 @@ public class PktSyncStarlightCharge {
 
     @OnlyIn(Dist.CLIENT)
     private static void handleClient(@Nonnull PktSyncStarlightCharge pkt) {
+        Player player = Minecraft.getInstance().player;
+        if (player != null) {
+            AlignmentChargeHandler.INSTANCE.receiveCharge(player, pkt.chargeLevel, pkt.maxCharge);
+        }
         ClientStarlightCache.update(pkt.chargeLevel, pkt.maxCharge, pkt.isCharging);
     }
 

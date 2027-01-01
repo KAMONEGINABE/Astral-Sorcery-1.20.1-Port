@@ -1,20 +1,77 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.node.key;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.data.config.base.ConfigEntry;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
 import hellfirepvp.astralsorcery.common.perk.node.KeyPerk;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.LogicalSide;
 
-/**
- * Key perk that applies Poison I for 3 seconds on targets hit by the player.
- * Logic in EventHandlerPerkEffects (LivingHurtEvent).
- */
-public class KeyDamageEffects extends KeyPerk {
+public class KeyDamageEffects
+extends KeyPerk {
+    private static final float defaultApplicationChance = 0.08f;
+    public static final Config CONFIG = new Config("key.damage_effects");
 
-    public static final int POISON_DURATION = 60;
+    public KeyDamageEffects(ResourceLocation name, float x, float y) {
+        super(name, x, y);
+    }
 
-    public KeyDamageEffects(int x, int y) {
-        super(AstralSorcery.key("key_damage_effects"), x, y);
+    @Override
+    public void attachListeners(LogicalSide side, IEventBus bus) {
+        super.attachListeners(side, bus);
+        bus.addListener(EventPriority.LOWEST, this::onDamageResult);
+    }
+
+    private void onDamageResult(LivingDamageEvent event) {
+        LogicalSide side;
+        Player player;
+        PlayerProgress prog;
+        DamageSource source = event.getSource();
+        if (source.getEntity() != null && source.getEntity() instanceof Player && (prog = ResearchHelper.getProgress(player = (Player) source.getEntity(), side = getSide(player))).getPerkData().hasPerkEffect(this)) {
+            LivingEntity attacked = event.getEntity();
+            float chance = PerkAttributeHelper.getOrCreateMap(player, side).modifyValue(player, prog, PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EFFECT, CONFIG.applicationChance.get().floatValue());
+            if (rand.nextFloat() < chance) {
+                switch (rand.nextInt(3)) {
+                    case 0: {
+                        attacked.addEffect(new MobEffectInstance(MobEffects.WITHER, 200, 1, false, false, true));
+                        break;
+                    }
+                    case 1: {
+                        attacked.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 1, false, false, true));
+                        break;
+                    }
+                    default: {
+                        attacked.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 1, false, false, true));
+                        attacked.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 1, false, false, true));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    public static class Config
+    extends ConfigEntry {
+        private ForgeConfigSpec.DoubleValue applicationChance;
+
+        private Config(String section) {
+            super(section);
+        }
+
+        @Override
+        public void createEntries(ForgeConfigSpec.Builder cfgBuilder) {
+            this.applicationChance = cfgBuilder.comment("Defines the chance per hit to apply additional effects.").defineInRange("applicationChance", (double)0.08f, (double)0.01f, (double)0.2f);
+        }
     }
 }

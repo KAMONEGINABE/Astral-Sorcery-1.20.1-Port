@@ -1,82 +1,82 @@
 package hellfirepvp.astralsorcery.common.perk;
 
-import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
+import com.google.common.collect.Lists;
+import hellfirepvp.astralsorcery.common.perk.modifier.DynamicAttributeModifier;
 import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
+import hellfirepvp.astralsorcery.common.perk.source.AttributeModifierProvider;
+import hellfirepvp.astralsorcery.common.perk.source.provider.equipment.EquipmentAttributeModifierProvider;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
-import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-
-import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.LogicalSide;
 
-/**
- * Utility for reading and writing item-level dynamic perk attribute modifiers.
- * These are attribute bonuses engraved onto items via the telescope/engraving system.
- *
- * <p>Modifiers are stored in the mod's persistent data sub-tag under
- * {@link #KEY_MODIFIERS} as a list of compound tags, each serialized by
- * {@link PerkAttributeModifier#writeToNBT()}.</p>
- *
- * <p>getDynamicModifiers requires AttributeModifierProvider / EquipmentAttributeModifierProvider
- * interfaces not present in the port and remains unimplemented. addModifierTooltip uses
- * getStaticModifiers only and is implemented.</p>
- *
- * <p>1.16 → 1.20: DynamicAttributeModifier consolidated into PerkAttributeModifier;
- * CompoundNBT/ListNBT → CompoundTag/ListTag; Constants.NBT.TAG_COMPOUND → Tag.TAG_COMPOUND.</p>
- */
-public final class DynamicModifierHelper {
-
+public class DynamicModifierHelper {
     public static final String KEY_MODIFIERS = "attribute_modifiers";
 
-    private DynamicModifierHelper() {}
+    public static void addModifier(ItemStack stack, UUID uuid, PerkAttributeType type, ModifierType mode, float value) {
+        DynamicModifierHelper.addModifier(stack, new DynamicAttributeModifier(uuid, type, mode, value));
+    }
 
-    /**
-     * Appends a modifier to the stack's persistent NBT data.
-     */
-    public static void addModifier(@Nonnull ItemStack stack, @Nonnull UUID id,
-                                   @Nonnull PerkAttributeType type,
-                                   @Nonnull ModifierType modifierType, float value) {
-        PerkAttributeModifier modifier = new PerkAttributeModifier(id, type.getKey(), modifierType, value);
-        CompoundTag data = NBTHelper.getPersistentData(stack);
-        ListTag list = data.getList(KEY_MODIFIERS, Tag.TAG_COMPOUND);
-        list.add(modifier.writeToNBT());
-        data.put(KEY_MODIFIERS, list);
+    public static void addModifier(ItemStack stack, DynamicAttributeModifier modifier) {
+        DynamicModifierHelper.addModifiers(stack, Collections.singletonList(modifier));
+    }
+
+    public static void addModifiers(ItemStack stack, Iterable<DynamicAttributeModifier> modifiers) {
+        CompoundTag tag = NBTHelper.getPersistentData(stack);
+        ListTag modifierList = tag.getList(KEY_MODIFIERS, 10);
+        modifiers.forEach(modifier -> modifierList.add(modifier.serialize()));
+        tag.put(KEY_MODIFIERS, (Tag)modifierList);
+    }
+
+    public static List<PerkAttributeModifier> getDynamicModifiers(ItemStack stack, Player player, LogicalSide side, boolean ignoreRequirements) {
+        ArrayList modifiers = Lists.newArrayList();
+        if (stack.getItem() instanceof AttributeModifierProvider) {
+            modifiers.addAll(((AttributeModifierProvider)stack.getItem()).getModifiers(player, side, ignoreRequirements));
+        }
+        if (stack.getItem() instanceof EquipmentAttributeModifierProvider) {
+            modifiers.addAll(((EquipmentAttributeModifierProvider)stack.getItem()).getModifiers(stack.copy(), player, side, ignoreRequirements));
+        }
+        modifiers.addAll(DynamicModifierHelper.getStaticModifiers(stack));
+        return modifiers;
+    }
+
+    public static List<DynamicAttributeModifier> getStaticModifiers(ItemStack stack) {
+        ArrayList modifiers = Lists.newArrayList();
+        if (NBTHelper.hasPersistentData(stack)) {
+            CompoundTag tag = NBTHelper.getPersistentData(stack);
+            ListTag modifierList = tag.getList(KEY_MODIFIERS, 10);
+            for (int i = 0; i < modifierList.size(); ++i) {
+                CompoundTag modifierTag = modifierList.getCompound(i);
+                modifiers.add(DynamicAttributeModifier.deserialize(modifierTag));
+            }
+        }
+        return modifiers;
     }
 
     @OnlyIn(Dist.CLIENT)
-    public static void addModifierTooltip(@Nonnull ItemStack stack, @Nonnull List<Component> tooltip) {
-        for (PerkAttributeModifier mod : getStaticModifiers(stack)) {
-            tooltip.add(mod.getDescription().copy().withStyle(ChatFormatting.ITALIC));
+    public static void addModifierTooltip(ItemStack stack, List<Component> tooltip) {
+        LocalPlayer clientPlayer = Minecraft.getInstance().player;
+        if (clientPlayer == null) {
+            return;
         }
-    }
-
-    /**
-     * Returns the static modifiers stored directly in this stack's NBT, or empty if none.
-     */
-    @Nonnull
-    public static List<PerkAttributeModifier> getStaticModifiers(@Nonnull ItemStack stack) {
-        if (!NBTHelper.hasPersistentData(stack)) {
-            return Collections.emptyList();
+        for (PerkAttributeModifier mod : DynamicModifierHelper.getDynamicModifiers(stack, Minecraft.getInstance().player, LogicalSide.CLIENT, false)) {
+            if (!mod.hasDisplayString()) continue;
+            tooltip.add((Component)Component.literal(mod.getLocalizedDisplayString()).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC));
         }
-        CompoundTag data = NBTHelper.getPersistentData(stack);
-        if (!data.contains(KEY_MODIFIERS, Tag.TAG_LIST)) {
-            return Collections.emptyList();
-        }
-        ListTag list = data.getList(KEY_MODIFIERS, Tag.TAG_COMPOUND);
-        List<PerkAttributeModifier> result = new ArrayList<>(list.size());
-        for (int i = 0; i < list.size(); i++) {
-            result.add(PerkAttributeModifier.readFromNBT(list.getCompound(i)));
-        }
-        return result;
     }
 }

@@ -1,41 +1,17 @@
 /*******************************************************************************
  * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.tree;
 
 import hellfirepvp.astralsorcery.common.perk.node.MajorPerk;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
-import javax.annotation.Nonnull;
+import java.awt.geom.Point2D;
 
-/**
- * Client-side size helper for major perk nodes.
- * Major perks render 40% larger than standard nodes to indicate their importance.
- *
- * <p>1.16 → 1.20: same multiplier (1.4x), adapted for the GuiGraphics rendering path.</p>
- */
-@OnlyIn(Dist.CLIENT)
-public final class PerkTreeMajor {
+/** A major perk: bigger, with a halo behind it. */
+public class PerkTreeMajor<T extends MajorPerk> extends PerkTreePoint<T> {
 
-    /** Size multiplier applied to the base node diameter for major perk nodes. */
-    public static final float SIZE_MULTIPLIER = 1.4f;
-
-    private PerkTreeMajor() {}
-
-    /**
-     * Returns the adjusted node diameter for a major perk.
-     *
-     * @param perk     the major perk (unused today, reserved for per-perk overrides)
-     * @param baseSize base node diameter in pixels at current zoom
-     * @return scaled node diameter
-     */
-    @OnlyIn(Dist.CLIENT)
-    public static float getNodeSize(@Nonnull MajorPerk perk, float baseSize) {
-        return baseSize * SIZE_MULTIPLIER;
+    public PerkTreeMajor(T perk, Point2D.Float offset) {
+        super(perk, offset);
+        setRenderSize((int) (getRenderSize() * 1.4));
     }
 }

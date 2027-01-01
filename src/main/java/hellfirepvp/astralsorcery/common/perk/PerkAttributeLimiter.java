@@ -1,91 +1,81 @@
 package hellfirepvp.astralsorcery.common.perk;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-
-import javax.annotation.Nonnull;
+import hellfirepvp.astralsorcery.common.event.AttributeEvent;
+import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
+import javax.annotation.Nonnull;
+import net.minecraft.util.Mth;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import org.apache.commons.lang3.tuple.Pair;
 
-/**
- * Holds min/max clamp ranges for custom perk attribute types.
- *
- * <p>Registered types are clamped in {@link hellfirepvp.astralsorcery.common.perk.effect.PerkAttributeHelper#computeValue}
- * so gameplay-critical custom attributes (crit chance, elemental resist, life steal, etc.)
- * cannot exceed safe bounds even when many perks are stacked.</p>
- *
- * <p>Vanilla-backed attribute types (armor, speed, etc.) are not clamped here —
- * they go through vanilla's attribute pipeline which has its own inherent limits.</p>
- */
-public final class PerkAttributeLimiter {
+public class PerkAttributeLimiter {
+    private static final LimitRange ANY = new AcceptAll();
+    private static final Map<PerkAttributeType, LimitRange> LIMITS = new HashMap<PerkAttributeType, LimitRange>();
 
-    private static final Map<ResourceLocation, LimitRange> LIMITS = new HashMap<>();
-
-    private PerkAttributeLimiter() {}
-
-    /**
-     * Registers a min/max clamp range for a perk attribute type.
-     *
-     * @param typeKey the attribute type key (from {@link hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType#getKey()})
-     * @param min     supplier for the minimum allowed value
-     * @param max     supplier for the maximum allowed value
-     */
-    public static void registerLimit(@Nonnull ResourceLocation typeKey,
-                                     @Nonnull DoubleSupplier min,
-                                     @Nonnull DoubleSupplier max) {
-        LIMITS.put(typeKey, new LimitRange(min, max));
+    private PerkAttributeLimiter() {
     }
 
-    /**
-     * Registers a min/max clamp range with fixed values.
-     *
-     * @param typeKey the attribute type key
-     * @param min     fixed minimum
-     * @param max     fixed maximum
-     */
-    public static void registerLimit(@Nonnull ResourceLocation typeKey, double min, double max) {
-        registerLimit(typeKey, () -> min, () -> max);
+    public static void attachListeners(IEventBus bus) {
+        bus.addListener(EventPriority.HIGH, PerkAttributeLimiter::onModded);
+        bus.addListener(EventPriority.HIGH, PerkAttributeLimiter::onVanilla);
     }
 
-    /**
-     * Returns whether a limit is registered for the given type.
-     */
-    public static boolean hasLimit(@Nonnull ResourceLocation typeKey) {
-        return LIMITS.containsKey(typeKey);
+    public static void limit(PerkAttributeType type, Supplier<Double> min, Supplier<Double> max) {
+        LIMITS.put(type, new LimitRange(min, max));
     }
 
-    /**
-     * Clamps a computed value to the registered range for the attribute type.
-     * If no limit is registered, returns the value unchanged.
-     *
-     * @param typeKey the attribute type key
-     * @param value   the computed value to clamp
-     * @return the clamped value
-     */
-    public static double clamp(@Nonnull ResourceLocation typeKey, double value) {
-        LimitRange range = LIMITS.get(typeKey);
-        if (range == null) {
+    public static boolean hasLimit(PerkAttributeType type) {
+        return LIMITS.containsKey(type);
+    }
+
+    @Nonnull
+    public static Pair<Double, Double> getLimit(PerkAttributeType type) {
+        return PerkAttributeLimiter.LIMITS.getOrDefault(type, PerkAttributeLimiter.ANY).asPair();
+    }
+
+    private static void onModded(AttributeEvent.PostProcessModded event) {
+        if (PerkAttributeLimiter.hasLimit(event.getType())) {
+            event.setValue(LIMITS.getOrDefault(event.getType(), ANY).limit(event.getValue()));
+        }
+    }
+
+    private static void onVanilla(AttributeEvent.PostProcessVanilla event) {
+        PerkAttributeType type = event.resolveAttributeType();
+        if (type != null) {
+            event.setValue(LIMITS.getOrDefault(type, ANY).limit(event.getValue()));
+        }
+    }
+
+    private static class AcceptAll
+    extends LimitRange {
+        private AcceptAll() {
+            super(() -> Double.MIN_VALUE, () -> Double.MAX_VALUE);
+        }
+
+        @Override
+        protected double limit(double value) {
             return value;
         }
-        return Mth.clamp(value, range.min.getAsDouble(), range.max.getAsDouble());
     }
 
-    /**
-     * Returns the registered maximum for a type, or {@link Double#MAX_VALUE} if none.
-     */
-    public static double getMax(@Nonnull ResourceLocation typeKey) {
-        LimitRange range = LIMITS.get(typeKey);
-        return range == null ? Double.MAX_VALUE : range.max.getAsDouble();
-    }
+    private static class LimitRange {
+        private final Supplier<Double> min;
+        private final Supplier<Double> max;
 
-    /**
-     * Returns the registered minimum for a type, or {@link Double#MIN_VALUE} if none.
-     */
-    public static double getMin(@Nonnull ResourceLocation typeKey) {
-        LimitRange range = LIMITS.get(typeKey);
-        return range == null ? Double.MIN_VALUE : range.min.getAsDouble();
-    }
+        private LimitRange(Supplier<Double> min, Supplier<Double> max) {
+            this.min = min;
+            this.max = max;
+        }
 
-    private record LimitRange(DoubleSupplier min, DoubleSupplier max) {}
+        protected double limit(double value) {
+            return Mth.clamp((double)value, (double)this.min.get(), (double)this.max.get());
+        }
+
+        private Pair<Double, Double> asPair() {
+            return Pair.of(this.min.get(), this.max.get());
+        }
+    }
 }

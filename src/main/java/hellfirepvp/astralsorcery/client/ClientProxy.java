@@ -7,6 +7,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client;
 
+import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
 import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
 import hellfirepvp.astralsorcery.client.effect.TimeStopEffects;
 import hellfirepvp.astralsorcery.client.event.ClientRenderEventHandler;
@@ -150,6 +151,7 @@ public class ClientProxy extends CommonProxy {
 
         // Effect tick + render, world unload cleanup
         forgeBus.register(new ClientRenderEventHandler());
+        PerkCooldownHelper.attachClientTickListeners(ClientRenderEventHandler.CLIENT_TICK_MANAGER::register);
 
         // Custom sky renderer (constellation overlay)
         forgeBus.register(new AstralSkyRenderer());
@@ -261,7 +263,6 @@ public class ClientProxy extends CommonProxy {
             ConstellationRenderInfos.init();
             hellfirepvp.astralsorcery.client.registry.RegistrySprites.loadSprites();
             hellfirepvp.astralsorcery.client.util.word.RandomWordGenerator.init();
-            hellfirepvp.astralsorcery.client.ClientPerkReaderRegistry.init();
 
             // Journal bookmarks: progression (10), constellations (20), perks (30)
             ScreenJournal.addBookmark(new BookmarkProvider(

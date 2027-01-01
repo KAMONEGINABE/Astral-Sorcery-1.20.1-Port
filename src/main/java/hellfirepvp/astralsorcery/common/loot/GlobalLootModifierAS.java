@@ -7,18 +7,23 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.loot;
 
+import hellfirepvp.astralsorcery.common.util.RandomOres;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.lib.EnchantmentsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
+import hellfirepvp.astralsorcery.common.perk.node.key.KeyMagnetDrops;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyVoidTrash;
 import hellfirepvp.astralsorcery.common.util.RecipeHelper;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -31,15 +36,13 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.loot.IGlobalLootModifier;
 import net.minecraftforge.common.loot.LootModifier;
+import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-import net.minecraft.util.RandomSource;
-
-import java.util.Optional;
-
 import javax.annotation.Nonnull;
+import java.util.Optional;
 
 /**
  * Global loot modifier that adds Astral Sorcery drops to vanilla
@@ -174,8 +177,8 @@ public final class GlobalLootModifierAS {
             if (!(breaker instanceof Player player)) {
                 return generatedLoot;
             }
-            PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-            if (progress == null || !progress.hasPerkAllocated(AstralSorcery.key("key_magnet_drops"))) {
+            PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+            if (!progress.isValid() || !progress.getPerkData().hasPerkEffect(perk -> perk instanceof KeyMagnetDrops)) {
                 return generatedLoot;
             }
             ObjectArrayList<ItemStack> remaining = new ObjectArrayList<>();
@@ -217,16 +220,20 @@ public final class GlobalLootModifierAS {
                     || !(context.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof Player player)) {
                 return generatedLoot;
             }
-            PlayerProgress progress = PlayerProgressHelper.getProgress(player);
-            if (progress == null || !progress.hasPerkAllocated(AstralSorcery.key("key_void_trash"))) {
+            PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
+            if (!progress.isValid() || !progress.getPerkData().hasPerkEffect(perk -> perk instanceof KeyVoidTrash)) {
                 return generatedLoot;
             }
+            double chance = KeyVoidTrash.CONFIG.getOreChance() * PerkAttributeHelper
+                    .getOrCreateMap(player, LogicalSide.SERVER)
+                    .getModifier(player, progress, PerkAttributeTypesAS.ATTR_TYPE_INC_PERK_EFFECT);
             ObjectArrayList<ItemStack> remaining = new ObjectArrayList<>();
             for (ItemStack stack : generatedLoot) {
-                if (!KeyVoidTrash.TRASH_ITEMS.contains(stack.getItem())) {
+                if (!KeyVoidTrash.CONFIG.isTrash(stack)) {
                     remaining.add(stack);
-                } else if (context.getRandom().nextFloat() < KeyVoidTrash.ORE_CHANCE) {
-                    KeyVoidTrash.getRandomOre(context.getRandom()).ifPresent(ore -> remaining.add(new ItemStack(ore)));
+                } else if (context.getRandom().nextFloat() < chance) {
+                    RandomOres.VOID_TRASH_REWARD.getRandomBlock(context.getRandom())
+                            .ifPresent(ore -> remaining.add(new ItemStack(ore)));
                 }
             }
             return remaining;

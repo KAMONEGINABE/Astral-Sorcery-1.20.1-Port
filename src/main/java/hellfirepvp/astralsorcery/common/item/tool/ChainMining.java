@@ -1,6 +1,6 @@
 package hellfirepvp.astralsorcery.common.item.tool;
 
-import hellfirepvp.astralsorcery.common.event.EventHandlerPerkEffects;
+import hellfirepvp.astralsorcery.common.event.EventFlags;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import net.minecraft.core.BlockPos;
@@ -27,11 +27,10 @@ final class ChainMining {
      * @return true if there were any blocks
      */
     static boolean breakAll(@Nonnull ServerPlayer player, @Nonnull Supplier<List<BlockPos>> search) {
-        if (EventHandlerPerkEffects.IS_CHAIN_BREAKING.get()) return false;
+        if (EventFlags.CHAIN_MINING.isSet()) return false;
         List<BlockPos> blocks = search.get();
         ServerLevel level = player.serverLevel();
-        EventHandlerPerkEffects.IS_CHAIN_BREAKING.set(true);
-        try {
+        EventFlags.CHAIN_MINING.executeWithFlag(() -> {
             for (BlockPos pos : blocks) {
                 BlockState state = level.getBlockState(pos);
                 if (!state.isAir() && player.gameMode.destroyBlock(pos)) {
@@ -39,9 +38,7 @@ final class ChainMining {
                             Block.getId(state)), level, pos, EFFECT_RANGE);
                 }
             }
-        } finally {
-            EventHandlerPerkEffects.IS_CHAIN_BREAKING.set(false);
-        }
+        });
         return !blocks.isEmpty();
     }
 }

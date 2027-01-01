@@ -1,184 +1,172 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.perk.modifier;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import com.google.common.base.Preconditions;
+import com.google.common.collect.HashBasedTable;
+import com.google.common.collect.Maps;
+import com.google.common.collect.Table;
+import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkConverter;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
+import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
+import hellfirepvp.astralsorcery.common.registry.internal.NamedEntry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
-/**
- * A single perk attribute modifier that adjusts one attribute type by
- * a specified value using a specified operation.
- *
- * <p>Each modifier has a stable UUID used as the key when applying
- * to vanilla {@code AttributeInstance}s. Two modifiers with the same
- * UUID will overwrite each other — this is intentional for perk stacking.</p>
- *
- * <p>1.16 -> 1.20 changes: CompoundNBT -> CompoundTag</p>
- */
-public class PerkAttributeModifier {
+public class PerkAttributeModifier
+extends NamedEntry {
+    private static long counter = 0L;
+    protected ResourceLocation comparisonKey;
+    protected final ModifierType mode;
+    protected final PerkAttributeType attributeType;
+    protected float value;
+    private boolean absolute = false;
+    private final Map<PerkConverter, Table<PerkAttributeType, ModifierType, PerkAttributeModifier>> cachedConverters = Maps.newHashMap();
 
-    @Nonnull
-    private final UUID id;
-    @Nonnull
-    private final ResourceLocation attributeType;
-    @Nonnull
-    private final ModifierType modifierType;
-    private final double value;
-
-    /**
-     * Creates a modifier with a random UUID.
-     */
-    public PerkAttributeModifier(@Nonnull ResourceLocation attributeType,
-                                 @Nonnull ModifierType modifierType,
-                                 double value) {
-        this(UUID.randomUUID(), attributeType, modifierType, value);
-    }
-
-    /**
-     * Creates a modifier with a specific UUID (for deterministic application).
-     */
-    public PerkAttributeModifier(@Nonnull UUID id,
-                                 @Nonnull ResourceLocation attributeType,
-                                 @Nonnull ModifierType modifierType,
-                                 double value) {
-        this.id = id;
-        this.attributeType = attributeType;
-        this.modifierType = modifierType;
+    public PerkAttributeModifier(PerkAttributeType type, ModifierType mode, float value) {
+        Preconditions.checkNotNull(type, (Object)"Perk attribute type must not be null!");
+        Preconditions.checkNotNull((mode), (Object)"Modifier type must not be null!");
+        this.comparisonKey = AstralSorcery.key("generic_perk_modifier_" + counter++);
+        this.attributeType = type;
+        this.mode = mode;
         this.value = value;
+        initModifier();
+    }
+
+    public PerkAttributeModifier(ResourceLocation persistentKey, PerkAttributeType type, ModifierType mode, float value) {
+        this.comparisonKey = persistentKey;
+        this.attributeType = type;
+        this.mode = mode;
+        this.value = value;
+        setRegistryName(persistentKey);
+        initModifier();
+    }
+
+    public ResourceLocation getComparisonKey() {
+        return this.comparisonKey;
+    }
+
+    protected void initModifier() {
+    }
+
+    protected void setAbsolute() {
+        this.absolute = true;
     }
 
     @Nonnull
-    public UUID getId() {
-        return id;
-    }
-
-    @Nonnull
-    public ResourceLocation getAttributeType() {
-        return attributeType;
-    }
-
-    @Nonnull
-    public ModifierType getModifierType() {
-        return modifierType;
-    }
-
-    public double getValue() {
-        return value;
-    }
-
-    /**
-     * Applies this modifier's value to a running total using the modifier's operation.
-     * For ADDITION and ADDED_MULTIPLY, this returns the raw value.
-     * For STACKING_MULTIPLY, this returns the multiplied result.
-     *
-     * <p>The caller is responsible for aggregating ADDITION and ADDED_MULTIPLY
-     * modifiers before applying them to the base value.</p>
-     *
-     * @param currentValue the value to modify (for STACKING_MULTIPLY)
-     * @return the modifier contribution or the new value
-     */
-    public double apply(double currentValue) {
-        return switch (modifierType) {
-            case ADDITION -> value;
-            case ADDED_MULTIPLY -> value;
-            case STACKING_MULTIPLY -> currentValue * value;
-        };
-    }
-
-    // ---- Display ----
-
-    /**
-     * Get a human-readable description of this modifier for tooltip display.
-     * Format: "+1.0 Attack Damage" or "x1.05 Movement Speed"
-     */
-    @Nonnull
-    public Component getDescription() {
-        String prefix = switch (modifierType) {
-            case ADDITION -> value >= 0 ? "+" : "";
-            case ADDED_MULTIPLY -> value >= 0 ? "+" : "";
-            case STACKING_MULTIPLY -> "x";
-        };
-
-        String valueStr = switch (modifierType) {
-            case ADDITION -> String.format("%.1f", value);
-            case ADDED_MULTIPLY -> String.format("%.0f%%", value * 100);
-            case STACKING_MULTIPLY -> String.format("%.2f", value);
-        };
-
-        String attrName = attributeType.getPath().replace("attr_type_", "").replace('_', ' ');
-        // Capitalize first letter of each word
-        String[] words = attrName.split(" ");
-        StringBuilder sb = new StringBuilder();
-        for (String word : words) {
-            if (!word.isEmpty()) {
-                sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1)).append(' ');
-            }
+    public PerkAttributeModifier convertModifier(PerkAttributeType type, ModifierType mode, float value) {
+        if (this.absolute) {
+            return this;
         }
-        String displayAttr = sb.toString().trim();
-
-        ChatFormatting color = value >= 0 ? ChatFormatting.GREEN : ChatFormatting.RED;
-        MutableComponent desc = Component.literal(prefix + valueStr + " " + displayAttr);
-        return desc.withStyle(color);
-    }
-
-    // ---- NBT serialization ----
-
-    @Nonnull
-    public CompoundTag writeToNBT() {
-        CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
-        tag.putString("attributeType", attributeType.toString());
-        tag.putString("modifierType", modifierType.getSerializedName());
-        tag.putDouble("value", value);
-        return tag;
+        PerkAttributeModifier mod = createModifier(type, mode, value);
+        mod.comparisonKey = this.comparisonKey;
+        return mod;
     }
 
     @Nonnull
-    public static PerkAttributeModifier readFromNBT(@Nonnull CompoundTag tag) {
-        UUID id = tag.getUUID("id");
-        ResourceLocation attrType = ResourceLocation.tryParse(tag.getString("attributeType"));
-        if (attrType == null) attrType = new ResourceLocation("astralsorcery", "unknown_attribute");
-        ModifierType modType = ModifierType.fromString(tag.getString("modifierType"));
-        double value = tag.getDouble("value");
-        return new PerkAttributeModifier(id, attrType, modType, value);
+    public PerkAttributeModifier gainAsExtraModifier(PerkConverter converter, PerkAttributeType type, ModifierType mode, float value) {
+        PerkAttributeModifier modifier = getCachedAttributeModifier(converter, type, mode);
+        if (modifier == null) {
+            modifier = createModifier(type, mode, value);
+            modifier.setAbsolute();
+            addModifierToCache(converter, type, mode, modifier);
+        }
+        return modifier;
     }
 
-    /**
-     * Creates a scaled copy of this modifier with the given multiplier.
-     * The UUID is preserved so the scaled version replaces the original.
-     */
+    @Nullable
+    protected PerkAttributeModifier getCachedAttributeModifier(PerkConverter converter, PerkAttributeType type, ModifierType mode) {
+        Table cachedModifiers = this.cachedConverters.computeIfAbsent(converter, c -> HashBasedTable.create());
+        return (PerkAttributeModifier)(cachedModifiers.get(type, mode));
+    }
+
+    protected void addModifierToCache(PerkConverter converter, PerkAttributeType type, ModifierType mode, PerkAttributeModifier modifier) {
+        Table cachedModifiers = this.cachedConverters.computeIfAbsent(converter, c -> HashBasedTable.create());
+        cachedModifiers.put(type, mode, modifier);
+    }
+
     @Nonnull
-    public PerkAttributeModifier withMultiplier(double multiplier) {
-        return new PerkAttributeModifier(id, attributeType, modifierType, value * multiplier);
+    protected PerkAttributeModifier createModifier(PerkAttributeType type, ModifierType mode, float value) {
+        return type.createModifier(value, mode);
     }
 
-    @Override
+    @Deprecated
+    public final float getRawValue() {
+        return this.value;
+    }
+
+    public float getValue(Player player, PlayerProgress progress) {
+        return getRawValue();
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public float getValueForDisplay(Player player, PlayerProgress progress) {
+        return getValue(player, progress);
+    }
+
+    public ModifierType getMode() {
+        return this.mode;
+    }
+
+    public PerkAttributeType getAttributeType() {
+        return this.attributeType;
+    }
+
+    protected String getUnlocalizedAttributeName() {
+        return getAttributeType().getUnlocalizedName();
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public boolean hasDisplayString() {
+        return I18n.exists(getAttributeType().getUnlocalizedName());
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public String getLocalizedAttributeValue() {
+        return getMode().stringifyValue(getValueForDisplay(Minecraft.getInstance().player, ResearchHelper.getClientProgress()));
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public String getLocalizedModifierName() {
+        return I18n.get(getMode().getUnlocalizedModifierName(getValueForDisplay(Minecraft.getInstance().player, ResearchHelper.getClientProgress())), (Object[])new Object[0]);
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public String getAttributeDisplayFormat() {
+        return I18n.get("perk.modifier.astralsorcery.format", (Object[])new Object[0]);
+    }
+
+    @Nullable
+    @OnlyIn(Dist.CLIENT)
+    public String getLocalizedDisplayString() {
+        if (!hasDisplayString()) {
+            return null;
+        }
+        return String.format(getAttributeDisplayFormat(), getLocalizedAttributeValue(), getLocalizedModifierName(), I18n.get(getUnlocalizedAttributeName(), (Object[])new Object[0]));
+    }
+
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof PerkAttributeModifier other)) return false;
-        return id.equals(other.id);
+        if (this == o) {
+            return true;
+        }
+        if (o == null || ((this)).getClass() != o.getClass()) {
+            return false;
+        }
+        PerkAttributeModifier that = (PerkAttributeModifier)(o);
+        return this.comparisonKey.equals(that.comparisonKey);
     }
 
-    @Override
     public int hashCode() {
-        return Objects.hash(id);
-    }
-
-    @Override
-    public String toString() {
-        return String.format("PerkMod[%s %s %.3f (%s)]",
-                modifierType.getSerializedName(), attributeType, value, id);
+        return Objects.hashCode(this.comparisonKey);
     }
 }

@@ -1,18 +1,16 @@
 package hellfirepvp.astralsorcery.client.screen.journal.perk;
 
 import hellfirepvp.astralsorcery.client.screen.helper.SizeHandler;
-import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
 import hellfirepvp.astralsorcery.common.perk.PerkTree;
+import hellfirepvp.astralsorcery.common.perk.tree.PerkTreePoint;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nullable;
 
 /**
  * {@link SizeHandler} for the perk tree — bounds the layout by all registered perk positions.
- *
- * <p>1.16 → 1.20: PerkTreePoint.getOffset() → AbstractPerk.getX()/getY();
- * PerkTree.getPerkPoints(LogicalSide) → PerkTree.getAllPerks().</p>
  */
 @OnlyIn(Dist.CLIENT)
 public class PerkTreeSizeHandler extends SizeHandler {
@@ -26,9 +24,9 @@ public class PerkTreeSizeHandler extends SizeHandler {
     @Nullable
     public float[] buildRequiredRectangle() {
         float leftMost = 0, rightMost = 0, upperMost = 0, lowerMost = 0;
-        for (AbstractPerk perk : PerkTree.getAllPerks()) {
-            float x = perk.getX();
-            float y = perk.getY();
+        for (PerkTreePoint<?> point : PerkTree.PERK_TREE.getPerkPoints(LogicalSide.CLIENT)) {
+            float x = point.getOffset().x;
+            float y = point.getOffset().y;
             if (x < leftMost)  leftMost  = x;
             if (x > rightMost) rightMost = x;
             if (y > lowerMost) lowerMost = y;

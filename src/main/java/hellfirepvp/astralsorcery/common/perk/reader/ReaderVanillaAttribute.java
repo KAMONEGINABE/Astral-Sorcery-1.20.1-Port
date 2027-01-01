@@ -1,78 +1,71 @@
 package hellfirepvp.astralsorcery.common.perk.reader;
 
-import hellfirepvp.astralsorcery.common.perk.modifier.ModifierType;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
+import hellfirepvp.astralsorcery.common.event.AttributeEvent;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeLimiter;
+import hellfirepvp.astralsorcery.common.perk.PerkAttributeMap;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.LogicalSide;
+import net.minecraftforge.registries.RegistryObject;
+import org.apache.commons.lang3.tuple.Pair;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.Set;
-import java.util.function.Supplier;
-
-/**
- * Reader for perk attributes that directly mirror a vanilla {@link Attribute}.
- * Reads the current value from the player's attribute map for display.
- *
- * <p>1.16 → 1.20: RegistryObject replaced by Supplier; Player replaces PlayerEntity;
- * ModifiableAttributeInstance → AttributeInstance.</p>
- */
-public class ReaderVanillaAttribute extends PerkAttributeReader {
-
-    protected final Supplier<Attribute> attribute;
+public class ReaderVanillaAttribute
+extends PerkAttributeReader {
+    protected final RegistryObject<Attribute> attribute;
     protected boolean formatAsDecimal = false;
 
-    public ReaderVanillaAttribute(@Nonnull PerkAttributeType type,
-                                   @Nonnull Supplier<Attribute> reference) {
+    public ReaderVanillaAttribute(PerkAttributeType type, RegistryObject<Attribute> reference) {
         super(type);
         this.attribute = reference;
     }
 
-    @SuppressWarnings("unchecked")
     public <T extends ReaderVanillaAttribute> T formatAsDecimal() {
         this.formatAsDecimal = true;
-        return (T) this;
+        return (T)(this);
     }
 
     @Override
-    public double getDefaultValue(@Nonnull Player player, @Nonnull LogicalSide side) {
-        Attribute attr = attribute.get();
-        AttributeInstance inst = player.getAttribute(attr);
-        return inst != null ? inst.getBaseValue() : 0.0;
+    public double getDefaultValue(PerkAttributeMap statMap, Player player, LogicalSide side) {
+        return player.getAttribute(this.attribute.get()).getBaseValue();
     }
 
     @Override
-    public double getModifierValueForMode(@Nonnull Player player,
-                                          @Nonnull Set<ResourceLocation> allocated,
-                                          @Nonnull LogicalSide side,
-                                          @Nonnull ModifierType mode) {
-        Attribute attr = attribute.get();
-        AttributeInstance inst = player.getAttribute(attr);
-        if (inst == null) {
-            return 0.0;
-        }
-        return inst.getValue() - inst.getBaseValue();
+    public double getModifierValueForMode(PerkAttributeMap statMap, Player player, LogicalSide side, ModifierType mode) {
+        return statMap.getModifier(player, ResearchHelper.getProgress(player, side), getType(), mode);
     }
 
-    @Nullable
     @Override
     @OnlyIn(Dist.CLIENT)
-    public PerkStatistic getStatistics(@Nonnull Player player,
-                                       @Nonnull Set<ResourceLocation> allocated) {
-        Attribute attr = attribute.get();
-        AttributeInstance inst = player.getAttribute(attr);
-        if (inst == null) {
-            return null;
+    public PerkStatistic getStatistics(PerkAttributeMap statMap, Player player) {
+        String limitStr = "";
+        Double limit = null;
+        if (PerkAttributeLimiter.hasLimit(getType())) {
+            Pair<Double, Double> limits = PerkAttributeLimiter.getLimit(getType());
+            limit = (Double)limits.getRight();
+            limitStr = I18n.get("perk.reader.astralsorcery.limit.default", (Object[])new Object[]{Mth.floor((double)limit)});
         }
-        double value = inst.getValue();
-        String display = formatAsDecimal
-                ? (value >= 0 ? "+" : "") + formatDecimal(value)
-                : (value >= 0 ? "+" : "") + (int) Math.round(value);
-        return new PerkStatistic(getType(), display, "", "");
+        double value = getDefaultValue(statMap, player, LogicalSide.CLIENT);
+        value = statMap.modifyValue(player, ResearchHelper.getProgress(player, LogicalSide.CLIENT), getType(), (float)value);
+        String postProcess = "";
+        double post = AttributeEvent.postProcessVanilla(value, player.getAttribute(this.attribute.get()));
+        if (Math.abs(value - post) > 1.0E-4 && (limit == null || Math.abs(post - limit) > 1.0E-4)) {
+            if (Math.abs(post) >= 1.0E-4) {
+                postProcess = I18n.get("perk.reader.astralsorcery.postprocess.default", (Object[])new Object[]{formatForDisplay(post)});
+            }
+            value = post;
+        }
+        return new PerkStatistic(getType(), formatForDisplay(value), limitStr, postProcess);
+    }
+
+    protected String formatForDisplay(double value) {
+        String valueStr = this.formatAsDecimal ? ReaderVanillaAttribute.formatDecimal(value) : String.valueOf(Mth.floor((double)value));
+        return valueStr;
     }
 }
