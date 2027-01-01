@@ -7,7 +7,10 @@ import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRefractionTable;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -28,20 +31,17 @@ public final class ClientScreenHandler {
 
     private ClientScreenHandler() {}
 
-    /**
-     * Opens the telescope constellation discovery screen.
-     * Called from BlockTelescope and ItemHandTelescope on client side.
-     */
-    public static void openTelescopeScreen(boolean handheld) {
-        Minecraft.getInstance().setScreen(new ScreenTelescope(handheld));
+    /** Opens the view through a telescope. */
+    public static void openTelescopeScreen(@Nonnull BlockPos pos) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null && level.getBlockEntity(pos) instanceof BlockEntityTelescope telescope) {
+            Minecraft.getInstance().setScreen(new ScreenTelescope(telescope));
+        }
     }
 
-    /**
-     * Opens the observatory full-screen sky view.
-     * Called from BlockObservatory on client side after the server mounts the player.
-     */
-    public static void openObservatoryScreen() {
-        Minecraft.getInstance().setScreen(new ScreenObservatory());
+    /** Opens the view through the looking glass. */
+    public static void openHandTelescopeScreen() {
+        Minecraft.getInstance().setScreen(new ScreenHandTelescope());
     }
 
     /**

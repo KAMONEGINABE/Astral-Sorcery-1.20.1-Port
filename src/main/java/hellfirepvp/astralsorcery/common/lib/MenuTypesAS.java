@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.container.ContainerAltarAttunement;
 import hellfirepvp.astralsorcery.common.container.ContainerAltarConstellation;
 import hellfirepvp.astralsorcery.common.container.ContainerAltarDiscovery;
 import hellfirepvp.astralsorcery.common.container.ContainerAltarRadiance;
+import hellfirepvp.astralsorcery.common.container.ContainerObservatory;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.registries.DeferredRegister;
@@ -40,5 +41,9 @@ public class MenuTypesAS {
     public static final RegistryObject<MenuType<ContainerAltarRadiance>> ALTAR_RADIANCE =
             MENU_TYPES.register("altar_radiance",
                     () -> IForgeMenuType.create(ContainerAltarRadiance::fromNetwork));
+
+    public static final RegistryObject<MenuType<ContainerObservatory>> OBSERVATORY =
+            MENU_TYPES.register("observatory",
+                    () -> IForgeMenuType.create(ContainerObservatory::fromNetwork));
 
 }

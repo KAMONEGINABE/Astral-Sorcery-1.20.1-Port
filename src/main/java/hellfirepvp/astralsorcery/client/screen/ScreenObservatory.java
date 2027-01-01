@@ -1,233 +1,154 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.client.screen;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import hellfirepvp.astralsorcery.client.ClientScheduler;
-import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
-import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
+import hellfirepvp.astralsorcery.client.lib.TexturesAS;
+import hellfirepvp.astralsorcery.client.screen.base.SkyScreen;
+import hellfirepvp.astralsorcery.client.screen.base.SkyViewScreen;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
-import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstellation;
+import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
+import hellfirepvp.astralsorcery.common.container.ContainerObservatory;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityObservatory;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Random;
 
-/**
- * Observatory constellation discovery screen.
- * A full-screen sky view allowing the player to identify constellations
- * visible in the current night sky.
- *
- * <p>More sensitive than the hand telescope — shows more constellations
- * across a full-screen view. Closes on right-click or Escape.</p>
- *
- * <p>1.16 → 1.20: Simplified from the complex TileConstellationDiscoveryScreen
- * system to the GuiGraphics-based Screen pattern used by ScreenTelescope.</p>
- */
+/** The observatory: nearly the whole screen shows the sky, with all constellations of the night in it. */
 @OnlyIn(Dist.CLIENT)
-public class ScreenObservatory extends Screen {
+public class ScreenObservatory extends SkyViewScreen implements MenuAccess<ContainerObservatory> {
 
-    private static final int FRAME_SIZE = 16;
-    private static final int STAR_COUNT = 280;
-    private static final int CONSTELLATION_SIZE = 90;
+    private static final int FRAME = 16;
+    private static final int FRAME_TEXTURE = 40;
+    private static final int STARS = 220;
+    private static final float MAX_DISTANCE = 150F;
+    private static final float MIN_PITCH = -75F;
+    private static final float MAX_PITCH = -10F;
+    /** In degrees. */
+    private static final double CONSTELLATION_GAP = Math.sqrt(12D * 12D * 2D);
 
-    private final List<ConstellationEntry> visibleConstellations = new ArrayList<>();
-    private final List<StarEntry> backgroundStars = new ArrayList<>();
-    private final Random seedRand = new Random();
+    private final ContainerObservatory container;
 
-    private int selectedIndex = -1;
-
-    public ScreenObservatory() {
-        super(Component.translatable("screen.astralsorcery.observatory"));
-    }
-
-    @Override
-    protected void init() {
-        super.init();
-        buildConstellations();
-        buildStars();
-    }
-
-    private void buildConstellations() {
-        visibleConstellations.clear();
-        Minecraft mc = this.minecraft;
-        @Nullable Level level = mc != null ? mc.level : null;
-        if (level == null || !DayTimeHelper.isNight(level)) return;
-
-        Collection<IConstellation> visible = CelestialHandler.getVisibleConstellations(level);
-        int total = visible.size();
-        if (total == 0) return;
-
-        int idx = 0;
-        for (IConstellation cst : visible) {
-            double angle = 2.0 * Math.PI * idx / total;
-            float radiusX = width  * 0.30f;
-            float radiusY = height * 0.28f;
-            int cx = (int) (width  / 2.0 + Math.cos(angle) * radiusX);
-            int cy = (int) (height / 2.0 + Math.sin(angle) * radiusY);
-            visibleConstellations.add(new ConstellationEntry(cst, cx, cy));
-            idx++;
+    public ScreenObservatory(@Nonnull ContainerObservatory container, @Nonnull Inventory inventory,
+                             @Nonnull Component title) {
+        super(title, Minecraft.getInstance().getWindow().getGuiScaledHeight() - FRAME * 2,
+                Minecraft.getInstance().getWindow().getGuiScaledWidth() - FRAME * 2);
+        this.container = container;
+        BlockEntityObservatory observatory = container.getObservatory();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.setXRot(observatory.getPitch(1F));
+            player.xRotO = player.getXRot();
+            player.setYRot(observatory.getYaw(1F));
+            player.yRotO = player.getYRot();
         }
     }
 
-    private void buildStars() {
-        backgroundStars.clear();
-        for (int i = 0; i < STAR_COUNT; i++) {
-            backgroundStars.add(new StarEntry(
-                    FRAME_SIZE + seedRand.nextFloat() * (width  - FRAME_SIZE * 2),
-                    FRAME_SIZE + seedRand.nextFloat() * (height - FRAME_SIZE * 2),
-                    2.5f + seedRand.nextFloat() * 3f,
-                    i % 40
-            ));
+    @Nonnull
+    @Override
+    public ContainerObservatory getMenu() {
+        return container;
+    }
+
+    @Override
+    protected void fillConstellations(@Nonnull WorldContext context,
+                                      @Nonnull Collection<DisplayedConstellation> constellations) {
+        Random random = context.getDayRandom();
+        List<Point2D.Float> placed = new ArrayList<>();
+        for (IConstellation constellation : getActiveConstellations(context)) {
+            Point2D.Float place;
+            do {
+                place = new Point2D.Float(random.nextFloat() * 360F, -25F - random.nextFloat() * 50F);
+            } while (isTooClose(placed, place));
+            placed.add(place);
+            constellations.add(new InDirection(constellation, place.x, place.y));
+        }
+        fillStars(random, STARS);
+    }
+
+    private static boolean isTooClose(@Nonnull List<Point2D.Float> placed, @Nonnull Point2D.Float place) {
+        return placed.stream().anyMatch(other ->
+                Math.hypot(Mth.wrapDegrees(other.x - place.x), other.y - place.y) <= CONSTELLATION_GAP);
+    }
+
+    @Override
+    protected boolean isInDrawArea(double mouseX, double mouseY) {
+        return true;
+    }
+
+    @Override
+    public void onClose() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.closeContainer();
+        } else {
+            super.onClose();
         }
     }
 
     @Override
     public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Night sky gradient
-        graphics.fillGradient(0, 0, width, height, 0xFF060612, 0xFF0C0C22);
-
-        Minecraft mc = this.minecraft;
-        @Nullable Level level = mc != null ? mc.level : null;
-        boolean isNight = level != null && DayTimeHelper.isNight(level);
-
-        if (isNight) {
-            int tick = (int) ClientScheduler.getClientTick();
-
-            // Background stars — textured quads with additive blending for galaxy glow
-            MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance()
-                    .renderBuffers().bufferSource();
-            PoseStack poseStack = graphics.pose();
-            Matrix4f matrix = poseStack.last().pose();
-            VertexConsumer starBuf = bufferSource.getBuffer(RenderTypesAS.CONSTELLATION_STAR);
-
-            for (StarEntry star : backgroundStars) {
-                float brightness = RenderingConstellationUtils.stdFlicker(
-                        tick, partialTick, 10 + Math.floorMod(star.flickerOffset, 20));
-                // Blue-white tint; alpha drives the glow intensity
-                RenderingConstellationUtils.renderStar(starBuf, matrix,
-                        star.x, star.y, star.size,
-                        0.6f, 0.75f, 1.0f, brightness * 0.85f);
-            }
-            bufferSource.endBatch();
-
-            // Update hover state
-            selectedIndex = -1;
-            for (int i = 0; i < visibleConstellations.size(); i++) {
-                ConstellationEntry e = visibleConstellations.get(i);
-                double dist = Math.sqrt(Math.pow(mouseX - e.cx, 2) + Math.pow(mouseY - e.cy, 2));
-                if (dist < CONSTELLATION_SIZE / 2.0) {
-                    selectedIndex = i;
-                    break;
-                }
-            }
-
-            // Constellations
-            var progress = PlayerProgressManager.getClientProgress();
-            for (int i = 0; i < visibleConstellations.size(); i++) {
-                ConstellationEntry entry = visibleConstellations.get(i);
-                boolean hovered = (i == selectedIndex);
-                int sz = hovered ? (int) (CONSTELLATION_SIZE * 1.3f) : CONSTELLATION_SIZE;
-                float brightness = hovered ? 1.0f : 0.65f;
-
-                RenderingConstellationUtils.renderConstellationIntoGUI(graphics,
-                        entry.constellation.getTierRenderColor(), entry.constellation,
-                        entry.cx - sz / 2, entry.cy - sz / 2, sz, sz, 2F, () -> brightness);
-
-                if (hovered) {
-                    boolean known = progress.hasSeen(entry.constellation.getRegistryName());
-                    String label = known
-                            ? entry.constellation.getConstellationName().getString()
-                            : "???";
-                    graphics.drawCenteredString(font, label,
-                            entry.cx, entry.cy + sz / 2 + 5, 0xFFEEFF);
-                }
-            }
-        }
-
-        // Vignette border
-        drawFrame(graphics);
-
-        // Status hint
-        String msg;
-        if (!isNight) {
-            msg = "Come back at night to use the observatory";
-        } else if (visibleConstellations.isEmpty()) {
-            msg = "No constellations visible tonight";
-        } else {
-            msg = "Click a constellation to identify it  |  Right-click to exit";
-        }
-        graphics.drawCenteredString(font, msg, width / 2, height - FRAME_SIZE - 12, 0xAAAAAA);
-
         super.render(graphics, mouseX, mouseY, partialTick);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return;
+        Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        player.setXRot(Mth.clamp(player.getXRot(), MIN_PITCH, MAX_PITCH));
+        player.xRotO = Mth.clamp(player.xRotO, MIN_PITCH, MAX_PITCH);
+
+        int left = FRAME - 2;
+        int right = guiLeft + guiWidth + 2;
+        int bottom = guiTop + guiHeight + 2;
+        graphics.enableScissor(left, left, right, bottom);
+        boolean canSeeSky = canObserverSeeSky(container.getObservatory().getBlockPos(), 2);
+        float brightness = getBrightness(player, partialTick);
+        SkyScreen.drawSky(graphics, left, left, right, bottom, canSeeSky, brightness, partialTick);
+        graphics.flush();
+        Random random = getDayRandom();
+        if (random != null && canSeeSky) {
+            renderStars(graphics, player, random, true, brightness, partialTick);
+            int size = Mth.floor(guiHeight * 0.6F);
+            renderConstellations(graphics, player, random, MAX_DISTANCE, size, size,
+                    flicker -> (0.2F + 0.7F * flicker * getClearSky(partialTick)) * brightness, partialTick);
+            renderDrawnLines(graphics, random, partialTick);
+        }
+        graphics.disableScissor();
+        drawFrame(graphics);
+    }
+
+    private static float getBrightness(@Nonnull LocalPlayer player, float partialTick) {
+        float up = -player.getViewXRot(partialTick);
+        if (up > 30F) return 1F;
+        return up < 9F ? 0F : Mth.sqrt(0.2F + 0.8F * ((up - 10F) / 20F));
     }
 
     private void drawFrame(@Nonnull GuiGraphics graphics) {
-        int c = 0xCC000000;
-        graphics.fill(0, 0, FRAME_SIZE, height, c);
-        graphics.fill(width - FRAME_SIZE, 0, width, height, c);
-        graphics.fill(FRAME_SIZE, 0, width - FRAME_SIZE, FRAME_SIZE, c);
-        graphics.fill(FRAME_SIZE, height - FRAME_SIZE, width - FRAME_SIZE, height, c);
+        int right = guiWidth + FRAME;
+        int bottom = guiHeight + FRAME;
+        drawFramePart(graphics, 0, 0, FRAME, FRAME, 0, 0, 16, 16);
+        drawFramePart(graphics, right, 0, FRAME, FRAME, 16, 0, 16, 16);
+        drawFramePart(graphics, right, bottom, FRAME, FRAME, 16, 16, 16, 16);
+        drawFramePart(graphics, 0, bottom, FRAME, FRAME, 0, 16, 16, 16);
+        drawFramePart(graphics, FRAME, 0, guiWidth, FRAME, 32, 0, 2, 16);
+        drawFramePart(graphics, right, FRAME, FRAME, guiHeight, 0, 34, 16, 2);
+        drawFramePart(graphics, FRAME, bottom, guiWidth, FRAME, 34, 0, 2, 16);
+        drawFramePart(graphics, 0, FRAME, FRAME, guiHeight, 0, 32, 16, 2);
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && selectedIndex >= 0) {
-            ConstellationEntry entry = visibleConstellations.get(selectedIndex);
-            if (!PlayerProgressManager.getClientProgress().hasSeen(entry.constellation.getRegistryName())) {
-                return true;
-            }
-            PacketChannel.sendToServer(
-                    new PktDiscoverConstellation(entry.constellation.getRegistryName()));
-            Minecraft mc2 = this.minecraft;
-            if (mc2 != null && mc2.player != null) {
-                mc2.player.displayClientMessage(
-                        Component.translatable("astralsorcery.observatory.observing",
-                                entry.constellation.getConstellationName()),
-                        true);
-            }
-            return true;
-        }
-        if (button == 1) {
-            onClose();
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
+    private static void drawFramePart(@Nonnull GuiGraphics graphics, int x, int y, int width, int height,
+                                      int u, int v, int textureWidth, int textureHeight) {
+        ResourceLocation texture = TexturesAS.TEX_GUI_OBSERVATORY.getKey();
+        graphics.blit(texture, x, y, width, height, u, v, textureWidth, textureHeight, FRAME_TEXTURE, FRAME_TEXTURE);
     }
-
-    @Override
-    public void onClose() {
-        super.onClose();
-        Minecraft mc = this.minecraft;
-        net.minecraft.client.player.LocalPlayer player = mc != null ? mc.player : null;
-        if (player != null && player.isPassenger()) {
-            player.stopRiding();
-        }
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    private record ConstellationEntry(@Nonnull IConstellation constellation, int cx, int cy) {}
-    private record StarEntry(float x, float y, float size, int flickerOffset) {}
 }

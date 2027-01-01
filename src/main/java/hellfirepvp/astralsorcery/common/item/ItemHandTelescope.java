@@ -41,6 +41,6 @@ public class ItemHandTelescope extends ItemAS {
 
     @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private static void openTelescopeClient() {
-        hellfirepvp.astralsorcery.client.screen.ClientScreenHandler.openTelescopeScreen(true);
+        hellfirepvp.astralsorcery.client.screen.ClientScreenHandler.openHandTelescopeScreen();
     }
 }

@@ -71,7 +71,6 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.PRISM.get())
                 .add(BlocksAS.SPECTRAL_RELAY.get())
                 .add(BlocksAS.CHALICE.get())
-                .add(BlocksAS.TELESCOPE.get())
                 .add(BlocksAS.OBSERVATORY.get())
                 .add(BlocksAS.INFUSER.get())
                 .add(BlocksAS.RITUAL_PEDESTAL.get())
@@ -93,7 +92,9 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.INFUSED_WOOD_ENGRAVED.get())
                 .add(BlocksAS.INFUSED_WOOD_ENRICHED.get())
                 .add(BlocksAS.INFUSED_WOOD_SLAB.get())
-                .add(BlocksAS.INFUSED_WOOD_STAIRS.get());
+                .add(BlocksAS.INFUSED_WOOD_STAIRS.get())
+                .add(BlocksAS.TELESCOPE.get())
+                .add(BlocksAS.STRUCTURAL.get());
 
         // ---- Tool tier requirements ----
         tag(BlockTags.NEEDS_IRON_TOOL)

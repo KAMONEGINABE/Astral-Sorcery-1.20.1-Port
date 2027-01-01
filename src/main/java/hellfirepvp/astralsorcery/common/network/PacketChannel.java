@@ -12,7 +12,7 @@ import hellfirepvp.astralsorcery.common.network.play.client.PktClearBlockStorage
 import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstellation;
 import hellfirepvp.astralsorcery.common.network.play.client.PktEngraveGlass;
 import hellfirepvp.astralsorcery.common.network.play.client.PktGatewayTeleport;
-import hellfirepvp.astralsorcery.common.network.play.client.PktObservatoryUpdate;
+import hellfirepvp.astralsorcery.common.network.play.client.PktRotateTelescope;
 import hellfirepvp.astralsorcery.common.network.play.client.PktPerkGemModification;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestGatewayList;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestPerkSealAction;
@@ -154,10 +154,10 @@ public class PacketChannel {
                 PktDiscoverConstellation::decode,
                 PktDiscoverConstellation::handle);
 
-        register(PktObservatoryUpdate.class,
-                PktObservatoryUpdate::encode,
-                PktObservatoryUpdate::decode,
-                PktObservatoryUpdate::handle);
+        register(PktRotateTelescope.class,
+                PktRotateTelescope::encode,
+                PktRotateTelescope::decode,
+                PktRotateTelescope::handle);
 
         register(PktRequestGatewayList.class,
                 PktRequestGatewayList::encode,

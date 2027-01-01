@@ -1,10 +1,11 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
+import hellfirepvp.astralsorcery.common.block.base.LargeBlock;
+import hellfirepvp.astralsorcery.common.entity.EntityObservatoryHelper;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityObservatory;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -12,87 +13,74 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Observatory — an advanced telescope block for detailed constellation
- * observation with full camera control. Right-clicking mounts the player
- * on an invisible helper entity for sky camera manipulation.
- *
- * <p>1.16 → 1.20 changes:
- * Block registration and block state properties unchanged.
- * EntityBlock interface provides newBlockEntity() and getTicker().</p>
- */
-public class BlockObservatory extends BlockEntityBlock {
+/** A large telescope the player sits on, which shows all constellations of the night. */
+public class BlockObservatory extends BlockEntityBlock implements LargeBlock {
 
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-
-    private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 16, 15);
+    private static final BoundingBox SPACE = new BoundingBox(-1, 0, -1, 1, 3, 1);
 
     public BlockObservatory() {
         super(Properties.of()
-                .mapColor(MapColor.METAL)
-                .strength(2.5F, 10.0F)
-                .sound(SoundType.METAL)
+                .mapColor(MapColor.GOLD)
+                .strength(3.0F, 4.0F)
+                .sound(SoundType.STONE)
                 .noOcclusion());
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
+    @Nonnull
     @Override
-    protected void createBlockStateDefinition(@Nonnull StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+    public BoundingBox getBlockSpace() {
+        return SPACE;
     }
 
     @Nullable
     @Override
-    public BlockState getStateForPlacement(@Nonnull BlockPlaceContext ctx) {
-        return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+    public BlockState getStateForPlacement(@Nonnull BlockPlaceContext context) {
+        return canPlaceAt(context) ? defaultBlockState() : null;
     }
 
     @Nonnull
     @Override
-
-    public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
-                               @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
-        return SHAPE;
+    public RenderShape getRenderShape(@Nonnull BlockState state) {
+        return RenderShape.INVISIBLE;
     }
 
     @Nonnull
     @Override
+    public VoxelShape getCollisionShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
+                                        @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
+        return Shapes.empty();
+    }
 
+    @Nonnull
+    @Override
     public InteractionResult use(@Nonnull BlockState state, @Nonnull Level level,
                                  @Nonnull BlockPos pos, @Nonnull Player player,
                                  @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
-        if (level.isClientSide()) {
-            openObservatoryClient();
-            return InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer serverPlayer && !player.isShiftKeyDown()
+                && level.getBlockEntity(pos) instanceof BlockEntityObservatory observatory && observatory.isUsable()) {
+            EntityObservatoryHelper seat = observatory.findHelper();
+            if (seat != null && (player.getVehicle() == seat || player.startRiding(seat))) {
+                NetworkHooks.openScreen(serverPlayer, observatory, pos);
+            }
         }
-
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof BlockEntityObservatory observatory && player instanceof ServerPlayer serverPlayer) {
-            observatory.tryStartUsing(serverPlayer);
-        }
-        return InteractionResult.CONSUME;
-    }
-
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    private static void openObservatoryClient() {
-        hellfirepvp.astralsorcery.client.screen.ClientScreenHandler.openObservatoryScreen();
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Nullable
@@ -103,9 +91,8 @@ public class BlockObservatory extends BlockEntityBlock {
 
     @Nullable
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level,
-                                                                   @Nonnull BlockState state,
-                                                                   @Nonnull BlockEntityType<T> type) {
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state,
+                                                                  @Nonnull BlockEntityType<T> type) {
         return createTicker(type, BlockEntityTypesAS.OBSERVATORY.get());
     }
 }

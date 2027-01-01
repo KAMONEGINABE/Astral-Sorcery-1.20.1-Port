@@ -23,7 +23,8 @@
         "accessor.ThrownTridentAccessor"
     ],
     "client": [
-        "client.MixinClientWorld"
+        "client.MixinClientWorld",
+        "client.MouseHandlerAccessor"
     ],
     "server": [],
     "injectors": {
