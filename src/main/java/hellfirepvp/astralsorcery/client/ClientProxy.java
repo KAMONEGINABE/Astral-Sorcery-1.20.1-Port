@@ -15,10 +15,10 @@ import hellfirepvp.astralsorcery.client.event.effect.LightbeamRenderHelper;
 import hellfirepvp.astralsorcery.client.input.KeyBindingsAS;
 import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
-import hellfirepvp.astralsorcery.client.model.builtin.ModelRefractionTable;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelRefractionTable;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityCelestialCrystal;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityFlare;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityGrapplingHook;
@@ -62,6 +62,7 @@ import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
 import hellfirepvp.astralsorcery.client.screen.journal.bookmark.BookmarkProvider;
 import hellfirepvp.astralsorcery.client.sky.AstralSkyRenderer;
+import hellfirepvp.astralsorcery.client.structure.AreaOfInfluencePreview;
 import hellfirepvp.astralsorcery.client.structure.StructurePreview;
 import hellfirepvp.astralsorcery.common.CommonProxy;
 import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
@@ -163,6 +164,7 @@ public class ClientProxy extends CommonProxy {
 
         // Structures shown by the resonating wand
         forgeBus.register(StructurePreview.INSTANCE);
+        forgeBus.register(AreaOfInfluencePreview.INSTANCE);
 
         // Attunement camera orbit effect
         forgeBus.register(hellfirepvp.astralsorcery.client.effect.AttunementCameraEffect.INSTANCE);

@@ -7,11 +7,14 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.data.config;
 
+import hellfirepvp.astralsorcery.common.auxiliary.TileAcceleration;
+import hellfirepvp.astralsorcery.common.constellation.effect.ConstellationEffectRegistry;
 import hellfirepvp.astralsorcery.common.util.log.LogCategory;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import javax.annotation.Nonnull;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -85,8 +88,11 @@ public final class CommonConfig {
     // Rituals
     // ========================================================================
 
-    /** Maximum range for ritual effects (blocks). */
-    public final ForgeConfigSpec.IntValue ritualMaxRange;
+    /** Mods whose ores the mod never generates. */
+    public final ForgeConfigSpec.ConfigValue<List<? extends String>> modidOreBlacklist;
+
+    /** Block entities that the mod never speeds up. */
+    public final ForgeConfigSpec.ConfigValue<List<? extends String>> tileAccelerationBlacklist;
 
     // ========================================================================
     // World Generation
@@ -216,9 +222,17 @@ public final class CommonConfig {
 
         // --- Rituals ---
         builder.push("rituals");
-        ritualMaxRange = builder
-                .comment("Maximum block range for ritual effects")
-                .defineInRange("maxRange", 16, 4, 64);
+        modidOreBlacklist = builder
+                .comment("Mods whose ores are never created at random by this mod")
+                .defineListAllowEmpty(List.of("modidOreBlacklist"), () -> List.of("techreborn", "gregtech"),
+                        entry -> entry instanceof String);
+        tileAccelerationBlacklist = builder
+                .comment("Block entities that are never sped up: what their id or the name of their class "
+                        + "starts with, or the full name of a class they inherit from")
+                .defineListAllowEmpty(List.of("tileAccelerationBlacklist"),
+                        () -> TileAcceleration.DEFAULT_BLACKLIST,
+                        entry -> entry instanceof String filter && !filter.isEmpty());
+        ConstellationEffectRegistry.createConfigEntries(builder);
         builder.pop();
 
         // --- World Generation ---

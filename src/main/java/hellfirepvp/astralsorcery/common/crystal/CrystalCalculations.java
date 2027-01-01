@@ -1,6 +1,7 @@
 package hellfirepvp.astralsorcery.common.crystal;
 
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.crystal.calc.PropertyUsage;
 import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
 import net.minecraft.world.item.ItemStack;
 
@@ -29,6 +30,30 @@ public final class CrystalCalculations {
         return calculate(1.0, attributes, CalculationContext.Builder
                 .withSource(CrystalPropertiesAS.Sources.SOURCE_COLLECTOR_CRYSTAL.createInstance(constellation))
                 .addUsage(CrystalPropertiesAS.Usages.USE_COLLECTOR_CRYSTAL)
+                .build());
+    }
+
+    /** Starlight a crystal collects that doesn't work as a collector crystal, like one on a ritual pedestal. */
+    public static double getCrystalCollectionRate(@Nonnull CrystalAttributes attributes) {
+        return calculate(1.0, attributes, CalculationContext.Builder
+                .withUsage(CrystalPropertiesAS.Usages.USE_COLLECTOR_CRYSTAL).build());
+    }
+
+    public static double getRitualEffectRangeFactor(@Nonnull CrystalAttributes attributes,
+                                                    @Nullable IWeakConstellation constellation) {
+        return calculateRitual(attributes, constellation, CrystalPropertiesAS.Usages.USE_RITUAL_RANGE);
+    }
+
+    public static double getRitualCostReductionFactor(@Nonnull CrystalAttributes attributes,
+                                                      @Nullable IWeakConstellation constellation) {
+        return 1.0 / calculateRitual(attributes, constellation, CrystalPropertiesAS.Usages.USE_RITUAL_EFFECT);
+    }
+
+    private static double calculateRitual(@Nonnull CrystalAttributes attributes,
+                                          @Nullable IWeakConstellation constellation, @Nonnull PropertyUsage usage) {
+        return calculate(1.0, attributes, CalculationContext.Builder
+                .withSource(CrystalPropertiesAS.Sources.SOURCE_RITUAL_PEDESTAL.createInstance(constellation))
+                .addUsage(usage)
                 .build());
     }
 

@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:ender_pearl",
+    "astralsorcery:observatory_helper",
+    "astralsorcery:nocturnal_spark",
+    "astralsorcery:illumination_spark",
+    "astralsorcery:grappling_hook",
+    {
+      "id": "botania:mana_burst",
+      "required": false
+    },
+    {
+      "id": "botania:spark",
+      "required": false
+    },
+    {
+      "id": "botania:corporea_spark",
+      "required": false
+    }
+  ]
+}

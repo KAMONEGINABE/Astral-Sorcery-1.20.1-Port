@@ -1,130 +1,65 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.constellation.effect;
 
+import hellfirepvp.astralsorcery.common.auxiliary.TileAcceleration;
+import hellfirepvp.astralsorcery.common.auxiliary.TimeStopController;
+import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.util.block.iterator.BlockRandomProximityPositionGenerator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BonemealableBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
-/**
- * Constellation effect for <em>Horologium</em> (Weak — Time / Acceleration).
- *
- * <p>When focused on a Ritual Pedestal this effect:
- * <ul>
- *   <li>Accelerates tile-entity ticking in the area, effectively acting as a
- *       clock accelerator that speeds up machines, furnaces, and other
- *       processing blocks</li>
- *   <li>Also boosts crop growth at an accelerated rate compared to Aevitas</li>
- * </ul>
- *
- * <p>Potency scales the number of extra ticks applied to each block entity
- * and the number of crop growth attempts.</p>
- */
-public class CEffectHorologium extends ConstellationEffectProvider {
+/** Speeds up the machines around it. Corrupted, it stops everything but players. */
+public class CEffectHorologium extends PositionListEffect<PositionListEffect.Entry> {
 
-    private static final double DEFAULT_RANGE = 8.0;
+    private static final int FREEZE_DURATION = 100;
+    private static final long MAX_TICK_TIME_NS = 80_000L;
 
-    /** Number of extra ticks applied to each found block entity. */
-    private static final int BASE_EXTRA_TICKS = 2;
-
-    /** Number of random crop growth attempts per effect tick. */
-    private static final int BASE_GROWTH_ATTEMPTS = 6;
-
-    /** Maximum number of block entities to accelerate per tick. */
-    private static final int MAX_BE_SCAN_ATTEMPTS = 10;
+    public static final CountConfig CONFIG = new CountConfig("horologium", 6, 3, 32);
 
     public CEffectHorologium() {
-        super("horologium");
+        super(ConstellationsAS.HOROLOGIUM, CONFIG.maxAmount.get(), new BlockRandomProximityPositionGenerator());
     }
 
+    @Nullable
     @Override
-    public void tick(@Nonnull Level level, @Nonnull BlockPos pos,
-                     @Nonnull ConstellationEffectProperties properties) {
-        if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
-            return;
-        }
-
-        double potency = properties.getPotency();
-        int range = (int) properties.getSize();
-
-        accelerateBlockEntities(serverLevel, pos, range, potency);
-        accelerateCropGrowth(serverLevel, pos, range, potency);
-    }
-
-    /**
-     * Find random block entities within range and invoke their ticker extra times.
-     * Uses the block's {@link net.minecraft.world.level.block.EntityBlock#getTicker} to
-     * call the actual BE tick logic — NOT {@code state.randomTick()} which only handles
-     * random-tick blocks (crops, grass, etc.) and has nothing to do with BE ticking.
-     */
-    private void accelerateBlockEntities(@Nonnull ServerLevel level,
-                                         @Nonnull BlockPos pos, int range,
-                                         double potency) {
-        int extraTicks = (int) Math.max(1, BASE_EXTRA_TICKS * potency);
-
-        for (int i = 0; i < MAX_BE_SCAN_ATTEMPTS; i++) {
-            BlockPos target = pos.offset(
-                    level.getRandom().nextIntBetweenInclusive(-range, range),
-                    level.getRandom().nextIntBetweenInclusive(-3, 3),
-                    level.getRandom().nextIntBetweenInclusive(-range, range));
-
-            // Avoid accelerating our own pedestal (recursion risk)
-            if (target.equals(pos)) continue;
-
-            BlockEntity blockEntity = level.getBlockEntity(target);
-            if (blockEntity == null || blockEntity.isRemoved()) continue;
-
-            BlockState state = level.getBlockState(target);
-            if (!(state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock entityBlock)) {
-                continue;
-            }
-
-            @SuppressWarnings("unchecked")
-            BlockEntityTicker<BlockEntity> ticker =
-                    (BlockEntityTicker<BlockEntity>) entityBlock.getTicker(level, state, blockEntity.getType());
-
-            if (ticker != null) {
-                for (int t = 0; t < extraTicks; t++) {
-                    if (!blockEntity.isRemoved()) {
-                        ticker.tick(level, target, state, blockEntity);
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Accelerate crop growth at a higher rate than Aevitas.
-     */
-    private void accelerateCropGrowth(@Nonnull ServerLevel level,
-                                      @Nonnull BlockPos pos, int range,
-                                      double potency) {
-        int attempts = (int) (BASE_GROWTH_ATTEMPTS * potency);
-
-        for (int i = 0; i < attempts; i++) {
-            BlockPos target = pos.offset(
-                    level.getRandom().nextIntBetweenInclusive(-range, range),
-                    level.getRandom().nextIntBetweenInclusive(-3, 3),
-                    level.getRandom().nextIntBetweenInclusive(-range, range));
-            BlockState state = level.getBlockState(target);
-            if (state.getBlock() instanceof BonemealableBlock growable) {
-                if (growable.isValidBonemealTarget(level, target, state, false)) {
-                    growable.performBonemeal(level, level.getRandom(), target, state);
-                }
-            }
-        }
+    protected Entry createElement(@Nonnull ServerLevel level, @Nonnull BlockPos pos) {
+        return TileAcceleration.canAccelerate(level, pos) ? new Entry(pos) : null;
     }
 
     @Nonnull
     @Override
-    public ConstellationEffectProperties provideProperties() {
-        return new ConstellationEffectProperties(DEFAULT_RANGE);
+    protected Entry recreateElement(@Nonnull BlockPos pos) {
+        return new Entry(pos);
+    }
+
+    @Override
+    public void playEffect(@Nonnull ServerLevel level, @Nonnull BlockPos pos,
+                           @Nonnull ConstellationEffectProperties properties) {
+        if (properties.isCorrupted()) {
+            TimeStopController.INSTANCE.freezeEntities(level.getEntitiesOfClass(LivingEntity.class,
+                    getArea(pos, properties)), FREEZE_DURATION);
+            return;
+        }
+        Entry machine = getRandomElementChanced();
+        if (machine != null && level.isLoaded(machine.getPos())) {
+            if (TileAcceleration.canAccelerate(level, machine.getPos())) {
+                sendConstellationPing(level, machine.getPos());
+                if (!TileAcceleration.accelerate(level, machine.getPos(), 4 + RAND.nextInt(2), MAX_TICK_TIME_NS)) {
+                    removeElement(machine);
+                }
+            } else {
+                removeElement(machine);
+            }
+        }
+        findNewPosition(level, pos, properties).ifRight(at -> sendConstellationPing(level, at));
+    }
+
+    @Nonnull
+    @Override
+    public Config getConfig() {
+        return CONFIG;
     }
 }

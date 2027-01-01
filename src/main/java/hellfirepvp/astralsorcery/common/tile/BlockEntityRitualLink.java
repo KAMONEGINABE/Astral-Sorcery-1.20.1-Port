@@ -1,12 +1,13 @@
 package hellfirepvp.astralsorcery.common.tile;
 
 import com.google.common.collect.Lists;
+import hellfirepvp.astralsorcery.client.effect.RitualEffects;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkableTileEntity;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
+import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import hellfirepvp.astralsorcery.common.util.tile.TileUtils;
 import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
-import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -41,7 +42,9 @@ public class BlockEntityRitualLink extends BlockEntityTick implements LinkableTi
         Level level = getLevel();
         if (level == null) return;
 
-        if (!level.isClientSide()) {
+        if (level.isClientSide()) {
+            RitualEffects.tickAnchor(this);
+        } else {
             if (linkedTo != null) {
                 final BlockPos target = linkedTo;
                 ChunkUtils.executeWithChunk(level, target, () -> {

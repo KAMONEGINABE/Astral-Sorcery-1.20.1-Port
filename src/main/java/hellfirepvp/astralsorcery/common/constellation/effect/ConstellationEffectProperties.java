@@ -93,15 +93,4 @@ public class ConstellationEffectProperties {
         this.corruptionEffect = corrupted;
         return this;
     }
-
-    /**
-     * Create a copy of these properties.
-     */
-    @Nonnull
-    public ConstellationEffectProperties copy() {
-        ConstellationEffectProperties copy = new ConstellationEffectProperties(size, potency);
-        copy.effectAmplifier = this.effectAmplifier;
-        copy.corruptionEffect = this.corruptionEffect;
-        return copy;
-    }
 }

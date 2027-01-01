@@ -3,9 +3,12 @@ package hellfirepvp.astralsorcery.common.block.tile;
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
+import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -17,6 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -34,10 +38,15 @@ import javax.annotation.Nullable;
 public class BlockRitualPedestal extends BlockEntityBlock {
 
     private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(2, 0, 2, 14, 3, 14),   // Base
-            Block.box(5, 3, 5, 11, 10, 11),  // Pillar
-            Block.box(3, 10, 3, 13, 12, 13)  // Top
-    );
+            Block.box(0, 0, 0, 16, 2, 16),
+            Block.box(6, 2, 6, 10, 10, 10),
+            Block.box(2, 10, 2, 14, 12, 14),
+            Block.box(1, 2, 6, 5, 6, 10), Block.box(11, 2, 6, 15, 6, 10),
+            Block.box(6, 2, 1, 10, 6, 5), Block.box(6, 2, 11, 10, 6, 15),
+            Block.box(1, 2, 1, 5, 8, 5), Block.box(11, 2, 1, 15, 8, 5),
+            Block.box(1, 2, 11, 5, 8, 15), Block.box(11, 2, 11, 15, 8, 15),
+            Block.box(3, 12, 3, 5, 14, 5), Block.box(11, 12, 3, 13, 14, 5),
+            Block.box(3, 12, 11, 5, 14, 13), Block.box(11, 12, 11, 13, 14, 13));
 
     public BlockRitualPedestal() {
         super(Properties.of()
@@ -67,32 +76,45 @@ public class BlockRitualPedestal extends BlockEntityBlock {
         if (!(be instanceof BlockEntityRitualPedestal pedestal)) {
             return InteractionResult.PASS;
         }
-        ItemStack heldItem = player.getItemInHand(hand);
-        ItemStack inPedestal = pedestal.getHeldCrystal();
-
+        ItemStack held = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) {
-            // Sneak-click: always eject held crystal to player
-            if (!inPedestal.isEmpty()) {
-                pedestal.setHeldCrystal(ItemStack.EMPTY);
-                if (heldItem.isEmpty()) {
-                    player.setItemInHand(hand, inPedestal);
-                } else if (!player.addItem(inPedestal)) {
-                    Block.popResource(level, pos, inPedestal);
-                }
+            ItemStack crystal = pedestal.tryPlaceCrystal(ItemStack.EMPTY);
+            if (held.isEmpty()) {
+                player.setItemInHand(hand, crystal);
+            } else {
+                player.getInventory().placeItemBackInInventory(crystal);
             }
         } else {
-            // Normal click: place held item, return old crystal
-            if (!heldItem.isEmpty() && inPedestal.isEmpty()) {
-                pedestal.setHeldCrystal(heldItem.copyWithCount(1));
-                if (!player.isCreative()) {
-                    heldItem.shrink(1);
-                }
-            } else if (heldItem.isEmpty() && !inPedestal.isEmpty()) {
-                pedestal.setHeldCrystal(ItemStack.EMPTY);
-                player.setItemInHand(hand, inPedestal);
-            }
+            player.setItemInHand(hand, pedestal.tryPlaceCrystal(held));
         }
         return InteractionResult.CONSUME;
+    }
+
+    /** The crystal falls off when something is placed on the pedestal. */
+    @Override
+    public void neighborChanged(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos,
+                                @Nonnull Block block, @Nonnull BlockPos fromPos, boolean isMoving) {
+        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
+        if (!level.isClientSide() && level.getBlockState(pos.above()).isFaceSturdy(level, pos.above(), Direction.DOWN)
+                && level.getBlockEntity(pos) instanceof BlockEntityRitualPedestal pedestal) {
+            ItemUtils.dropItem(level, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5,
+                    pedestal.tryPlaceCrystal(ItemStack.EMPTY));
+        }
+    }
+
+    @Override
+    public void setPlacedBy(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
+                            @Nullable LivingEntity placer, @Nonnull ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer instanceof Player && level.getBlockEntity(pos) instanceof BlockEntityRitualPedestal pedestal) {
+            pedestal.setOwner(placer.getUUID());
+        }
+    }
+
+    @Override
+    public boolean isPathfindable(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos,
+                                  @Nonnull PathComputationType type) {
+        return false;
     }
 
     @Override
@@ -101,7 +123,7 @@ public class BlockRitualPedestal extends BlockEntityBlock {
         if (!state.is(newState.getBlock()) && !level.isClientSide()) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof BlockEntityRitualPedestal pedestal) {
-                ItemStack crystal = pedestal.getHeldCrystal();
+                ItemStack crystal = pedestal.getCurrentCrystal();
                 if (!crystal.isEmpty()) {
                     Block.popResource(level, pos, crystal);
                 }

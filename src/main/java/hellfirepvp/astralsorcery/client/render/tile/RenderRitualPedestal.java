@@ -10,7 +10,6 @@ package hellfirepvp.astralsorcery.client.render.tile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
 import hellfirepvp.astralsorcery.client.util.RenderingUtils;
-import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCelestialCrystal;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
@@ -21,7 +20,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -47,7 +45,7 @@ public class RenderRitualPedestal implements BlockEntityRenderer<BlockEntityRitu
     public void render(@Nonnull BlockEntityRitualPedestal pedestal, float partialTick,
                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
                         int packedLight, int packedOverlay) {
-        ItemStack crystal = pedestal.getHeldCrystal();
+        ItemStack crystal = pedestal.getCurrentCrystal();
         if (crystal.isEmpty()) {
             return;
         }
@@ -60,9 +58,9 @@ public class RenderRitualPedestal implements BlockEntityRenderer<BlockEntityRitu
                 poseStack, bufferSource, pedestal.getLevel(), 0);
         poseStack.popPose();
 
-        ResourceLocation key = pedestal.getAttunedConstellation();
-        if (key != null && ConstellationRegistry.getConstellation(key) instanceof IWeakConstellation constellation) {
-            boolean active = pedestal.isRitualActive();
+        IWeakConstellation constellation = pedestal.getRitualConstellation();
+        if (constellation != null) {
+            boolean active = pedestal.isWorking();
             poseStack.pushPose();
             poseStack.translate(0.5, 1.2, 0.5);
             RenderingDrawUtils.renderLightRayFan(poseStack, bufferSource,

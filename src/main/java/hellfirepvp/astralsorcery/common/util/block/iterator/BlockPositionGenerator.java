@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
@@ -16,6 +17,8 @@ import java.util.function.Predicate;
  * CompoundNBT -> CompoundTag, BlockPos unchanged</p>
  */
 public abstract class BlockPositionGenerator {
+
+    private static final int MAX_ATTEMPTS = 1000;
 
     @Nonnull
     private BiPredicate<BlockPos, Double> posFilter = (pos, radius) -> true;
@@ -37,13 +40,14 @@ public abstract class BlockPositionGenerator {
         return this;
     }
 
-    @Nonnull
+    /** @return null if the filters leave next to nothing of the area */
+    @Nullable
     public final BlockPos generateNextPosition(@Nonnull Vector3 offset, double selectionRadius) {
-        BlockPos next;
-        do {
-            next = genNext(offset, selectionRadius);
-        } while (!posFilter.test(next, selectionRadius));
-        return next;
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            BlockPos next = genNext(offset, selectionRadius);
+            if (posFilter.test(next, selectionRadius)) return next;
+        }
+        return null;
     }
 
     @Nonnull

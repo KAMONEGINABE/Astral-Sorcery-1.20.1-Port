@@ -11,6 +11,7 @@ import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
@@ -679,20 +680,24 @@ public class AstralGameTests {
     public void testRitualKeepsRunningOnScarceStarlight(GameTestHelper helper) {
         // High above the platform, which may be underground, because the ritual needs open sky
         BlockPos center = CENTER.above(300);
+        // The world up there keeps what earlier test runs placed
+        helper.setBlock(center, Blocks.AIR);
         helper.setBlock(center, BlocksAS.RITUAL_PEDESTAL.get());
         StructuresAS.getRitualPedestal().placeInWorld(helper.getLevel(), helper.absolutePos(center));
         ItemStack crystal = new ItemStack(ItemsAS.ATTUNED_ROCK_CRYSTAL.get());
         ((ItemAttunedRockCrystal) crystal.getItem())
                 .setAttunedConstellation(crystal, ConstellationsAS.AEVITAS);
         BlockEntityRitualPedestal pedestal = (BlockEntityRitualPedestal) helper.getBlockEntity(center);
-        pedestal.setHeldCrystal(crystal);
+        ((ItemAttunedRockCrystal) crystal.getItem())
+                .setAttributes(crystal, CrystalPropertiesAS.CREATIVE_COLLECTOR_ATTRIBUTES);
+        pedestal.tryPlaceCrystal(crystal);
 
         Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, center.offset(1, 0, 1));
         pig.setNoGravity(true);
         pig.setHealth(1.0F);
 
         for (int tick = 25; tick < 160; tick++) {
-            helper.runAtTickTime(tick, () -> helper.assertTrue(pedestal.isRitualActive(),
+            helper.runAtTickTime(tick, () -> helper.assertTrue(pedestal.isWorking(),
                     "Ritual must not stop while the pedestal collects starlight"));
         }
         helper.runAtTickTime(160, () -> {

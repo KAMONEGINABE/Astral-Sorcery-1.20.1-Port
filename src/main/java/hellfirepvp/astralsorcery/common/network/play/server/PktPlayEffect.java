@@ -6,6 +6,7 @@ package hellfirepvp.astralsorcery.common.network.play.server;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -115,13 +116,6 @@ public class PktPlayEffect {
                             0.6F, 1F, false);
                 }
             }
-            case RITUAL_ACTIVATE -> {
-                EffectHelper.flareStarlight(center);
-                EffectHelper.vortexStarlight(center);
-                EffectHelper.burstStarlight(center);
-            }
-            case RITUAL_DEACTIVATE ->
-                EffectHelper.dustCloud(center, new Color(130, 170, 240), 16, 1.0f);
             case TRANSMUTATION_COMPLETE -> {
                 EffectHelper.crystalGrowthCluster(center, new Color(160, 200, 255), 12, 0.5f);
                 EffectHelper.sparkleCloud(center, 0.4f, EffectHelper.randomStarlightColor(), 10, 0.12f, 30);
@@ -173,6 +167,14 @@ public class PktPlayEffect {
                 }
             }
             case CELESTIAL_STRIKE -> EffectHelper.celestialStrike(Vec3.atBottomCenterOf(pkt.position));
+            case CONSTELLATION_PING -> {
+                for (int i = 0; i < 6; i++) {
+                    Vec3 motion = Vector3.random().multiply(0.015).toVec3();
+                    EffectHelper.sparkle(center.add(Vector3.random().multiply(0.25).toVec3()), new Color(pkt.auxData),
+                                    0.25F + level.random.nextFloat() * 0.15F, 35 + level.random.nextInt(20))
+                            .setMotion(motion.x, motion.y, motion.z);
+                }
+            }
             default -> {}
         }
     }
@@ -190,12 +192,6 @@ public class PktPlayEffect {
     public enum EffectType {
         /** Altar crafting complete â€” burst of starlight particles upward. */
         ALTAR_CRAFT_COMPLETE,
-
-        /** Ritual activation â€” swirl of constellation-colored particles. */
-        RITUAL_ACTIVATE,
-
-        /** Ritual deactivation â€” particles fade outward. */
-        RITUAL_DEACTIVATE,
 
         /** Block transmutation â€” sparkle at block position. */
         TRANSMUTATION_COMPLETE,
@@ -237,6 +233,8 @@ public class PktPlayEffect {
         CROP_GROWTH,
 
         /** Starlight strikes the ground. */
-        CELESTIAL_STRIKE
+        CELESTIAL_STRIKE,
+        /** A ritual looked at a position, the data is the color of its constellation. */
+        CONSTELLATION_PING
     }
 }

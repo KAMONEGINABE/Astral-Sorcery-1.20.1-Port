@@ -67,9 +67,11 @@ import hellfirepvp.astralsorcery.common.perk.PerkTreeData;
 import hellfirepvp.astralsorcery.common.perk.effect.PerkEffectHelper;
 import hellfirepvp.astralsorcery.common.registry.RegistryResearch;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkRegistry;
+import hellfirepvp.astralsorcery.common.util.BlockDropCaptureAssist;
 import hellfirepvp.astralsorcery.common.world.WorldGenerationAS;
 import hellfirepvp.astralsorcery.common.world.structure.StructureTypesAS;
 import net.minecraft.world.level.GameRules;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 
@@ -202,6 +204,7 @@ public class CommonProxy {
         EventHelperDamageCancelling.attachListeners(forgeBus);
         EventHelperInvulnerability.attachListeners(forgeBus);
         EventHelperSpawnDeny.attachListeners(forgeBus);
+        forgeBus.addListener(EventPriority.LOWEST, BlockDropCaptureAssist.INSTANCE::onDrop);
         EventHelperTemporaryFlight.attachListeners(forgeBus);
         EventHelperInvulnerability.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
         EventHelperSpawnDeny.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
