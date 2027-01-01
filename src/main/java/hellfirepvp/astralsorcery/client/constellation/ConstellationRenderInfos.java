@@ -30,9 +30,11 @@ import java.util.Map;
  * <p>Call {@link #getBackgroundRenderInfo(IConstellation)} to obtain the info
  * for rendering a constellation background in a GUI or world context.</p>
  *
- * <p>1.16 note: the original {@code getBackgroundRenderInfo()} always returned
- * {@code null} because the map look-up was commented out. This port fixes that
- * so the registered backgrounds are actually usable.</p>
+ * <p>1.16 note: the original {@code 1.16-indev} intentionally disabled background
+ * sketch rendering by returning {@code null} from {@link #getBackgroundRenderInfo},
+ * and {@code 1.21.1} removed those assets and drawing code entirely. This port
+ * keeps the registration hook for compatibility while returning {@code null} so
+ * only stars and connection lines are rendered, matching the original game.</p>
  */
 @OnlyIn(Dist.CLIENT)
 public class ConstellationRenderInfos {
@@ -50,12 +52,13 @@ public class ConstellationRenderInfos {
     }
 
     /**
-     * Returns the background render info for the given constellation, or {@code null}
-     * if no background has been registered.
+     * Returns {@code null} to match 1.16.5, where unfinished constellation background
+     * sketches were intentionally disabled so only stars and connection lines render.
      */
     @Nullable
     public static ConstellationBackgroundInfo getBackgroundRenderInfo(@Nonnull IConstellation cst) {
-        return backgroundRenderMap.get(cst);
+        // Intentionally disabled to match 1.16.5 (and 1.21.1, which removed the sketches entirely).
+        return null;
     }
 
     /**

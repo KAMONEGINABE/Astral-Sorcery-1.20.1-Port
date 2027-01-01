@@ -39,7 +39,8 @@ import java.util.function.Supplier;
 
 /**
  * Draws constellations: in GUIs, lying in the world and in the sky.
- * Each consists of a picture of what it depicts, the lines between its stars, and the stars.
+ * Each consists of an optional background picture (disabled by default to match 1.16.5),
+ * the lines between its stars, and the stars.
  */
 @OnlyIn(Dist.CLIENT)
 public final class RenderingConstellationUtils {
