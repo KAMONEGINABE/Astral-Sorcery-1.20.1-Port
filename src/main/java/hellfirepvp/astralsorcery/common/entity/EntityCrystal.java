@@ -2,16 +2,16 @@ package hellfirepvp.astralsorcery.common.entity;
 
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
+import hellfirepvp.astralsorcery.common.item.ItemChisel;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 
@@ -20,17 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Crystal item entity — explosion-resistant and can be chiseled by a player
- * holding a {@link hellfirepvp.astralsorcery.common.item.ItemChisel}.
- * Chiseling splits the crystal: reduces its highest property tier and creates
- * a new inert crystal with some of those properties transferred.
- * {@code lifespan = Integer.MAX_VALUE} prevents natural despawn.
- *
- * <p>1.16 → 1.20: InteractableEntity removed — chisel interaction hooked via
- * {@link #hurt(DamageSource, float)}; uses {@link RandomSource} (Minecraft 1.20
- * replaces java.util.Random for entity-level RNG).</p>
+ * A dropped crystal. It doesn't despawn and breaks into two when a player hits it with a chisel.
  */
-public class EntityCrystal extends EntityItemExplosionResistant {
+public class EntityCrystal extends EntityItemExplosionResistant implements InteractableEntity {
 
     public EntityCrystal(EntityType<? extends EntityCrystal> type, Level level) {
         super(type, level);
@@ -44,37 +36,40 @@ public class EntityCrystal extends EntityItemExplosionResistant {
     }
 
     @Override
-    public boolean hurt(@Nonnull DamageSource source, float amount) {
-        if (!level().isClientSide() && source.getEntity() instanceof Player player) {
-            ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
-            if (!held.isEmpty() && held.getItem() instanceof hellfirepvp.astralsorcery.common.item.ItemChisel) {
-                ItemStack thisStack = getItem();
-                if (!thisStack.isEmpty() && thisStack.getItem() instanceof ItemCrystalBase base) {
-                    CrystalAttributes attrs = base.getAttributes(thisStack);
-                    if (attrs != null && !attrs.isEmpty()) {
-                        boolean doDamage = false;
-                        if (random.nextFloat() < 0.35f) {
-                            int fortune = EnchantmentHelper.getEnchantments(held)
-                                    .getOrDefault(Enchantments.BLOCK_FORTUNE, 0);
-                            doDamage = splitCrystal(base, thisStack, attrs, fortune, random);
-                        }
-                        if (doDamage || random.nextFloat() < 0.35f) {
-                            held.hurtAndBreak(1, player,
-                                    p -> p.broadcastBreakEvent(InteractionHand.MAIN_HAND));
-                        }
-                        return true;
-                    }
-                }
-            }
+    public boolean isPickable() {
+        return true;
+    }
+
+    @Override
+    public boolean isAttackable() {
+        return true;
+    }
+
+    @Override
+    public boolean skipAttackInteraction(@Nonnull Entity attacker) {
+        if (attacker instanceof ServerPlayer player && player.getMainHandItem().getItem() instanceof ItemChisel) {
+            chisel(player, player.getMainHandItem());
         }
-        return super.hurt(source, amount);
+        return true;
+    }
+
+    private void chisel(@Nonnull ServerPlayer player, @Nonnull ItemStack chisel) {
+        ItemStack stack = getItem();
+        if (!(stack.getItem() instanceof ItemCrystalBase crystal)) return;
+        CrystalAttributes attributes = crystal.getAttributes(stack);
+        if (attributes == null) return;
+        boolean split = random.nextFloat() < 0.35F && splitCrystal(crystal, stack, attributes,
+                chisel.getEnchantmentLevel(Enchantments.BLOCK_FORTUNE), random);
+        if (split || random.nextFloat() < 0.35F) {
+            chisel.hurtAndBreak(1, player, entity -> entity.broadcastBreakEvent(InteractionHand.MAIN_HAND));
+        }
     }
 
     private boolean splitCrystal(ItemCrystalBase base, ItemStack thisStack,
                                    CrystalAttributes attrs, int fortune,
                                    @Nonnull RandomSource rng) {
-        ItemStack created = new ItemStack(base);
-        if (created.isEmpty()) return false;
+        ItemCrystalBase splinter = base.getInertDuplicateItem();
+        ItemStack created = new ItemStack(splinter);
 
         int maxSplit = Mth.ceil(attrs.getTotalTierLevel() / 2f);
         if (maxSplit >= attrs.getTotalTierLevel()) return false;
@@ -102,7 +97,7 @@ public class EntityCrystal extends EntityItemExplosionResistant {
         }
 
         base.setAttributes(thisStack, resultThis);
-        base.setAttributes(created, splitBuilder.build());
+        splinter.setAttributes(created, splitBuilder.build());
         ItemUtils.dropItemNaturally(level(), getX(), getY() + 0.25, getZ(), created);
         return true;
     }
