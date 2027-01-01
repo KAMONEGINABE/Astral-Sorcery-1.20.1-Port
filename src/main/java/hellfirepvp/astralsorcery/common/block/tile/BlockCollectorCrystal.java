@@ -8,6 +8,7 @@ import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -78,7 +79,7 @@ public class BlockCollectorCrystal extends BlockEntityBlock {
             collector.setAttunedConstellation(cItem.getAttunedConstellation(stack));
             collector.setTraitConstellation(cItem.getTraitConstellation(stack));
         }
-        collector.setCelestial(celestial);
+        collector.updateData(placer instanceof Player ? placer.getUUID() : null, celestial);
     }
 
     @Nonnull

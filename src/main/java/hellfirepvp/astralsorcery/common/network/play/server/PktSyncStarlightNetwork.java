@@ -22,8 +22,8 @@ import java.util.function.Supplier;
 
 /**
  * Server -> Client packet that syncs starlight network topology for rendering
- * beam effects. Clients need to know the source position, all links starlight
- * from it passes through, and its current starlight level.
+ * beam effects. Clients need to know the source position and all links starlight
+ * from it passes through.
  *
  * <p>1.16 -> 1.20 changes:
  * PacketBuffer -> FriendlyByteBuf,
@@ -35,19 +35,15 @@ public class PktSyncStarlightNetwork {
     private final BlockPos source;
     @Nonnull
     private final List<TransmissionLink> links;
-    private final double starlight;
 
     /**
      * @param source           the starlight source block position
-     * @param links all links reachable from the source
-     * @param starlight        current starlight level at the source
+     * @param links            all links that its starlight flows along
      */
     public PktSyncStarlightNetwork(@Nonnull BlockPos source,
-                                   @Nonnull List<TransmissionLink> links,
-                                   double starlight) {
+                                   @Nonnull List<TransmissionLink> links) {
         this.source = source;
         this.links = new ArrayList<>(links);
-        this.starlight = starlight;
     }
 
     @Nonnull
@@ -60,13 +56,8 @@ public class PktSyncStarlightNetwork {
         return Collections.unmodifiableList(links);
     }
 
-    public double getStarlight() {
-        return starlight;
-    }
-
     public static void encode(@Nonnull PktSyncStarlightNetwork msg, @Nonnull FriendlyByteBuf buf) {
         buf.writeBlockPos(msg.source);
-        buf.writeDouble(msg.starlight);
         buf.writeVarInt(msg.links.size());
         for (TransmissionLink link : msg.links) {
             buf.writeBlockPos(link.getFrom());
@@ -77,13 +68,12 @@ public class PktSyncStarlightNetwork {
     @Nonnull
     public static PktSyncStarlightNetwork decode(@Nonnull FriendlyByteBuf buf) {
         BlockPos source = buf.readBlockPos();
-        double starlight = buf.readDouble();
         int count = buf.readVarInt();
         List<TransmissionLink> links = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             links.add(new TransmissionLink(buf.readBlockPos(), buf.readBlockPos()));
         }
-        return new PktSyncStarlightNetwork(source, links, starlight);
+        return new PktSyncStarlightNetwork(source, links);
     }
 
     public static void handle(@Nonnull PktSyncStarlightNetwork msg,
@@ -94,8 +84,8 @@ public class PktSyncStarlightNetwork {
     }
 
     private static void handleClient(@Nonnull PktSyncStarlightNetwork msg) {
-        ClientStarlightNetworkCache.updateSource(msg.source, msg.links, msg.starlight);
-        AstralSorcery.log.debug("Synced starlight network: source={}, links={}, starlight={}",
-                msg.source.toShortString(), msg.links.size(), msg.starlight);
+        ClientStarlightNetworkCache.updateSource(msg.source, msg.links);
+        AstralSorcery.log.debug("Synced starlight network: source={}, links={}",
+                msg.source.toShortString(), msg.links.size());
     }
 }

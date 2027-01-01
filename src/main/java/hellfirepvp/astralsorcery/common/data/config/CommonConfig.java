@@ -42,17 +42,14 @@ public final class CommonConfig {
     /** Maximum range (blocks) for starlight transmission links. */
     public final ForgeConfigSpec.IntValue maxNetworkRange;
 
-    /** Maximum number of connections a single node can have. */
-    public final ForgeConfigSpec.IntValue maxNodeConnections;
-
-    /** Base starlight output per tick for a collector crystal under open sky. */
+    /** Multiplier for the starlight output of collector crystals. */
     public final ForgeConfigSpec.DoubleValue baseCollectorOutput;
-
-    /** Transmission loss per block of distance (fraction, 0 = no loss). */
-    public final ForgeConfigSpec.DoubleValue transmissionLossPerBlock;
 
     /** Whether collector crystals can collect starlight during the day (reduced). */
     public final ForgeConfigSpec.BooleanValue allowDaytimeCollection;
+
+    /** Whether beams of colored lenses affect players. */
+    public final ForgeConfigSpec.BooleanValue coloredLensesAffectPlayers;
 
     // ========================================================================
     // Altar Crafting
@@ -179,18 +176,15 @@ public final class CommonConfig {
         maxNetworkRange = builder
                 .comment("Maximum range (blocks) for starlight transmission links")
                 .defineInRange("maxRange", 16, 4, 64);
-        maxNodeConnections = builder
-                .comment("Maximum number of links a single transmission node can have")
-                .defineInRange("maxConnections", 8, 1, 32);
         baseCollectorOutput = builder
-                .comment("Base starlight output per tick for a collector crystal under open sky at night")
+                .comment("Multiplier for the starlight output of collector crystals")
                 .defineInRange("baseCollectorOutput", 1.0, 0.1, 10.0);
-        transmissionLossPerBlock = builder
-                .comment("Starlight fraction lost per block of transmission distance (0 = lossless)")
-                .defineInRange("transmissionLossPerBlock", 0.005, 0.0, 0.1);
         allowDaytimeCollection = builder
                 .comment("Whether collector crystals can collect reduced starlight during the day")
                 .define("allowDaytimeCollection", true);
+        coloredLensesAffectPlayers = builder
+                .comment("Set this to false to prevent players from being affected by entity-related colored lens effects")
+                .define("coloredLensesAffectPlayers", true);
         builder.pop();
 
         // --- Altar Crafting ---

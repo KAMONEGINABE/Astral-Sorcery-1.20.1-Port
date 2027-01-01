@@ -1,13 +1,16 @@
 package hellfirepvp.astralsorcery.common.util;
 
+import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.util.block.BlockPredicate;
 import hellfirepvp.astralsorcery.common.util.data.CollectionUtils;
-import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import hellfirepvp.astralsorcery.common.util.object.ObjectReference;
+import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.Tags;
@@ -36,6 +39,10 @@ import java.util.function.Predicate;
 public class RaytraceAssist {
 
     private static final List<BlockPredicate> passable = new ArrayList<>();
+    /** Other blocks that had the glass material. */
+    private static final Set<Block> GLASS_LIKE = Set.of(Blocks.GLOWSTONE, Blocks.SEA_LANTERN, Blocks.BEACON,
+            Blocks.CONDUIT, BlocksAS.LENS.get(), BlocksAS.PRISM.get(), BlocksAS.SPECTRAL_RELAY.get(),
+            BlocksAS.RITUAL_LINK.get(), BlocksAS.ILLUMINATOR.get(), BlocksAS.GATEWAY.get());
     private static final double STEP_WIDTH = 0.1;
     private static final Vector3 CENTRALIZE = new Vector3(0.5, 0.5, 0.5);
 
@@ -187,6 +194,6 @@ public class RaytraceAssist {
     static {
         // In 1.20, Material is removed. Use Forge glass tags instead of Material.GLASS.
         addPassable((level, pos, state) -> state.getFluidState().isEmpty()
-                && (state.is(Tags.Blocks.GLASS) || state.is(Tags.Blocks.GLASS_PANES)));
+                && (state.is(Tags.Blocks.GLASS) || state.is(Tags.Blocks.GLASS_PANES) || GLASS_LIKE.contains(state.getBlock())));
     }
 }

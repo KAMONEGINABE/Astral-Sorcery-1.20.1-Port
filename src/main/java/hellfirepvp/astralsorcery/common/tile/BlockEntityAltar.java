@@ -22,8 +22,6 @@ import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
-import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
-import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
@@ -93,7 +91,6 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
     @Nullable
     private CompoundTag unresolvedRecipe = null;
 
-    private boolean registeredInNetwork = false;
 
     // Client-side sound instances typed as Object to avoid server-side class loading.
     // NOT @OnlyIn: dist-cleaner strips @OnlyIn instance fields but not their constructor
@@ -105,20 +102,6 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
         super(BlockEntityTypesAS.ALTAR.get(), pos, state);
     }
 
-    @Override
-    protected void onFirstTick() {
-        super.onFirstTick();
-
-        if (!isClientSide() && !registeredInNetwork) {
-            StarlightNetworkHelper.registerReceiver(getLevel(), getBlockPos(), this);
-            registeredInNetwork = true;
-            // Auto-link any collector crystals above and within range
-            WorldNetworkHandler handler = StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) {
-                handler.attemptAutoLinkTo(getBlockPos());
-            }
-        }
-    }
 
     @Override
     public void tick() {
@@ -249,11 +232,6 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
         }
     }
 
-    @Override
-    public double getMaxStarlightInput() {
-        // Limited per category in collectStarlight
-        return Double.MAX_VALUE;
-    }
 
     // ========================================================================
     // Crafting
@@ -465,11 +443,6 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
         return getAltarType() == BlockAltar.AltarType.RADIANCE ? box.inflate(RELAY_RADIUS, 0, RELAY_RADIUS) : box;
     }
 
-    @Nullable
-    @Override
-    public Level getReceiverLevel() {
-        return getLevel();
-    }
 
     @Nonnull
     @Override
@@ -512,17 +485,6 @@ public class BlockEntityAltar extends BlockEntityTick implements IStarlightRecei
         return super.getCapability(cap, side);
     }
 
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (!isClientSide() && !isChunkUnloaded()) {
-            WorldNetworkHandler handler = StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) {
-                handler.removeAutoLinkTo(getBlockPos());
-            }
-            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
-        }
-    }
 
     // ========================================================================
     // NBT serialization

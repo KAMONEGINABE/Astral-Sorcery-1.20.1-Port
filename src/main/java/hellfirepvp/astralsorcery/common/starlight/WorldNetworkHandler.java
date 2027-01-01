@@ -1,200 +1,82 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.starlight;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.auxiliary.TransmutationHelper;
-import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
+import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightNetwork;
-import hellfirepvp.astralsorcery.common.starlight.transmission.NodeConnection;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
+import hellfirepvp.astralsorcery.common.util.RaytraceAssist;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Per-dimension orchestrator for the starlight transmission network.
- * Persists via {@link SavedData} (one instance per dimension) and drives
- * the tick loop: resolve source production → distribute → deliver to receivers
- * → sync beam data to clients.
- *
- * <p>Graph topology (nodes and links) lives in {@link StarlightGraph}.
- * BFS distribution math lives in {@link StarlightDistributor}.
- * This class wires them together with Minecraft world interactions and persistence.</p>
- *
- * <p>Block entities interact through {@link StarlightNetworkHelper}, which routes
- * calls here. External callers should prefer that facade.</p>
- *
- * <p>1.16 → 1.20: WorldSavedData → SavedData,
- * computeIfAbsent on ServerLevel.getDataStorage(),
- * RegistryKey&lt;World&gt; → ResourceKey&lt;Level&gt;.</p>
+ * Runs the starlight network of one dimension: lets sources produce starlight, brings it to
+ * the blocks at the end of their links and tells clients about the beams.
  */
 public class WorldNetworkHandler extends SavedData {
 
     private static final String DATA_NAME = AstralSorcery.MODID + "_starlight_network";
+    private static final int LIGHTNING_CHANCE = 40;
 
     @Nonnull
-    private final ResourceKey<Level> dimension;
+    private final ServerLevel level;
     @Nonnull
     private final StarlightGraph graph;
+    /** Beams of each source that clients know about. */
+    @Nonnull
+    private final Map<BlockPos, Set<TransmissionLink>> syncedLinks = new HashMap<>();
 
-    private WorldNetworkHandler(@Nonnull ResourceKey<Level> dimension) {
-        this.dimension = dimension;
-        this.graph = new StarlightGraph();
-    }
-
-    private WorldNetworkHandler(@Nonnull ResourceKey<Level> dimension,
-                                @Nonnull StarlightGraph graph) {
-        this.dimension = dimension;
+    private WorldNetworkHandler(@Nonnull ServerLevel level, @Nonnull StarlightGraph graph) {
+        this.level = level;
         this.graph = graph;
     }
 
-    // ========================================================================
-    // Factory methods
-    // ========================================================================
-
-    /**
-     * Gets or creates the starlight network handler for the given server level.
-     */
     @Nonnull
     public static WorldNetworkHandler getOrCreate(@Nonnull ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                tag -> load(tag, level.dimension()),
-                () -> new WorldNetworkHandler(level.dimension()),
-                DATA_NAME
-        );
-    }
-
-    /**
-     * Gets the handler if it already exists, without creating a new one.
-     * Used by tick handlers that must not force-create a storage entry.
-     */
-    @Nullable
-    public static WorldNetworkHandler getIfPresent(@Nonnull ServerLevel level) {
-        return level.getDataStorage().get(
-                tag -> load(tag, level.dimension()),
-                DATA_NAME
-        );
+                tag -> new WorldNetworkHandler(level, StarlightGraph.loadFromNBT(tag)),
+                () -> new WorldNetworkHandler(level, new StarlightGraph()),
+                DATA_NAME);
     }
 
     @Nonnull
-    public ResourceKey<Level> getDimension() {
-        return dimension;
-    }
-
-    // ========================================================================
-    // Source API — delegates to graph + marks dirty
-    // ========================================================================
-
-    public void registerSource(@Nonnull BlockPos pos,
-                               @Nullable ResourceLocation constellation,
-                               boolean autoLink) {
-        graph.registerSource(pos, constellation, autoLink);
-        setDirty();
-    }
-
-    public void removeSource(@Nonnull BlockPos pos) {
-        graph.removeSource(pos);
-        setDirty();
-    }
-
-    public void updateSourceConstellation(@Nonnull BlockPos pos,
-                                          @Nullable ResourceLocation constellation) {
-        graph.updateSourceConstellation(pos, constellation);
-        setDirty();
-    }
-
-    public void storeIndependentSourceData(@Nonnull BlockPos pos, @Nonnull CompoundTag data) {
-        graph.storeIndependentSourceData(pos, data);
-        setDirty();
-    }
-
-    @Nullable
-    public CompoundTag getIndependentSourceData(@Nonnull BlockPos pos) {
-        return graph.getIndependentSourceData(pos);
+    public ServerLevel getLevel() {
+        return level;
     }
 
     @Nonnull
-    public Set<BlockPos> getSourcePositions() {
-        return graph.getSourcePositions();
-    }
-
-    public boolean hasSource(@Nonnull BlockPos pos) {
-        return graph.hasSource(pos);
-    }
-
-    @Nullable
-    public StarlightGraph.SourceEntry getSource(@Nonnull BlockPos pos) {
-        return graph.getSource(pos);
+    public StarlightGraph getGraph() {
+        return graph;
     }
 
     // ========================================================================
-    // Receiver API — delegates to graph + marks dirty
+    // Nodes and links
     // ========================================================================
 
-    public void registerReceiver(@Nonnull BlockPos pos, double maxInput) {
-        graph.registerReceiver(pos, maxInput);
-        setDirty();
+    public void updateSource(@Nonnull BlockEntityCollectorCrystal crystal) {
+        if (graph.addSource(crystal.getBlockPos()).update(crystal)) {
+            setDirty();
+        }
     }
 
-    public void removeReceiver(@Nonnull BlockPos pos) {
-        graph.removeReceiver(pos);
-        setDirty();
-    }
-
-    public boolean hasReceiver(@Nonnull BlockPos pos) {
-        return graph.hasReceiver(pos);
-    }
-
-    @Nonnull
-    public Set<BlockPos> getReceiverPositions() {
-        return graph.getReceiverPositions();
-    }
-
-    // ========================================================================
-    // Transmission API — delegates to graph + marks dirty
-    // ========================================================================
-
-    public void registerTransmission(@Nonnull BlockPos pos, double efficiency) {
-        graph.registerTransmission(pos, efficiency);
-        setDirty();
-    }
-
-    public void removeTransmission(@Nonnull BlockPos pos) {
-        graph.removeTransmission(pos);
-        setDirty();
-    }
-
-    public boolean hasTransmission(@Nonnull BlockPos pos) {
-        return graph.hasTransmission(pos);
-    }
-
-    // ========================================================================
-    // Node API — delegates to graph + marks dirty
-    // ========================================================================
-
-    public boolean hasNode(@Nonnull BlockPos pos) {
-        return graph.hasNode(pos);
+    public void updateLens(@Nonnull BlockPos pos, @Nonnull StarlightGraph.LensEntry lens) {
+        if (graph.setLens(pos, lens)) {
+            setDirty();
+        }
     }
 
     public void removeNode(@Nonnull BlockPos pos) {
@@ -202,204 +84,128 @@ public class WorldNetworkHandler extends SavedData {
         setDirty();
     }
 
-    // ========================================================================
-    // Link API — delegates to graph + marks dirty on change
-    // ========================================================================
-
-    public boolean addLink(@Nonnull BlockPos from, @Nonnull BlockPos to) {
-        boolean added = graph.addLink(from, to);
-        if (added) {
-            setDirty();
-        }
-        return added;
+    /** Adds a link or, if there is one already, looks again whether anything blocks it. */
+    public void addLink(@Nonnull BlockPos from, @Nonnull BlockPos to) {
+        graph.addLink(from, to, isClear(from, to));
+        setDirty();
     }
 
-    public boolean removeLink(@Nonnull BlockPos from, @Nonnull BlockPos to) {
-        boolean removed = graph.removeLink(from, to);
-        if (removed) {
+    public void removeLink(@Nonnull BlockPos from, @Nonnull BlockPos to) {
+        if (graph.removeLink(from, to)) {
             setDirty();
         }
-        return removed;
-    }
-
-    @Nonnull
-    public Set<TransmissionLink> getActiveLinks() {
-        return graph.getActiveLinks();
     }
 
     @Nonnull
     public List<BlockPos> getOutgoingTargets(@Nonnull BlockPos from) {
-        return graph.getOutgoingTargets(from);
+        return graph.getLinksFrom(from).stream().map(StarlightGraph.Link::getTo).toList();
+    }
+
+    /** Links that the starlight of a source flows along. */
+    @Nonnull
+    public Set<TransmissionLink> getActiveLinks(@Nonnull BlockPos source) {
+        return graph.getChain(source).links();
+    }
+
+    private boolean isClear(@Nonnull BlockPos from, @Nonnull BlockPos to) {
+        if (!level.hasChunksAt(
+                Math.min(from.getX(), to.getX()), Math.min(from.getZ(), to.getZ()),
+                Math.max(from.getX(), to.getX()), Math.max(from.getZ(), to.getZ()))) {
+            // Nothing can have changed there since the last look
+            return graph.isClear(from, to);
+        }
+        return new RaytraceAssist(from, to).isClear(level);
+    }
+
+    /** Has to be called whenever a block is replaced by a different one. */
+    public void onBlockChange(@Nonnull BlockPos pos) {
+        if (graph.recheckLinksAround(pos, this::isClear)) {
+            setDirty();
+        }
+    }
+
+    /** Links the crystals of shrines and the like to a block below them. */
+    public void attemptAutoLinkTo(@Nonnull BlockPos pos) {
+        for (StarlightSource source : getAutoLinkSources(pos)) {
+            if (source.getPos().getY() > pos.getY()) {
+                addLink(source.getPos(), pos);
+            }
+        }
+    }
+
+    public void removeAutoLinkTo(@Nonnull BlockPos pos) {
+        for (StarlightSource source : getAutoLinkSources(pos)) {
+            removeLink(source.getPos(), pos);
+        }
     }
 
     @Nonnull
-    public List<BlockPos> getIncomingSources(@Nonnull BlockPos to) {
-        return graph.getIncomingSources(to);
+    private List<StarlightSource> getAutoLinkSources(@Nonnull BlockPos pos) {
+        double range = StarlightNetworkHelper.getMaxLinkRange();
+        return graph.getSources().stream()
+                .filter(source -> source.isAutoLink() && source.getPos().distSqr(pos) <= range * range)
+                .toList();
     }
 
     // ========================================================================
-    // Auto-link API — delegates to graph + marks dirty
+    // Transmission
     // ========================================================================
 
-    public void attemptAutoLinkFrom(@Nonnull BlockPos sourcePos) {
-        graph.attemptAutoLinkFrom(sourcePos);
-        setDirty();
-    }
-
-    public void attemptAutoLinkTo(@Nonnull BlockPos receiverPos) {
-        graph.attemptAutoLinkTo(receiverPos);
-        setDirty();
-    }
-
-    public void removeAutoLinkTo(@Nonnull BlockPos receiverPos) {
-        graph.removeAutoLinkTo(receiverPos);
-        setDirty();
-    }
-
-    // ========================================================================
-    // Network info queries
-    // ========================================================================
-
-    /**
-     * Gets a {@link NodeConnection} view of the node at the given position,
-     * or null if the position is not a registered node.
-     */
-    @Nullable
-    public NodeConnection getNodeInfo(@Nonnull BlockPos pos) {
-        if (!hasNode(pos)) {
-            return null;
-        }
-        NodeConnection node = new NodeConnection(pos, dimension);
-        node.setSource(graph.hasSource(pos));
-        node.setReceiver(graph.hasReceiver(pos));
-        node.setTransmission(graph.hasTransmission(pos));
-        for (BlockPos target : graph.getOutgoingTargets(pos)) {
-            node.addConnection(target);
-        }
-        return node;
-    }
-
-    public int getNodeCount() {
-        return graph.getNodeCount();
-    }
-
-    public int getLinkCount() {
-        return graph.getLinkCount();
-    }
-
-    // ========================================================================
-    // Server tick — orchestration
-    // ========================================================================
-
-    /**
-     * Distributes starlight for one tick. Called once per dimension per server tick
-     * by {@link StarlightNetworkRegistry}.
-     *
-     * <p>Steps:
-     * <ol>
-     *   <li>Resolve production from block entities for each registered source.</li>
-     *   <li>Run BFS distribution via {@link StarlightDistributor} (pure math).</li>
-     *   <li>Deliver accumulated amounts to receiver block entities.</li>
-     *   <li>Feed transmutation accumulation into {@link TransmutationHelper}.</li>
-     *   <li>Sync topology changes to tracking clients.</li>
-     * </ol>
-     */
-    public void tick(@Nonnull ServerLevel level) {
-        graph.rebuildAdjacencyIfNeeded();
-
-        // Step 1: resolve production from block entities
-        Map<BlockPos, Double> sourceProductions = new HashMap<>();
-        Map<BlockPos, ResourceLocation> sourceConstellations = new HashMap<>();
-        for (BlockPos sourcePos : graph.getSourcePositions()) {
-            StarlightGraph.SourceEntry source = graph.getSource(sourcePos);
-            if (source == null) continue;
-            double production = resolveSourceProduction(level, sourcePos, source);
-            if (production > 0) {
-                sourceProductions.put(sourcePos, production);
-                sourceConstellations.put(sourcePos, source.getConstellation());
+    public void tick() {
+        for (StarlightSource source : List.copyOf(graph.getSources())) {
+            if (updateLoadedSource(source)) {
+                transmit(source);
             }
         }
-
-        // Step 2: BFS distribution (no Minecraft world access inside the distributor)
-        double lossPerBlock = CommonConfig.CONFIG.transmissionLossPerBlock.get();
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                graph.getAdjacency(),
-                graph.getTransmissionEfficiencies(),
-                graph.getReceiverPositions(),
-                sourceProductions,
-                sourceConstellations,
-                lossPerBlock);
-
-        // Step 3: deliver to receivers (cap at maxInput)
-        Map<BlockPos, Double> receiverMaxInputs = graph.getReceiverMaxInputs();
-        for (Map.Entry<BlockPos, Double> entry : result.receiverAccumulation().entrySet()) {
-            BlockPos receiverPos = entry.getKey();
-            double maxInput = receiverMaxInputs.getOrDefault(receiverPos, Double.MAX_VALUE);
-            double delivered = Math.min(entry.getValue(), maxInput);
-            ResourceLocation constellation = result.receiverConstellations().get(receiverPos);
-            deliverStarlight(level, receiverPos, delivered, constellation);
-        }
-
-        // Step 4: feed block transmutation
-        for (Map.Entry<BlockPos, Double> entry : result.transmutationAccumulation().entrySet()) {
-            BlockPos targetPos = entry.getKey();
-            boolean completed = TransmutationHelper.addStarlight(level, targetPos, entry.getValue());
-            if (completed) {
-                PacketChannel.sendToAllTracking(
-                        new PktPlayEffect(PktPlayEffect.EffectType.TRANSMUTATION_COMPLETE, targetPos),
-                        level, targetPos);
-            }
-        }
-
-        // Step 5: sync topology changes to tracking clients
-        syncDirtySources(level);
+        syncChangedLinks();
     }
 
-    // ========================================================================
-    // Block entity interaction
-    // ========================================================================
+    /** @return false if the source doesn't exist any longer */
+    private boolean updateLoadedSource(@Nonnull StarlightSource source) {
+        if (!level.isLoaded(source.getPos())) return true;
+        if (level.getBlockEntity(source.getPos()) instanceof BlockEntityCollectorCrystal crystal) {
+            updateSource(crystal);
+            return true;
+        }
+        removeNode(source.getPos());
+        return false;
+    }
 
-    /**
-     * Resolves actual starlight production for a source by querying its block entity.
-     * Falls back to cached independent data if the chunk is unloaded.
-     */
-    private double resolveSourceProduction(@Nonnull ServerLevel level,
-                                           @Nonnull BlockPos sourcePos,
-                                           @Nonnull StarlightGraph.SourceEntry source) {
-        if (level.isLoaded(sourcePos)) {
-            BlockEntity be = level.getBlockEntity(sourcePos);
-            if (be instanceof IStarlightSource starlightSource) {
-                double prod = starlightSource.getStarlightProduction();
-                // Update cached data for when the chunk later unloads
-                if (be instanceof IIndependentStarlightSource independentSource) {
-                    graph.storeIndependentSourceData(sourcePos, independentSource.serializeSourceNBT());
+    private void transmit(@Nonnull StarlightSource source) {
+        StarlightChain chain = graph.getChain(source.getPos());
+        // Only works while anything that the starlight passes is loaded
+        if (chain.links().stream().noneMatch(link -> level.isLoaded(link.getTo()))) return;
+
+        double starlight = source.produce(level);
+        IWeakConstellation constellation = source.getConstellation();
+        if (starlight <= 0 || constellation == null) return;
+
+        BlockPos closest = source.getClosestSource();
+        if (closest != null && level.random.nextInt(LIGHTNING_CHANCE) == 0) {
+            PacketChannel.sendToAllTracking(new PktPlayEffect(PktPlayEffect.EffectType.LIGHTNING, source.getPos(),
+                    constellation.getConstellationColor().darker().getRGB(), closest), level, source.getPos());
+        }
+
+        chain.endpoints().forEach((pos, share) -> {
+            if (level.isLoaded(pos)) {
+                deliver(pos, constellation, starlight * share);
+            }
+        });
+        if (starlight > 0.01) {
+            chain.lensEffects().forEach((pos, share) -> {
+                if (share >= 0.01F && level.isLoaded(pos)
+                        && level.getBlockEntity(pos) instanceof BlockEntityLens lens) {
+                    lens.transmissionTick((float) (starlight * share));
                 }
-                return starlightSource.hasSkyAccess() ? prod : 0;
-            }
-            return 0; // Stale registration — block entity no longer implements IStarlightSource
+            });
         }
-
-        // Chunk unloaded — use the last-known cached production if the source supports auto-link
-        if (source.isAutoLink()) {
-            CompoundTag cached = graph.getIndependentSourceData(sourcePos);
-            if (cached != null && cached.contains("cachedProduction")) {
-                return cached.getDouble("cachedProduction");
-            }
-        }
-        return 0;
     }
 
-    /** Delivers the given amount of starlight to the receiver at the given position. */
-    private void deliverStarlight(@Nonnull ServerLevel level,
-                                  @Nonnull BlockPos receiverPos,
-                                  double amount,
-                                  @Nullable ResourceLocation constellation) {
-        if (!level.isLoaded(receiverPos)) {
-            return;
-        }
-        BlockEntity be = level.getBlockEntity(receiverPos);
-        if (be instanceof IStarlightReceiver receiver) {
-            receiver.receiveStarlight(amount, constellation);
+    private void deliver(@Nonnull BlockPos pos, @Nonnull IWeakConstellation constellation, double amount) {
+        if (level.getBlockEntity(pos) instanceof IStarlightReceiver receiver) {
+            receiver.receiveStarlight(amount, constellation.getRegistryName());
+        } else {
+            TransmutationHelper.receiveStarlight(level, pos, amount);
         }
     }
 
@@ -407,58 +213,32 @@ public class WorldNetworkHandler extends SavedData {
     // Client synchronization
     // ========================================================================
 
-    /**
-     * Sends beam-sync packets for all sources that changed since the last tick.
-     * Clients keep the network of the whole dimension, see {@link #syncAllToPlayer},
-     * so players far away need the changes as well.
-     */
-    private void syncDirtySources(@Nonnull ServerLevel level) {
-        Set<BlockPos> dirty = graph.takeDirtySourcePositions();
-        for (BlockPos sourcePos : dirty) {
-            List<TransmissionLink> links = getReachableLinks(sourcePos);
-            StarlightGraph.SourceEntry source = graph.getSource(sourcePos);
-            double starlight = source != null ? resolveSourceProduction(level, sourcePos, source) : 0;
-
-            PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, links, starlight);
-            PacketChannel.sendToDimension(pkt, level);
+    private void syncChangedLinks() {
+        for (BlockPos pos : new ArrayList<>(syncedLinks.keySet())) {
+            if (graph.getSource(pos) == null) {
+                syncedLinks.remove(pos);
+                PacketChannel.sendToDimension(new PktSyncStarlightNetwork(pos, List.of()), level);
+            }
+        }
+        for (StarlightSource source : graph.getSources()) {
+            Set<TransmissionLink> links = getActiveLinks(source.getPos());
+            if (!links.equals(syncedLinks.put(source.getPos(), links))) {
+                PacketChannel.sendToDimension(
+                        new PktSyncStarlightNetwork(source.getPos(), List.copyOf(links)), level);
+            }
         }
     }
 
-    /** Gets all links that starlight from the given source passes through. */
-    @Nonnull
-    public List<TransmissionLink> getReachableLinks(@Nonnull BlockPos sourcePos) {
-        return graph.getReachableLinks(sourcePos);
-    }
-
-    /**
-     * Syncs the full network state to a single player.
-     * Call on login and dimension change so the client can render beams immediately.
-     */
-    public void syncAllToPlayer(@Nonnull ServerPlayer player, @Nonnull ServerLevel level) {
-        for (BlockPos sourcePos : graph.getSourcePositions()) {
-            StarlightGraph.SourceEntry source = graph.getSource(sourcePos);
-            List<TransmissionLink> links = getReachableLinks(sourcePos);
-            double starlight = source != null ? resolveSourceProduction(level, sourcePos, source) : 0;
-
-            PktSyncStarlightNetwork pkt = new PktSyncStarlightNetwork(sourcePos, links, starlight);
-            PacketChannel.sendToPlayer(pkt, player);
+    public void syncAllToPlayer(@Nonnull ServerPlayer player) {
+        for (StarlightSource source : graph.getSources()) {
+            PacketChannel.sendToPlayer(new PktSyncStarlightNetwork(source.getPos(),
+                    List.copyOf(getActiveLinks(source.getPos()))), player);
         }
     }
-
-    // ========================================================================
-    // SavedData persistence
-    // ========================================================================
 
     @Override
     @Nonnull
     public CompoundTag save(@Nonnull CompoundTag tag) {
         return graph.saveToNBT(tag);
-    }
-
-    @Nonnull
-    private static WorldNetworkHandler load(@Nonnull CompoundTag tag,
-                                            @Nonnull ResourceKey<Level> dimension) {
-        StarlightGraph graph = StarlightGraph.loadFromNBT(tag, dimension);
-        return new WorldNetworkHandler(dimension, graph);
     }
 }

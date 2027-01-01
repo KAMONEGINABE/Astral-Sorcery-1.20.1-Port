@@ -1,7 +1,6 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
 import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
-import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
@@ -11,7 +10,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -101,54 +99,7 @@ public class BlockPrism extends BlockEntityBlock {
     public InteractionResult use(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos,
                                  @Nonnull Player player, @Nonnull InteractionHand hand,
                                  @Nonnull BlockHitResult hit) {
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        BlockEntity be = level.getBlockEntity(pos);
-        if (!(be instanceof BlockEntityPrism prism)) return InteractionResult.PASS;
-
-        ItemStack inHand = player.getItemInHand(hand);
-
-        if (player.isShiftKeyDown()) {
-            // Shift-click: retrieve crystal first, then lens
-            ItemStack crystal = prism.getHeldCrystal();
-            if (!crystal.isEmpty()) {
-                prism.setHeldCrystal(ItemStack.EMPTY);
-                if (!player.addItem(crystal)) Block.popResource(level, pos, crystal);
-                return InteractionResult.CONSUME;
-            }
-            ItemStack lens = prism.getInsertedLens();
-            if (lens != null && !lens.isEmpty()) {
-                prism.setInsertedLens(null);
-                ItemColoredLens.detach(level, pos, player, hand, player.isCreative() ? ItemStack.EMPTY : lens);
-                return InteractionResult.CONSUME;
-            }
-        } else if (inHand.getItem() instanceof ItemCrystalBase && prism.getHeldCrystal().isEmpty()) {
-            prism.setHeldCrystal(inHand.copyWithCount(1));
-            if (!player.isCreative()) inHand.shrink(1);
-            return InteractionResult.CONSUME;
-        } else if (inHand.getItem() instanceof ItemColoredLens) {
-            ItemStack previous = prism.getInsertedLens();
-            prism.setInsertedLens(inHand.copyWithCount(1));
-            if (!player.isCreative()) inHand.shrink(1);
-            if (previous != null && !previous.isEmpty() && !player.addItem(previous)) {
-                Block.popResource(level, pos, previous);
-            }
-            ItemColoredLens.playAttachSound(level, pos);
-            return InteractionResult.CONSUME;
-        } else if (inHand.isEmpty()) {
-            ItemStack crystal = prism.getHeldCrystal();
-            if (!crystal.isEmpty()) {
-                prism.setHeldCrystal(ItemStack.EMPTY);
-                player.setItemInHand(hand, crystal);
-                return InteractionResult.CONSUME;
-            }
-            ItemStack lens = prism.getInsertedLens();
-            if (lens != null && !lens.isEmpty()) {
-                prism.setInsertedLens(null);
-                player.setItemInHand(hand, lens);
-                return InteractionResult.CONSUME;
-            }
-        }
-        return InteractionResult.PASS;
+        return ItemColoredLens.detach(level, pos, player, hand, false);
     }
 
     @Override
@@ -156,13 +107,7 @@ public class BlockPrism extends BlockEntityBlock {
     public void onRemove(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos,
                          @Nonnull BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof BlockEntityPrism prism) {
-                ItemStack crystal = prism.getHeldCrystal();
-                if (!crystal.isEmpty()) Block.popResource(level, pos, crystal);
-                ItemStack lens = prism.getInsertedLens();
-                if (lens != null && !lens.isEmpty()) Block.popResource(level, pos, lens);
-            }
+            ItemColoredLens.drop(level, pos);
         }
         if (state.hasBlockEntity() && !state.is(newState.getBlock())) {
             level.removeBlockEntity(pos);

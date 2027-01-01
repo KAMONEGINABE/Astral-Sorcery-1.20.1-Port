@@ -6,16 +6,13 @@ import hellfirepvp.astralsorcery.common.constellation.ConstellationTile;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeTile;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
-import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
-import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
-import hellfirepvp.astralsorcery.common.starlight.IIndependentStarlightSource;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkHelper;
+import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -46,7 +43,7 @@ import java.util.UUID;
  * ResourceLocation for constellation keying, world.canSeeSky → level.canSeeSky.</p>
  */
 public class BlockEntityCollectorCrystal extends BlockEntityTick
-        implements IIndependentStarlightSource, LinkableTileEntity,
+        implements LinkableTileEntity,
                    CrystalAttributeTile, ConstellationTile {
 
     /**
@@ -58,25 +55,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         new BlockPos(1, -4,  0), new BlockPos(1, -4,  1), new BlockPos(0, -4,  1),
         new BlockPos(-1, -4,  1), new BlockPos(-1, -4,  0),
     };
-
-    /** Base starlight multiplier per tick (scaled by attribute modifiers). Read from CommonConfig. */
-    private static double baseCollectionRate() {
-        return CommonConfig.CONFIG.baseCollectorOutput.get();
-    }
-
-    /** Celestial collector crystals collect 50% more starlight. */
-    private static final double CELESTIAL_MULTIPLIER = 1.5;
-
-    /** Additional multiplier when the PatternEnhancedCollectorCrystal multiblock is built. */
-    private static final double ENHANCED_MULTIPLIER = 2.0;
-
-    /** Maximum outgoing links for a collector crystal. */
-    private static final int MAX_OUTGOING_LINKS = 4;
-
-    /** Maximum link range (blocks). */
-    private static final double MAX_LINK_RANGE = 64.0;
-
-    /** Re-check multiblock validity at most every 20 ticks to avoid per-tick world scans. */
 
     @Nonnull
     private final List<BlockPos> linkedTargets = new ArrayList<>();
@@ -93,13 +71,7 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     @Nullable
     private UUID playerUUID = null;
 
-    private double starlightCollected = 0;
-    private double cachedProduction = 0;
-
     private boolean celestial = false;
-    private boolean registeredInNetwork = false;
-
-    /** Cached result of the last multiblock validity check. */
 
     public BlockEntityCollectorCrystal(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.COLLECTOR_CRYSTAL.get(), pos, state);
@@ -114,54 +86,20 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     @Override
     protected void onFirstTick() {
         super.onFirstTick();
-        if (!isClientSide() && !registeredInNetwork) {
-            StarlightNetworkHelper.registerSource(getLevel(), getBlockPos(), this);
-            registeredInNetwork = true;
-            StarlightNetworkHelper.restoreLinks(getLevel(), getBlockPos(), linkedTargets);
-            hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler handler =
-                    StarlightNetworkHelper.getHandler(getLevel());
-            if (handler != null) handler.attemptAutoLinkFrom(getBlockPos());
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.updateSource(this);
+            linkedTargets.forEach(pos -> network.addLink(getBlockPos(), pos));
         }
     }
 
     @Override
     public void tick() {
         super.tick();
-
-        if (isClientSide()) {
-            return;
+        if (!isClientSide()) {
+            doesSeeSky();
+            hasMultiblock();
         }
-
-        doesSeeSky();
-        hasMultiblock();
-
-        boolean wasCollecting = starlightCollected > 0;
-        if (hasSkyAccess()) {
-            double production = calculateProduction();
-            starlightCollected = production;
-            cachedProduction = production;
-        } else {
-            starlightCollected = 0;
-        }
-        if ((starlightCollected > 0) != wasCollecting) {
-            markForUpdate();
-        }
-    }
-
-    private double calculateProduction() {
-        Level level = getLevel();
-        if (level == null) return 0;
-
-        double crystalMultiplier = crystalAttributes != null
-                ? CrystalCalculations.getCollectorCrystalCollectionRate(crystalAttributes)
-                : 0.1;
-
-        float distributionFactor = CelestialHandler.getStarlightDistributionFactor(level);
-        float attunementBonus = CelestialHandler.getAttunementBonus(level, getAttunedConstellationKey());
-        double celestialMult = celestial ? CELESTIAL_MULTIPLIER : 1.0;
-        double enhancedMult = isEnhanced() ? ENHANCED_MULTIPLIER : 1.0;
-
-        return baseCollectionRate() * crystalMultiplier * distributionFactor * attunementBonus * celestialMult * enhancedMult;
     }
 
     @Nullable
@@ -172,7 +110,7 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
 
     /**
      * Returns true when this is a celestial collector crystal with its enhancement
-     * multiblock fully built. Provides a 2× starlight production bonus.
+     * multiblock fully built, which depends less on the time of day.
      */
     public boolean isEnhanced() {
         return celestial && hasMultiblock();
@@ -207,9 +145,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     @Override
     public boolean setAttunedConstellation(@Nullable IWeakConstellation cst) {
         this.constellationType = cst;
-        if (!isClientSide()) {
-            StarlightNetworkHelper.registerSource(getLevel(), getBlockPos(), this);
-        }
         markForUpdate();
         return true;
     }
@@ -225,71 +160,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         this.constellationTrait = cst;
         markForUpdate();
         return true;
-    }
-
-    // ========================================================================
-    // IIndependentStarlightSource (includes IStarlightSource)
-    // ========================================================================
-
-    @Override
-    public double getStarlightProduction() {
-        return starlightCollected;
-    }
-
-    @Nullable
-    @Override
-    public ResourceLocation getAttunedConstellationKey() {
-        return constellationType != null ? constellationType.getRegistryName() : null;
-    }
-
-    @Nullable
-    @Override
-    public Level getSourceLevel() {
-        return getLevel();
-    }
-
-    @Override
-    public boolean hasSkyAccess() {
-        return doesSeeSky();
-    }
-
-    @Nonnull
-    @Override
-    public BlockPos getLocationPos() {
-        return getBlockPos();
-    }
-
-    @Override
-    public boolean providesAutoLink() {
-        return true;
-    }
-
-    @Nonnull
-    @Override
-    public CompoundTag serializeSourceNBT() {
-        CompoundTag tag = new CompoundTag();
-        tag.putDouble("cachedProduction", cachedProduction);
-        tag.putBoolean("celestial", celestial);
-        IWeakConstellation ct = constellationType;
-        if (ct != null) {
-            tag.putString("constellation", ct.getRegistryName().toString());
-        }
-        if (crystalAttributes != null) {
-            crystalAttributes.store(tag);
-        }
-        return tag;
-    }
-
-    @Override
-    public void deserializeSourceNBT(@Nonnull CompoundTag tag) {
-        this.cachedProduction = tag.getDouble("cachedProduction");
-        this.celestial = tag.getBoolean("celestial");
-        if (tag.contains("constellation")) {
-            ResourceLocation cstKey = ResourceLocation.tryParse(tag.getString("constellation"));
-            IConstellation cst = cstKey != null ? ConstellationRegistry.getConstellation(cstKey) : null;
-            this.constellationType = cst instanceof IWeakConstellation wc ? wc : null;
-        }
-        this.crystalAttributes = CrystalAttributes.getCrystalAttributes(tag);
     }
 
     // ========================================================================
@@ -316,8 +186,9 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         return playerUUID;
     }
 
-    public double getStarlightCollected() {
-        return starlightCollected;
+    /** Whether a player placed this. Other crystals link themselves to altars below them. */
+    public boolean isPlayerMade() {
+        return playerUUID != null;
     }
 
     public int getConstellationColor() {
@@ -330,10 +201,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
 
     public boolean isCelestial() {
         return celestial;
-    }
-
-    public boolean isCollecting() {
-        return starlightCollected > 0;
     }
 
     // ========================================================================
@@ -355,45 +222,36 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     @Nonnull
     @Override
     public Component getUnLocalizedDisplayName() {
-        return Component.translatable("block.astralsorcery.collector_crystal");
+        return getBlockState().getBlock().getName();
     }
 
     @Override
     public boolean doesAcceptLinks() {
-        return true;
-    }
-
-    @Override
-    public void onBlockLinkCreate(@Nonnull Player player, @Nonnull BlockPos other) {}
-
-    @Override
-    public void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity) {}
-
-    @Override
-    public boolean onSelect(@Nonnull Player player) {
-        player.displayClientMessage(
-                Component.translatable("astralsorcery.link.selected.collector"), true);
-        return true;
+        return false;
     }
 
     @Override
     public boolean tryLinkBlock(@Nonnull Player player, @Nonnull BlockPos other) {
-        if (linkedTargets.contains(other)) {
-            // The network may have dropped the link, e.g. because the target was broken and replaced
-            StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), other);
-            return true;
-        }
-        if (linkedTargets.size() >= MAX_OUTGOING_LINKS) {
-            return false;
-        }
-        if (getBlockPos().distSqr(other) > MAX_LINK_RANGE * MAX_LINK_RANGE) {
-            return false;
-        }
-        // Validate with the network first — ensure the link is accepted server-side
-        if (!isClientSide() && !StarlightNetworkHelper.addLink(getLevel(), getBlockPos(), other)) {
-            return false;
+        return !linkedTargets.contains(other) && StarlightNetworkHelper.isInLinkRange(getBlockPos(), other);
+    }
+
+    @Override
+    public void onBlockLinkCreate(@Nonnull Player player, @Nonnull BlockPos other) {
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.addLink(getBlockPos(), other);
         }
         linkedTargets.add(other.immutable());
+        markForUpdate();
+    }
+
+    @Override
+    public boolean tryUnlink(@Nonnull Player player, @Nonnull BlockPos other) {
+        if (!linkedTargets.remove(other)) return false;
+        WorldNetworkHandler network = StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.removeLink(getBlockPos(), other);
+        }
         markForUpdate();
         return true;
     }
@@ -404,16 +262,7 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     }
 
     @Override
-    public boolean tryUnlink(@Nonnull Player player, @Nonnull BlockPos other) {
-        if (linkedTargets.remove(other)) {
-            if (!isClientSide()) {
-                StarlightNetworkHelper.removeLink(getLevel(), getBlockPos(), other);
-            }
-            markForUpdate();
-            return true;
-        }
-        return false;
-    }
+    public void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity) {}
 
     @Nonnull
     @Override
@@ -428,8 +277,9 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (!isClientSide() && !isChunkUnloaded()) {
-            StarlightNetworkHelper.removeNode(getLevel(), getBlockPos());
+        WorldNetworkHandler network = isChunkUnloaded() ? null : StarlightNetworkHelper.getHandler(getLevel());
+        if (network != null) {
+            network.removeNode(getBlockPos());
         }
     }
 
@@ -466,7 +316,6 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
                 linkedTargets.add(NbtUtils.readBlockPos(list.getCompound(i)));
             }
         }
-        this.starlightCollected = compound.getDouble("starlightCollected");
     }
 
     @Override
@@ -494,20 +343,5 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
             list.add(NbtUtils.writeBlockPos(pos));
         }
         compound.put("linkedTargets", list);
-        compound.putDouble("starlightCollected", starlightCollected);
-    }
-
-    @Override
-    public void readSaveNBT(@Nonnull CompoundTag compound) {
-        super.readSaveNBT(compound);
-        this.starlightCollected = compound.getDouble("starlightCollected");
-        this.cachedProduction = compound.getDouble("cachedProduction");
-    }
-
-    @Override
-    public void writeSaveNBT(@Nonnull CompoundTag compound) {
-        super.writeSaveNBT(compound);
-        compound.putDouble("starlightCollected", starlightCollected);
-        compound.putDouble("cachedProduction", cachedProduction);
     }
 }

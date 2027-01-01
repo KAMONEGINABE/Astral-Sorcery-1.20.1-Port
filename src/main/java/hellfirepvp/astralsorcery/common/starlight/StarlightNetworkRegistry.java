@@ -55,7 +55,7 @@ public class StarlightNetworkRegistry {
         }
 
         WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(serverLevel);
-        handler.tick(serverLevel);
+        handler.tick();
     }
 
     /**
@@ -66,7 +66,7 @@ public class StarlightNetworkRegistry {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             ServerLevel level = serverPlayer.serverLevel();
             WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
-            handler.syncAllToPlayer(serverPlayer, level);
+            handler.syncAllToPlayer(serverPlayer);
             // Send world seed so client-side SkyHandler can build WorldContext
             PacketChannel.sendToPlayer(
                     new PktSyncSeed(0, level.dimension(), level.getSeed()),
@@ -84,7 +84,7 @@ public class StarlightNetworkRegistry {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             ServerLevel level = serverPlayer.serverLevel();
             WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
-            handler.syncAllToPlayer(serverPlayer, level);
+            handler.syncAllToPlayer(serverPlayer);
             PacketChannel.sendToPlayer(
                     new PktSyncSeed(0, level.dimension(), level.getSeed()),
                     serverPlayer);
@@ -101,7 +101,7 @@ public class StarlightNetworkRegistry {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             ServerLevel level = serverPlayer.serverLevel();
             WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
-            handler.syncAllToPlayer(serverPlayer, level);
+            handler.syncAllToPlayer(serverPlayer);
         }
     }
 }

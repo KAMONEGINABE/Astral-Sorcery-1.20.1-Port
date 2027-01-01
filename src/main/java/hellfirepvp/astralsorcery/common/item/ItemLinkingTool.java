@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -51,6 +52,19 @@ public class ItemLinkingTool extends ItemAS implements IItemLinkingTool {
                 ctx.getClickLocation(), ctx.getClickedFace(), ctx.getClickedPos(), false);
         return LinkHandler.handleInteraction(
                 level, player, ctx.getHand(), ctx.getItemInHand(), hit);
+    }
+
+    @Override
+    public boolean shouldInteractWhenSneaking() {
+        return true;
+    }
+
+    @Override
+    @Nonnull
+    public InteractionResult interactLivingEntity(@Nonnull ItemStack stack, @Nonnull Player player,
+                                                  @Nonnull LivingEntity target, @Nonnull InteractionHand hand) {
+        return target instanceof Player
+                ? LinkHandler.handleEntityInteraction(player.level(), player, target) : InteractionResult.PASS;
     }
 
     @Override

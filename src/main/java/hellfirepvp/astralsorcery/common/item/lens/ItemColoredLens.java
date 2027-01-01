@@ -3,21 +3,30 @@ package hellfirepvp.astralsorcery.common.item.lens;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.auxiliary.BlockBreakHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.CropHelper;
+import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityLens;
 import hellfirepvp.astralsorcery.common.util.DamageSourceAS;
-import hellfirepvp.astralsorcery.common.util.tile.TileUtils;
+import hellfirepvp.astralsorcery.common.util.DamageUtil;
 import hellfirepvp.astralsorcery.common.util.PartialEffectExecutor;
+import hellfirepvp.astralsorcery.common.util.RecipeHelper;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
+import hellfirepvp.astralsorcery.common.util.data.VectorUtils;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
+import hellfirepvp.astralsorcery.common.util.tile.TileUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -25,6 +34,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -34,7 +45,6 @@ import javax.annotation.Nullable;
 import java.awt.Color;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  * Colored Lens — modifies the behavior of a Lens block in the starlight network.
@@ -90,60 +100,49 @@ public class ItemColoredLens extends ItemAS {
             return InteractionResult.PASS;
         }
 
-        ResourceLocation newOverlay = AstralSorcery.key(lensColor.getSerializedName());
-        ItemStack oldLens = getStack(lens.getColorOverlay());
-        if (!oldLens.isEmpty() && !player.getInventory().add(oldLens)) {
-            ItemUtils.dropItemNaturally(level,
-                    player.getX(), player.getY(), player.getZ(), oldLens);
-        }
-
-        lens.setColorOverlay(newOverlay);
-
-        ItemStack held = ctx.getItemInHand();
+        LensColor previous = lens.setLensColor(lensColor);
         if (!player.isCreative()) {
-            held.shrink(1);
+            ctx.getItemInHand().shrink(1);
         }
-
+        if (previous != null) {
+            player.getInventory().placeItemBackInInventory(previous.createStack());
+        }
         playAttachSound(level, ctx.getClickedPos());
-
         return InteractionResult.SUCCESS;
     }
 
-    /** Gets the colored lens for the color overlay of a lens block, or an empty stack without one. */
+    /** Takes the colored lens off a sneak-clicked lens or prism, into the used hand if possible. */
     @Nonnull
-    public static ItemStack getStack(@Nullable ResourceLocation overlay) {
-        if (overlay == null) return ItemStack.EMPTY;
-        // overlay path is the color name (e.g. "fire"); item name is "colored_lens_fire"
-        Item item = ForgeRegistries.ITEMS.getValue(AstralSorcery.key("colored_lens_" + overlay.getPath()));
-        return item != null ? new ItemStack(item) : ItemStack.EMPTY;
-    }
-
-    /** Gives a lens that was taken off a block to the player, into the used hand if possible. */
-    public static void detach(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull Player player,
-                              @Nonnull InteractionHand hand, @Nonnull ItemStack lens) {
-        if (!lens.isEmpty()) {
+    public static InteractionResult detach(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull Player player,
+                                           @Nonnull InteractionHand hand, boolean keepInCreative) {
+        if (level.isClientSide() || !player.isShiftKeyDown()
+                || !(level.getBlockEntity(pos) instanceof BlockEntityLens lens)) {
+            return InteractionResult.PASS;
+        }
+        LensColor color = lens.setLensColor(null);
+        if (color == null) return InteractionResult.PASS;
+        ItemStack stack = color.createStack();
+        if (!player.isCreative() || keepInCreative) {
             if (player.getItemInHand(hand).isEmpty()) {
-                player.setItemInHand(hand, lens);
-            } else if (!player.getInventory().add(lens)) {
-                ItemUtils.dropItemNaturally(level, player.getX(), player.getY(), player.getZ(), lens);
+                player.setItemInHand(hand, stack);
+            } else if (!player.getInventory().add(stack)) {
+                Block.popResource(level, pos, stack);
             }
         }
         playAttachSound(level, pos);
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Drops the colored lens of a broken lens or prism. */
+    public static void drop(@Nonnull Level level, @Nonnull BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof BlockEntityLens lens && lens.getLensColor() != null) {
+            Block.popResource(level, pos, lens.getLensColor().createStack());
+        }
     }
 
     public static void playAttachSound(@Nonnull Level level, @Nonnull BlockPos pos) {
         level.playSound(null, pos, SoundsAS.BLOCK_COLOREDLENS_ATTACH.get(),
                 net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.5F);
-    }
-
-    @Nullable
-    public static LensColor fromOverlay(@Nullable ResourceLocation overlay) {
-        if (overlay == null) return null;
-        String path = overlay.getPath();
-        for (LensColor lc : LensColor.values()) {
-            if (lc.getSerializedName().equals(path)) return lc;
-        }
-        return null;
     }
 
     /** Whether the lens color affects blocks, entities, both, or neither. */
@@ -154,182 +153,146 @@ public class ItemColoredLens extends ItemAS {
         public boolean doBlockInteraction()  { return this == ANY || this == BLOCK; }
     }
 
+    /** The player takes effects of colored lenses only if the config allows it, harmful ones only with PvP. */
+    private static boolean isProtected(@Nonnull Entity entity, boolean harmful) {
+        if (!(entity instanceof Player)) return false;
+        MinecraftServer server = entity.getServer();
+        return !CommonConfig.CONFIG.coloredLensesAffectPlayers.get()
+                || harmful && (server == null || !server.isPvpAllowed());
+    }
+
+    /** Effects run on the server only. */
     public enum LensColor implements StringRepresentable {
 
-        FIRE(new Color(0xFF7F00), TargetType.ANY) {
+        FIRE(new Color(0xFF7F00), TargetType.ANY, 0.1F) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
-                if (level.isClientSide()) return;
-                if (entity instanceof ItemEntity itemEntity) {
-                    ItemStack current = itemEntity.getItem();
-                    Optional<net.minecraft.world.item.crafting.SmeltingRecipe> result =
-                            findSmelt(level, current);
-                    if (result.isEmpty()) return;
-                    ItemStack smelted = result.get().getResultItem(level.registryAccess());
-                    while (exec.canExecute()) {
-                        exec.markExecution();
-                        if (level.random.nextInt(10) != 0) continue;
-                        ItemUtils.dropItemNaturally(level,
-                                entity.getX(), entity.getY(), entity.getZ(),
-                                smelted.copy());
-                        if (current.getCount() > 1) {
-                            current.shrink(1);
-                            itemEntity.setItem(current);
-                        } else {
-                            entity.discard();
-                        }
-                        return;
+                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor executor) {
+                if (entity instanceof ItemEntity item) {
+                    smelt(level, item, executor);
+                } else if (entity instanceof LivingEntity && !isProtected(entity, true)) {
+                    entity.hurt(level.damageSources().onFire(), 0.5F);
+                    entity.setSecondsOnFire(5);
+                }
+            }
+
+            private void smelt(@Nonnull Level level, @Nonnull ItemEntity item, @Nonnull PartialEffectExecutor executor) {
+                ItemStack stack = item.getItem();
+                ItemStack result = RecipeHelper.findSmeltingResult(level, stack)
+                        .map(Tuple::getA).orElse(ItemStack.EMPTY);
+                if (result.isEmpty()) return;
+                while (executor.canExecute()) {
+                    executor.markExecution();
+                    if (level.random.nextInt(10) != 0) continue;
+                    ItemUtils.dropItemNaturally(level, item.getX(), item.getY(), item.getZ(), result.copy());
+                    if (stack.getCount() > 1) {
+                        item.setItem(stack.copyWithCount(stack.getCount() - 1));
+                    } else {
+                        item.discard();
                     }
-                } else if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
-                    var server = level.getServer();
-                    if (living instanceof Player && (server == null || !server.isPvpAllowed())) return;
-                    DamageSource fire = level.damageSources().onFire();
-                    exec.executeAll(() -> {
-                        living.hurt(fire, 0.5F);
-                        living.setSecondsOnFire(5);
-                    });
+                    return;
                 }
             }
 
             @Override
             public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {
-                if (level.isClientSide()) return;
-                ItemStack blockStack = ItemUtils.createBlockStack(state);
-                if (blockStack.isEmpty()) return;
-                Optional<net.minecraft.world.item.crafting.SmeltingRecipe> result = findSmelt(level, blockStack);
+                                    @Nonnull PartialEffectExecutor executor) {
+                ItemStack result = RecipeHelper.findSmeltingResult(level, state)
+                        .map(Tuple::getA).orElse(ItemStack.EMPTY);
                 if (result.isEmpty()) return;
-                ItemStack smelted = result.get().getResultItem(level.registryAccess());
-                exec.executeAll(() -> {
-                    if (level.random.nextInt(6) != 0) return;
-                    BlockState resState = ItemUtils.createBlockState(smelted);
-                    if (resState != null) {
-                        level.setBlock(pos, resState, 3);
-                    } else {
-                        level.removeBlock(pos, false);
-                        ItemUtils.dropItemNaturally(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, smelted.copy());
+                sendEffect(level, pos, PktPlayEffect.EffectType.MELT_BLOCK, 0);
+                while (executor.canExecute()) {
+                    executor.markExecution();
+                    if (level.random.nextInt(6) != 0) continue;
+                    BlockState resultState = ItemUtils.createBlockState(result);
+                    if (resultState != null) {
+                        level.setBlock(pos, resultState, Block.UPDATE_ALL);
+                    } else if (level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)) {
+                        ItemUtils.dropItemNaturally(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                                result.copy());
+                    }
+                    return;
+                }
+            }
+        },
+
+        BREAK(new Color(0xFFDF00), TargetType.BLOCK, 0.1F) {
+            @Override
+            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
+                                    @Nonnull PartialEffectExecutor executor) {
+                if (level instanceof ServerLevel serverLevel
+                        && executor.executeAll(() -> BlockBreakHelper.addProgress(serverLevel, pos, state, 0.4F))) {
+                    sendEffect(level, pos, PktPlayEffect.EffectType.BEAM_BREAK, Block.getId(state));
+                }
+            }
+        },
+
+        GROWTH(new Color(0x00DF00), TargetType.BLOCK, 0.1F) {
+            @Override
+            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
+                                    @Nonnull PartialEffectExecutor executor) {
+                if (!(level instanceof ServerLevel serverLevel) || !CropHelper.isGrowable(level, pos)) return;
+                executor.executeAll(() -> {
+                    if (level.random.nextInt(18) == 0) {
+                        CropHelper.tryGrow(serverLevel, pos);
+                        sendEffect(level, pos, PktPlayEffect.EffectType.CROP_GROWTH, 0);
                     }
                 });
             }
+        },
 
-            private Optional<net.minecraft.world.item.crafting.SmeltingRecipe> findSmelt(Level level, ItemStack stack) {
-                return level.getRecipeManager()
-                        .getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.SMELTING)
-                        .stream()
-                        .filter(r -> r.getIngredients().stream().anyMatch(ing -> ing.test(stack)))
-                        .findFirst();
+        DAMAGE(new Color(0xDF0000), TargetType.ENTITY, 0.2F) {
+            @Override
+            public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
+                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor executor) {
+                if (entity instanceof LivingEntity && !isProtected(entity, true)) {
+                    executor.executeAll(() -> entity.hurt(DamageSourceAS.stellar(level), 1.5F));
+                }
             }
         },
 
-        BREAK(new Color(0xFFDF00), TargetType.BLOCK) {
+        REGENERATION(new Color(0xFF7FBF), TargetType.ENTITY, 0.1F) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
-
-            @Override
-            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {
-                if (level.isClientSide() || !(level instanceof net.minecraft.server.level.ServerLevel sl)) return;
-                float hardness = state.getDestroySpeed(level, pos);
-                if (hardness < 0) return; // unbreakable
-                exec.executeAll(() -> BlockBreakHelper.breakBlock(sl, pos, true));
-            }
-        },
-
-        GROWTH(new Color(0x00DF00), TargetType.BLOCK) {
-            @Override
-            public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
-
-            @Override
-            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {
-                if (level.isClientSide() || !(level instanceof net.minecraft.server.level.ServerLevel sl)) return;
-                if (!CropHelper.isGrowableCrop(level, pos)) return;
-                exec.executeAll(() -> {
-                    if (level.random.nextInt(18) != 0) return;
-                    CropHelper.tryGrowCrop(sl, pos);
-                });
-            }
-        },
-
-        DAMAGE(new Color(0xDF0000), TargetType.ENTITY) {
-            @Override
-            public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
-                if (level.isClientSide() || !(entity instanceof net.minecraft.world.entity.LivingEntity living)) return;
-                var server = level.getServer();
-                if (living instanceof Player && (server == null || !server.isPvpAllowed())) return;
-                exec.executeAll(() -> living.hurt(DamageSourceAS.stellar(level), 1.5F));
-            }
-
-            @Override
-            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {}
-        },
-
-        REGENERATION(new Color(0xFF7FBF), TargetType.ENTITY) {
-            @Override
-            public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
-                if (level.isClientSide() || !(entity instanceof net.minecraft.world.entity.LivingEntity living)) return;
-                if (!living.isAlive()) return;
-                var server = level.getServer();
-                if (living instanceof Player && (server == null || !server.isPvpAllowed())) return;
-                exec.executeAll(() -> {
+                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor executor) {
+                if (!(entity instanceof LivingEntity living) || isProtected(entity, false)) return;
+                executor.executeAll(() -> {
                     if (level.random.nextInt(8) != 0) return;
-                    if (living.isDeadOrDying()) return;
-                    if (living.getMobType() == net.minecraft.world.entity.MobType.UNDEAD) {
-                        living.hurt(DamageSourceAS.stellar(level), 0.5F);
+                    if (living.isInvertedHealAndHarm()) {
+                        DamageUtil.shotgunAttack(living, e -> e.hurt(DamageSourceAS.stellar(level), 0.5F));
                     } else {
                         living.heal(0.5F);
                     }
                 });
             }
-
-            @Override
-            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {}
         },
 
-        PUSH(new Color(0x00DFFF), TargetType.ENTITY) {
+        PUSH(new Color(0x00DFFF), TargetType.ENTITY, 0.25F) {
             @Override
             public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {
-                if (!exec.canExecute()) return;
-                if (level.isClientSide()) return;
-                var server = level.getServer();
-                if (entity instanceof Player && (server == null || !server.isPvpAllowed())) return;
-                Vec3 dir = target.subtract(origin).normalize().scale(0.4);
-                Vec3 cur = entity.getDeltaMovement();
-                entity.setDeltaMovement(
-                        Math.min(1.0, cur.x + dir.x),
-                        dir.y + 0.04,
-                        Math.min(1.0, cur.z + dir.z));
+                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor executor) {
+                if (isProtected(entity, false)) return;
+                Vec3 push = target.subtract(origin).normalize().scale(0.4);
+                Vec3 motion = entity.getDeltaMovement();
+                entity.setDeltaMovement(VectorUtils.limitVelocityToMinecraftLimit(new Vector3(
+                        Math.min(1.0, motion.x + push.x),
+                        push.y + 0.04,
+                        Math.min(1.0, motion.z + push.z))).toVec3());
             }
-
-            @Override
-            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {}
         },
 
-        SPECTRAL(new Color(0x7F00BF), TargetType.NONE) {
-            @Override
-            public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                     @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec) {}
+        SPECTRAL(new Color(0x7F00BF), TargetType.NONE, 0.3F);
 
-            @Override
-            public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                    @Nonnull PartialEffectExecutor exec) {}
-        };
+        private static final double EFFECT_RANGE = 16.0;
 
         @Nonnull private final Color beamColor;
         @Nonnull private final TargetType targetType;
+        private final float flowMultiplier;
 
-        LensColor(@Nonnull Color beamColor, @Nonnull TargetType targetType) {
+        LensColor(@Nonnull Color beamColor, @Nonnull TargetType targetType, float flowMultiplier) {
             this.beamColor = beamColor;
             this.targetType = targetType;
+            this.flowMultiplier = flowMultiplier;
         }
 
         @Nonnull
@@ -338,11 +301,40 @@ public class ItemColoredLens extends ItemAS {
         @Nonnull
         public TargetType getTargetType() { return targetType; }
 
-        public abstract void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
-                                          @Nonnull Entity entity, @Nonnull PartialEffectExecutor exec);
+        /** Part of the starlight that the effect of the lens uses up. */
+        public float getFlowMultiplier() { return flowMultiplier; }
 
-        public abstract void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
-                                         @Nonnull PartialEffectExecutor exec);
+        /** Whether starlight passes through blocks with this lens. */
+        public boolean ignoresBlocks() { return this == SPECTRAL; }
+
+        /** @param executor runs effects as often as the starlight in the beam allows */
+        public void entityInBeam(@Nonnull Level level, @Nonnull Vec3 origin, @Nonnull Vec3 target,
+                                 @Nonnull Entity entity, @Nonnull PartialEffectExecutor executor) {}
+
+        /** @param executor runs effects as often as the starlight in the beam allows */
+        public void blockInBeam(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
+                                @Nonnull PartialEffectExecutor executor) {}
+
+        private static void sendEffect(@Nonnull Level level, @Nonnull BlockPos pos,
+                                       @Nonnull PktPlayEffect.EffectType type, int data) {
+            if (level instanceof ServerLevel serverLevel) {
+                PacketChannel.sendToNearby(new PktPlayEffect(type, pos, data), serverLevel, pos, EFFECT_RANGE);
+            }
+        }
+
+        @Nonnull
+        public ItemStack createStack() {
+            Item item = ForgeRegistries.ITEMS.getValue(AstralSorcery.key("colored_lens_" + getSerializedName()));
+            return item != null ? new ItemStack(item) : ItemStack.EMPTY;
+        }
+
+        @Nullable
+        public static LensColor byName(@Nonnull String name) {
+            for (LensColor color : values()) {
+                if (color.getSerializedName().equals(name)) return color;
+            }
+            return null;
+        }
 
         @Override
         @Nonnull

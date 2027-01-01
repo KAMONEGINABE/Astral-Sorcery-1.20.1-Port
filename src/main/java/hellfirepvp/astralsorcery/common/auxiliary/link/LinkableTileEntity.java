@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.auxiliary.link;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -65,12 +66,17 @@ public interface LinkableTileEntity {
     void onEntityLinkCreate(@Nonnull Player player, @Nonnull Entity entity);
 
     /**
-     * Called when this tile is selected as the first endpoint in a link operation.
+     * Called when a linking tool selects this. Sneaking removes all links instead.
      *
-     * @param player the player who selected this tile
-     * @return true if selection was successful
+     * @return true if this can be linked to something now
      */
-    boolean onSelect(@Nonnull Player player);
+    default boolean onSelect(@Nonnull Player player) {
+        if (!player.isShiftKeyDown()) return true;
+        List.copyOf(getLinkedPositions()).forEach(linked -> tryUnlink(player, linked));
+        player.sendSystemMessage(Component.translatable("astralsorcery.misc.link.unlink.all")
+                .withStyle(ChatFormatting.GREEN));
+        return false;
+    }
 
     /**
      * Attempt to create a link from this tile to another block position.

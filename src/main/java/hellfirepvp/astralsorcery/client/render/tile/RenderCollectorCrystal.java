@@ -44,7 +44,7 @@ public class RenderCollectorCrystal implements BlockEntityRenderer<BlockEntityCo
                         @Nonnull MultiBufferSource bufferSource,
                         int packedLight,
                         int packedOverlay) {
-        if (!crystal.hasSkyAccess()) {
+        if (!crystal.doesSeeSky()) {
             return;
         }
         long seed = Mth.getSeed(crystal.getBlockPos());

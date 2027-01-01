@@ -13,12 +13,10 @@ import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
-import hellfirepvp.astralsorcery.common.starlight.StarlightDistributor;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityWell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -55,10 +53,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.gametest.GameTestHolder;
 
 import javax.annotation.Nonnull;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -105,7 +99,7 @@ public class AstralGameTests {
     private static final BlockPos CENTER = new BlockPos(4, 1, 4);
 
     // ========================================================================
-    // All 19 config fields — defaults valid and in range
+    // All config fields — defaults valid and in range
     // ========================================================================
 
     /**
@@ -117,12 +111,8 @@ public class AstralGameTests {
         // Starlight network
         assertInRange(helper, "maxNetworkRange",
                 CommonConfig.CONFIG.maxNetworkRange.get(), 1, 64);
-        assertInRange(helper, "maxNodeConnections",
-                CommonConfig.CONFIG.maxNodeConnections.get(), 1, 32);
         assertPositive(helper, "baseCollectorOutput",
                 CommonConfig.CONFIG.baseCollectorOutput.get());
-        assertInRange(helper, "transmissionLossPerBlock",
-                CommonConfig.CONFIG.transmissionLossPerBlock.get(), 0.0, 0.1);
 
         // Crystal
         assertInRange(helper, "maxCrystalSize",
@@ -262,189 +252,6 @@ public class AstralGameTests {
             assertNear(helper, "starlightBuffer after NBT roundtrip",
                     gateway.getStarlightBuffer(), expected);
 
-            helper.succeed();
-        });
-    }
-
-    // ========================================================================
-    // System 5: Lightwell — receiver registration
-    // ========================================================================
-
-    /**
-     * Verifies that a placed BlockEntityWell correctly implements the
-     * {@link hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver}
-     * contract: non-null level, positive max input, and accepts starlight without
-     * throwing.
-     */
-    @GameTest(template = PLATFORM)
-    public void testWellReceiverContractAfterPlacement(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.WELL.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntity be = helper.getBlockEntity(CENTER);
-            if (!(be instanceof BlockEntityWell well)) {
-                helper.fail("Expected BlockEntityWell at CENTER; got: " + be);
-                return;
-            }
-
-            helper.assertTrue(well.getReceiverLevel() != null,
-                    "Well getReceiverLevel() must be non-null after placement");
-            helper.assertTrue(well.getMaxStarlightInput() > 0,
-                    "Well getMaxStarlightInput() must be positive");
-
-            // Must accept starlight delivery without throwing
-            well.receiveStarlight(well.getMaxStarlightInput(), null);
-
-            helper.succeed();
-        });
-    }
-
-    // ========================================================================
-    // System 1: Starlight network — maxNodeConnections enforcement
-    // ========================================================================
-
-    /**
-     * Verifies that {@code WorldNetworkHandler.addLink()} refuses links once a
-     * source node has reached its {@code maxNodeConnections} limit.
-     *
-     * <p>Registers a source and {@code maxConn+2} receivers directly in the
-     * handler (no block entities required) then counts successful links.</p>
-     */
-    @GameTest(template = PLATFORM)
-    public void testStarlightNetworkMaxConnectionsEnforced(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
-
-        int maxConn = CommonConfig.CONFIG.maxNodeConnections.get();
-        BlockPos sourceAbs = helper.absolutePos(CENTER);
-
-        // Keep all synthetic receivers inside the 9x5x9 platform so they never spill into
-        // neighboring GameTest slots (spaced 13 blocks apart along X), even at maxNodeConnections=32.
-        List<BlockPos> receiverPositions = new ArrayList<>();
-        int targetCount = maxConn + 2;
-        for (int x = 0; x < 9 && receiverPositions.size() < targetCount; x++) {
-            for (int z = 0; z < 9 && receiverPositions.size() < targetCount; z++) {
-                BlockPos relPos = new BlockPos(x, 1, z);
-                if (!relPos.equals(CENTER)) {
-                    receiverPositions.add(helper.absolutePos(relPos));
-                }
-            }
-        }
-        helper.assertTrue(receiverPositions.size() == targetCount,
-                "Platform must fit " + targetCount + " receivers, got " + receiverPositions.size());
-
-        // Clear any pre-existing nodes from reused run/world/ SavedData, and always remove
-        // blockless nodes in finally so they cannot leak if test layout shifts on later runs.
-        handler.removeNode(sourceAbs);
-        for (BlockPos receiverPos : receiverPositions) {
-            handler.removeNode(receiverPos);
-        }
-
-        try {
-            handler.registerSource(sourceAbs, null, false);
-            for (BlockPos receiverPos : receiverPositions) {
-                handler.registerReceiver(receiverPos, 10.0);
-            }
-
-            int successCount = 0;
-            int failCount = 0;
-            for (BlockPos receiverPos : receiverPositions) {
-                if (handler.addLink(sourceAbs, receiverPos)) {
-                    successCount++;
-                } else {
-                    failCount++;
-                }
-            }
-
-            helper.assertTrue(successCount == maxConn,
-                    "Exactly maxNodeConnections=" + maxConn + " links must succeed, got " + successCount);
-            helper.assertTrue(failCount >= 2,
-                    "At least 2 links past the limit must be rejected, got " + failCount);
-        } finally {
-            handler.removeNode(sourceAbs);
-            for (BlockPos receiverPos : receiverPositions) {
-                handler.removeNode(receiverPos);
-            }
-        }
-
-        helper.assertTrue(!handler.hasNode(sourceAbs),
-                "Source node must be cleaned up from WorldNetworkHandler after test");
-        helper.assertTrue(handler.getOutgoingTargets(sourceAbs).isEmpty(),
-                "No outgoing links may remain at sourceAbs after cleanup");
-        for (BlockPos receiverPos : receiverPositions) {
-            helper.assertTrue(!handler.hasNode(receiverPos),
-                    "Receiver node at " + receiverPos + " must be cleaned up after test");
-        }
-
-        helper.succeed();
-    }
-
-    /**
-     * Verifies that the {@code transmissionLossPerBlock} config produces the
-     * mathematically correct attenuation: {@code starlight * (1-loss)^distance}.
-     *
-     * <p>This validates both the config range and the formula used in
-     * {@code WorldNetworkHandler.distributeFromSource()}.</p>
-     */
-    @GameTest(template = PLATFORM)
-    public void testTransmissionLossPerBlockFormula(GameTestHelper helper) {
-        double lossPerBlock = CommonConfig.CONFIG.transmissionLossPerBlock.get();
-
-        // Config is in valid range
-        helper.assertTrue(lossPerBlock >= 0.0,
-                "transmissionLossPerBlock must be non-negative");
-        helper.assertTrue(lossPerBlock <= 0.1,
-                "transmissionLossPerBlock must not exceed 0.1");
-
-        // Formula verification at 10 blocks with the configured value
-        double survivingFraction = Math.pow(1.0 - lossPerBlock, 10.0);
-        helper.assertTrue(survivingFraction > 0.0,
-                "Surviving fraction must be > 0 for any lossPerBlock < 1.0");
-        helper.assertTrue(survivingFraction <= 1.0,
-                "Surviving fraction must not exceed 1.0");
-
-        if (lossPerBlock > 0.0) {
-            helper.assertTrue(survivingFraction < 1.0,
-                    "Positive lossPerBlock must produce < 1.0 surviving fraction over 10 blocks");
-            // Default 0.005 over 64 blocks: (1-0.005)^64 ≈ 0.724 — more than half survives
-            double survivalAt64 = Math.pow(1.0 - lossPerBlock, 64.0);
-            helper.assertTrue(survivalAt64 > 0.5,
-                    "Default lossPerBlock must leave > 50% starlight surviving over max link distance (64 blocks)");
-        }
-
-        helper.succeed();
-    }
-
-    /**
-     * END-TO-END auto-link reproduction (the "linking is broken" report). Places a real
-     * collector crystal (source) directly above a real well (receiver) in range, lets both
-     * block entities load and register, then asserts the collector actually AUTO-LINKED to the
-     * receiver below it. This exercises the real BlockEntity registration + auto-link path
-     * (BlockEntityCollectorCrystal#onFirstTick -> attemptAutoLinkFrom, and the well's
-     * attemptAutoLinkTo), which is where load-order bugs hide — unlike the manual-graph tests
-     * that call registerSource/addLink directly. If no link forms, beams never sync and linking
-     * appears dead in-game.
-     */
-    @GameTest(template = PLATFORM)
-    public void testCollectorAutoLinksToReceiverBelow(GameTestHelper helper) {
-        BlockPos receiverRel = new BlockPos(4, 1, 4);
-        BlockPos collectorRel = new BlockPos(4, 4, 4);
-        helper.setBlock(receiverRel, BlocksAS.WELL.get().defaultBlockState());
-        helper.setBlock(collectorRel, BlocksAS.COLLECTOR_CRYSTAL.get().defaultBlockState());
-
-        helper.runAfterDelay(15, () -> {
-            ServerLevel level = helper.getLevel();
-            WorldNetworkHandler handler = WorldNetworkHandler.getOrCreate(level);
-            BlockPos receiverAbs = helper.absolutePos(receiverRel);
-            BlockPos collectorAbs = helper.absolutePos(collectorRel);
-
-            helper.assertTrue(handler.hasSource(collectorAbs),
-                    "Collector crystal must register as a starlight source after placement");
-            helper.assertTrue(handler.hasReceiver(receiverAbs),
-                    "Well must register as a starlight receiver after placement");
-            List<BlockPos> targets = handler.getOutgoingTargets(collectorAbs);
-            helper.assertTrue(targets.contains(receiverAbs),
-                    "Collector must auto-link to the receiver below it; outgoing targets = " + targets);
             helper.succeed();
         });
     }
@@ -790,156 +597,6 @@ public class AstralGameTests {
     }
 
     // ========================================================================
-    // System 1: Starlight transmission — REAL distribution engine behaviour
-    //
-    // These drive the actual StarlightDistributor.distribute() shipped in the mod
-    // (the exact call WorldNetworkHandler.tick() makes), not a re-implemented
-    // simulator or a re-derived formula. They prove the runtime distribution
-    // physics — even fan-out split, per-block (1-loss)^distance attenuation,
-    // transmission-node efficiency, the two combined, and the BFS depth ceiling —
-    // produce the correct delivered amounts. This closes the gap left by the
-    // formula-only and simulator-based tests, which never execute shipped code.
-    // ========================================================================
-
-    /** Network origin for the distributor behaviour tests (abstract coords; no world needed). */
-    private static final BlockPos SOURCE = new BlockPos(0, 64, 0);
-
-    /**
-     * A direct source→receiver link with zero loss must deliver the full production.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorDirectDeliveryLossless(GameTestHelper helper) {
-        BlockPos r = new BlockPos(10, 64, 0);
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                Map.of(SOURCE, List.of(r)),   // adjacency
-                Map.of(),                      // transmission efficiencies
-                Set.of(r),                     // receivers
-                Map.of(SOURCE, 1000.0),        // source productions
-                Map.of(),                      // source constellations
-                0.0);                          // lossless
-        assertNear(helper, "direct lossless delivery",
-                result.receiverAccumulation().getOrDefault(r, 0.0), 1000.0);
-        helper.succeed();
-    }
-
-    /**
-     * Per-block distance attenuation: a receiver 10 blocks away with loss=0.01 must
-     * receive exactly {@code production * (1-loss)^10}. This exercises the real
-     * {@code (1-loss)^distance} term — the one no simulator-based test executes.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorDistanceAttenuation(GameTestHelper helper) {
-        BlockPos r = new BlockPos(10, 64, 0); // distance 10 from SOURCE
-        double loss = 0.01;
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                Map.of(SOURCE, List.of(r)), Map.of(), Set.of(r),
-                Map.of(SOURCE, 1000.0), Map.of(), loss);
-        double expected = 1000.0 * Math.pow(1.0 - loss, 10.0);
-        assertNear(helper, "distance attenuation (1-loss)^10",
-                result.receiverAccumulation().getOrDefault(r, 0.0), expected);
-        helper.succeed();
-    }
-
-    /**
-     * A single transmission relay at 0.9 efficiency (zero loss) must deliver
-     * {@code production * 0.9} to the receiver beyond it.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorTransmissionEfficiency(GameTestHelper helper) {
-        BlockPos t = new BlockPos(10, 64, 0);
-        BlockPos r = new BlockPos(20, 64, 0);
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                Map.of(SOURCE, List.of(t), t, List.of(r)),
-                Map.of(t, 0.9), Set.of(r),
-                Map.of(SOURCE, 1000.0), Map.of(), 0.0);
-        assertNear(helper, "single 0.9-efficiency relay",
-                result.receiverAccumulation().getOrDefault(r, 0.0), 900.0);
-        helper.succeed();
-    }
-
-    /**
-     * Combined behaviour: per-block loss is applied over each link AND the relay's
-     * efficiency multiplier. With the configured {@code transmissionLossPerBlock}
-     * and two 10-block hops through a 0.9 relay, the receiver must get
-     * {@code 1000 * (1-loss)^10 * 0.9 * (1-loss)^10}.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorCombinedLossAndEfficiency(GameTestHelper helper) {
-        BlockPos t = new BlockPos(10, 64, 0);
-        BlockPos r = new BlockPos(20, 64, 0);
-        double loss = CommonConfig.CONFIG.transmissionLossPerBlock.get();
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                Map.of(SOURCE, List.of(t), t, List.of(r)),
-                Map.of(t, 0.9), Set.of(r),
-                Map.of(SOURCE, 1000.0), Map.of(), loss);
-        double atten = Math.pow(1.0 - loss, 10.0);
-        double expected = 1000.0 * atten * 0.9 * atten;
-        assertNear(helper, "combined per-block loss + relay efficiency",
-                result.receiverAccumulation().getOrDefault(r, 0.0), expected);
-        helper.succeed();
-    }
-
-    /**
-     * Fan-out: a source feeding two receivers (zero loss) splits production evenly,
-     * delivering {@code production / 2} to each.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorFanOutEvenSplit(GameTestHelper helper) {
-        BlockPos r1 = new BlockPos(10, 64, 0);
-        BlockPos r2 = new BlockPos(0, 64, 10);
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                Map.of(SOURCE, List.of(r1, r2)), Map.of(), Set.of(r1, r2),
-                Map.of(SOURCE, 1000.0), Map.of(), 0.0);
-        assertNear(helper, "fan-out split to r1",
-                result.receiverAccumulation().getOrDefault(r1, 0.0), 500.0);
-        assertNear(helper, "fan-out split to r2",
-                result.receiverAccumulation().getOrDefault(r2, 0.0), 500.0);
-        helper.succeed();
-    }
-
-    /**
-     * BFS depth ceiling: a receiver beyond {@code MAX_TRAVERSAL_DEPTH} (32) hops of
-     * perfect relays must receive nothing — the traversal stops before reaching it.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorDepthCeilingBlocksFarReceiver(GameTestHelper helper) {
-        int hops = 35; // exceeds MAX_TRAVERSAL_DEPTH (32)
-        Map<BlockPos, List<BlockPos>> adjacency = new HashMap<>();
-        Map<BlockPos, Double> efficiencies = new HashMap<>();
-        BlockPos prev = SOURCE;
-        for (int i = 1; i <= hops; i++) {
-            BlockPos node = new BlockPos(i, 64, 0);
-            adjacency.put(prev, List.of(node));
-            efficiencies.put(node, 1.0); // perfect relays isolate the depth effect
-            prev = node;
-        }
-        BlockPos r = new BlockPos(hops + 1, 64, 0);
-        adjacency.put(prev, List.of(r));
-
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                adjacency, efficiencies, Set.of(r),
-                Map.of(SOURCE, 1000.0), Map.of(), 0.0);
-        assertNear(helper, "receiver beyond depth ceiling gets nothing",
-                result.receiverAccumulation().getOrDefault(r, 0.0), 0.0);
-        helper.succeed();
-    }
-
-    /**
-     * With no producing sources the distributor must return an empty result
-     * (the {@code DistributionResult.EMPTY} fast-path), delivering to no receiver.
-     */
-    @GameTest(template = PLATFORM)
-    public void testDistributorNoSourcesYieldsEmpty(GameTestHelper helper) {
-        BlockPos r = new BlockPos(10, 64, 0);
-        StarlightDistributor.DistributionResult result = StarlightDistributor.distribute(
-                Map.of(SOURCE, List.of(r)), Map.of(), Set.of(r),
-                Map.of(), Map.of(), 0.0);
-        helper.assertTrue(result.receiverAccumulation().isEmpty(),
-                "No producing sources must yield an empty distribution");
-        helper.succeed();
-    }
-
-    // ========================================================================
     // Shrines and loot modifiers
     // ========================================================================
 
@@ -1018,6 +675,7 @@ public class AstralGameTests {
             for (int i = 0; i < lenses.length; i++) {
                 clickWithLinkingTool(helper, player, lenses[i]);
                 clickWithLinkingTool(helper, player, receivers[i]);
+                LinkHandler.clearSession(player.getUUID());
                 helper.assertTrue(handler.getOutgoingTargets(helper.absolutePos(lenses[i]))
                                 .contains(helper.absolutePos(receivers[i])),
                         "Lens must link to " + helper.getBlockState(receivers[i]).getBlock());

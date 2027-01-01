@@ -1,777 +1,273 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.starlight;
 
-import hellfirepvp.astralsorcery.AstralSorcery;
-import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.function.BiPredicate;
 
 /**
- * Pure graph data structure for the starlight transmission network.
- * Tracks nodes (sources, receivers, transmissions) and directed links between them.
+ * Sources, lenses and links of the starlight network of one dimension.
  *
- * <p>Has no knowledge of Minecraft worlds, block entities, or persistence —
- * those concerns belong to {@link WorldNetworkHandler}. The BFS distribution
- * math lives in {@link StarlightDistributor}.</p>
- *
- * <p>Obtain an instance via
- * {@link WorldNetworkHandler#getOrCreate(net.minecraft.server.level.ServerLevel)};
- * do not construct directly.</p>
+ * <p>Links belong to the block they start at and may end at any block. They stay when the block
+ * at their end is replaced. What a link ends at is only looked at when starlight arrives.</p>
  */
 public class StarlightGraph {
 
-    // ---- Node maps keyed by BlockPos ----
-    @Nonnull
-    private final Map<BlockPos, SourceEntry> sources = new HashMap<>();
-    @Nonnull
-    private final Map<BlockPos, ReceiverEntry> receivers = new HashMap<>();
-    @Nonnull
-    private final Map<BlockPos, TransmissionEntry> transmissions = new HashMap<>();
+    /** A link whose line of sight is blocked doesn't transmit anything. */
+    public static class Link {
 
-    // ---- Link set ----
-    @Nonnull
-    private final Set<TransmissionLink> activeLinks = new LinkedHashSet<>();
+        @Nonnull
+        private final BlockPos to;
+        private boolean clear;
+        private boolean open;
 
-    // ---- Independent source data (persist across chunk unloads) ----
-    @Nonnull
-    private final Map<BlockPos, CompoundTag> independentSourceData = new HashMap<>();
+        private Link(@Nonnull BlockPos to, boolean clear) {
+            this.to = to.immutable();
+            this.clear = clear;
+            this.open = clear;
+        }
 
-    // ---- Dirty source positions (for client sync, consumed by WorldNetworkHandler) ----
-    @Nonnull
-    private final Set<BlockPos> dirtySourcePositions = new HashSet<>();
+        @Nonnull
+        public BlockPos getTo() {
+            return to;
+        }
 
-    // ---- Cached adjacency list rebuilt lazily from the link set ----
-    @Nonnull
-    private final Map<BlockPos, List<BlockPos>> adjacency = new HashMap<>();
-    private boolean adjacencyDirty = true;
-
-    // ---- Snapshot caches rebuilt lazily when topology changes ----
-    @Nullable
-    private Map<BlockPos, Double> receiverMaxInputsCache = null;
-    @Nullable
-    private Map<BlockPos, Double> transmissionEfficienciesCache = null;
-
-    // ========================================================================
-    // Source management
-    // ========================================================================
+        public boolean isOpen() {
+            return open;
+        }
+    }
 
     /**
-     * Registers a starlight source at the given position.
-     *
-     * @param pos           source block position
-     * @param constellation attuned constellation, or null if unattuned
-     * @param autoLink      whether this source supports auto-linking (works while chunk is unloaded)
+     * @param flowMultiplier part of the starlight the colored lens uses up, 0 without one
+     * @param ignoresBlocks  whether the starlight passes through blocks
      */
-    public void registerSource(@Nonnull BlockPos pos,
-                               @Nullable ResourceLocation constellation,
-                               boolean autoLink) {
-        pos = pos.immutable();
-        // Sources register again on every world load and constellation change; keep their links.
-        sources.put(pos, new SourceEntry(pos, constellation, autoLink));
-        invalidateTopology();
-        dirtySourcePositions.add(pos);
-        AstralSorcery.log.debug("Registered starlight source at {}", pos.toShortString());
-    }
-
-    /** Removes a source and all links originating from it. */
-    public void removeSource(@Nonnull BlockPos pos) {
-        pos = pos.immutable();
-        if (sources.remove(pos) != null) {
-            removeAllLinksFrom(pos);
-            independentSourceData.remove(pos);
-            invalidateTopology();
-            dirtySourcePositions.add(pos);
-            AstralSorcery.log.debug("Removed starlight source at {}", pos.toShortString());
-        }
-    }
-
-    /** Updates a source's attuned constellation without re-registering. */
-    public void updateSourceConstellation(@Nonnull BlockPos pos,
-                                          @Nullable ResourceLocation constellation) {
-        SourceEntry entry = sources.get(pos);
-        if (entry != null) {
-            entry.constellation = constellation;
-            dirtySourcePositions.add(pos.immutable());
-        }
-    }
-
-    /** Stores independent source NBT for cross-chunk persistence. */
-    public void storeIndependentSourceData(@Nonnull BlockPos pos, @Nonnull CompoundTag data) {
-        independentSourceData.put(pos.immutable(), data.copy());
-    }
-
-    /** Returns a copy of the independent source data, or null if not present. */
-    @Nullable
-    public CompoundTag getIndependentSourceData(@Nonnull BlockPos pos) {
-        CompoundTag data = independentSourceData.get(pos);
-        return data != null ? data.copy() : null;
-    }
+    public record LensEntry(float flowMultiplier, boolean ignoresBlocks) {}
 
     @Nonnull
-    public Set<BlockPos> getSourcePositions() {
-        return Collections.unmodifiableSet(sources.keySet());
-    }
+    private final Map<BlockPos, StarlightSource> sources = new LinkedHashMap<>();
+    @Nonnull
+    private final Map<BlockPos, LensEntry> lenses = new HashMap<>();
+    @Nonnull
+    private final Map<BlockPos, Map<BlockPos, Link>> links = new HashMap<>();
+    @Nonnull
+    private final Map<BlockPos, StarlightChain> chains = new HashMap<>();
 
-    public boolean hasSource(@Nonnull BlockPos pos) {
-        return sources.containsKey(pos);
+    // ========================================================================
+    // Nodes
+    // ========================================================================
+
+    /** Gets the source at the position, adding it if there is none. */
+    @Nonnull
+    public StarlightSource addSource(@Nonnull BlockPos pos) {
+        StarlightSource source = sources.get(pos);
+        if (source == null) {
+            source = new StarlightSource(pos);
+            sources.put(source.getPos(), source);
+            updateProximity();
+        }
+        return source;
     }
 
     @Nullable
-    public SourceEntry getSource(@Nonnull BlockPos pos) {
+    public StarlightSource getSource(@Nonnull BlockPos pos) {
         return sources.get(pos);
     }
 
-    // ========================================================================
-    // Receiver management
-    // ========================================================================
-
-    /**
-     * Registers a starlight receiver at the given position.
-     *
-     * @param pos      receiver block position
-     * @param maxInput maximum starlight this receiver can accept per tick
-     */
-    public void registerReceiver(@Nonnull BlockPos pos, double maxInput) {
-        pos = pos.immutable();
-        receivers.put(pos, new ReceiverEntry(pos, maxInput));
-        invalidateTopology();
-        AstralSorcery.log.debug("Registered starlight receiver at {}", pos.toShortString());
-    }
-
-    /** Removes a receiver and all links targeting it. */
-    public void removeReceiver(@Nonnull BlockPos pos) {
-        pos = pos.immutable();
-        if (receivers.remove(pos) != null) {
-            dirtySourcePositions.addAll(findUpstreamSources(pos));
-            removeAllLinksTo(pos);
-            invalidateTopology();
-            AstralSorcery.log.debug("Removed starlight receiver at {}", pos.toShortString());
-        }
-    }
-
-    public boolean hasReceiver(@Nonnull BlockPos pos) {
-        return receivers.containsKey(pos);
-    }
-
     @Nonnull
-    public Set<BlockPos> getReceiverPositions() {
-        return Collections.unmodifiableSet(receivers.keySet());
+    public Collection<StarlightSource> getSources() {
+        return Collections.unmodifiableCollection(sources.values());
     }
 
-    /**
-     * Returns a map of receiver position → maxInput for use by {@link StarlightDistributor}.
-     */
-    @Nonnull
-    public Map<BlockPos, Double> getReceiverMaxInputs() {
-        Map<BlockPos, Double> cache = receiverMaxInputsCache;
-        if (cache == null) {
-            Map<BlockPos, Double> built = new HashMap<>(receivers.size());
-            for (ReceiverEntry entry : receivers.values()) {
-                built.put(entry.pos, entry.maxInput);
-            }
-            cache = Collections.unmodifiableMap(built);
-            receiverMaxInputsCache = cache;
-        }
-        return cache;
+    private void updateProximity() {
+        sources.values().forEach(source -> source.updateProximity(sources.values()));
     }
 
-    // ========================================================================
-    // Transmission node management
-    // ========================================================================
-
-    /**
-     * Registers a transmission (relay) node at the given position.
-     *
-     * @param pos        node block position
-     * @param efficiency transmission efficiency in [0, 1]
-     */
-    public void registerTransmission(@Nonnull BlockPos pos, double efficiency) {
-        pos = pos.immutable();
-        transmissions.put(pos, new TransmissionEntry(pos, efficiency));
-        invalidateTopology();
-        AstralSorcery.log.debug("Registered transmission node at {}", pos.toShortString());
+    /** @return true if anything changed */
+    public boolean setLens(@Nonnull BlockPos pos, @Nonnull LensEntry lens) {
+        if (lens.equals(lenses.put(pos.immutable(), lens))) return false;
+        getLinksFrom(pos).forEach(link -> link.open = link.clear || lens.ignoresBlocks());
+        chains.clear();
+        return true;
     }
 
-    /** Removes a transmission node and all links through it. */
-    public void removeTransmission(@Nonnull BlockPos pos) {
-        pos = pos.immutable();
-        if (transmissions.remove(pos) != null) {
-            dirtySourcePositions.addAll(findUpstreamSources(pos));
-            removeAllLinksFrom(pos);
-            removeAllLinksTo(pos);
-            invalidateTopology();
-            AstralSorcery.log.debug("Removed transmission node at {}", pos.toShortString());
-        }
+    @Nullable
+    public LensEntry getLens(@Nonnull BlockPos pos) {
+        return lenses.get(pos);
     }
 
-    public boolean hasTransmission(@Nonnull BlockPos pos) {
-        return transmissions.containsKey(pos);
+    public boolean hasLens(@Nonnull BlockPos pos) {
+        return lenses.containsKey(pos);
     }
 
-    /**
-     * Returns a map of transmission position → efficiency for use by {@link StarlightDistributor}.
-     */
-    @Nonnull
-    public Map<BlockPos, Double> getTransmissionEfficiencies() {
-        if (transmissionEfficienciesCache == null) {
-            Map<BlockPos, Double> built = new HashMap<>(transmissions.size());
-            for (TransmissionEntry entry : transmissions.values()) {
-                built.put(entry.pos, entry.efficiency);
-            }
-            transmissionEfficienciesCache = Collections.unmodifiableMap(built);
-        }
-        return transmissionEfficienciesCache;
+    public int getLensCount() {
+        return lenses.size();
     }
 
-    // ========================================================================
-    // Node convenience
-    // ========================================================================
-
-    /** Returns true if the position is registered as any node type. */
-    public boolean hasNode(@Nonnull BlockPos pos) {
-        return sources.containsKey(pos)
-                || receivers.containsKey(pos)
-                || transmissions.containsKey(pos);
-    }
-
-    /**
-     * Removes any node (source, receiver, or transmission) at the given position.
-     * Convenience method for block-break handling.
-     */
+    /** Removes a source or lens together with the links it has to others. */
     public void removeNode(@Nonnull BlockPos pos) {
-        removeSource(pos);
-        removeReceiver(pos);
-        removeTransmission(pos);
+        boolean wasSource = sources.remove(pos) != null;
+        lenses.remove(pos);
+        links.remove(pos);
+        chains.clear();
+        if (wasSource) {
+            updateProximity();
+        }
     }
 
     // ========================================================================
-    // Link management
+    // Links
     // ========================================================================
 
     /**
-     * Adds a directed link from one node to another.
-     * Both positions must be registered nodes and within the configured max range.
-     *
-     * @return true if the link was added, false if invalid or already present
+     * @param clear whether nothing blocks the line of sight between the blocks
+     * @return false if there is such a link already
      */
-    public boolean addLink(@Nonnull BlockPos from, @Nonnull BlockPos to) {
-        from = from.immutable();
-        to = to.immutable();
-
-        if (from.equals(to)) {
+    public boolean addLink(@Nonnull BlockPos from, @Nonnull BlockPos to, boolean clear) {
+        Map<BlockPos, Link> outgoing = links.computeIfAbsent(from.immutable(), key -> new LinkedHashMap<>());
+        if (outgoing.containsKey(to)) {
+            setClear(from, outgoing.get(to), clear);
             return false;
         }
-        if (!isKnownNode(from) || !isKnownNode(to)) {
-            AstralSorcery.log.debug("Rejected link {} -> {}: one or both positions not registered",
-                    from.toShortString(), to.toShortString());
-            return false;
-        }
-        double maxDist = CommonConfig.CONFIG.maxNetworkRange.get();
-        if (from.distSqr(to) > maxDist * maxDist) {
-            AstralSorcery.log.debug("Rejected link {} -> {}: exceeds max distance {}",
-                    from.toShortString(), to.toShortString(), maxDist);
-            return false;
-        }
-        int maxConn = CommonConfig.CONFIG.maxNodeConnections.get();
-        final BlockPos fromFinal = from;
-        long outgoing = activeLinks.stream().filter(l -> l.getFrom().equals(fromFinal)).count();
-        if (outgoing >= maxConn) {
-            AstralSorcery.log.debug("Rejected link {} -> {}: source already has {} connections (max {})",
-                    from.toShortString(), to.toShortString(), outgoing, maxConn);
-            return false;
-        }
-        // Receivers cannot be link sources
-        if (receivers.containsKey(from) && !sources.containsKey(from) && !transmissions.containsKey(from)) {
-            AstralSorcery.log.debug("Rejected link {} -> {}: source is receiver-only and cannot be a source",
-                    from.toShortString(), to.toShortString());
-            return false;
-        }
-        // Pure sources cannot be link targets
-        if (sources.containsKey(to) && !transmissions.containsKey(to) && !receivers.containsKey(to)) {
-            AstralSorcery.log.debug("Rejected link {} -> {}: target is pure source and cannot be a target",
-                    from.toShortString(), to.toShortString());
-            return false;
-        }
-
-        TransmissionLink link = new TransmissionLink(from, to);
-        if (activeLinks.add(link)) {
-            invalidateTopology();
-            dirtySourcePositions.addAll(findUpstreamSources(from));
-            AstralSorcery.log.debug("Added starlight link: {}", link);
-            return true;
-        }
-        AstralSorcery.log.debug("Rejected link {} -> {}: link already present or invalid", from.toShortString(), to.toShortString());
-        return false;
+        Link link = new Link(to, clear);
+        outgoing.put(link.to, link);
+        setClear(from, link, clear);
+        chains.clear();
+        return true;
     }
 
-    /**
-     * Removes a directed link between two nodes.
-     *
-     * @return true if the link existed and was removed
-     */
     public boolean removeLink(@Nonnull BlockPos from, @Nonnull BlockPos to) {
-        TransmissionLink link = new TransmissionLink(from.immutable(), to.immutable());
-        if (activeLinks.remove(link)) {
-            invalidateTopology();
-            dirtySourcePositions.addAll(findUpstreamSources(from));
-            AstralSorcery.log.debug("Removed starlight link: {}", link);
-            return true;
+        Map<BlockPos, Link> outgoing = links.get(from);
+        if (outgoing == null || outgoing.remove(to) == null) return false;
+        if (outgoing.isEmpty()) {
+            links.remove(from);
         }
-        return false;
+        chains.clear();
+        return true;
     }
 
     @Nonnull
-    public Set<TransmissionLink> getActiveLinks() {
-        return Collections.unmodifiableSet(activeLinks);
+    public Collection<Link> getLinksFrom(@Nonnull BlockPos from) {
+        Map<BlockPos, Link> outgoing = links.get(from);
+        return outgoing == null ? List.of() : Collections.unmodifiableCollection(outgoing.values());
     }
 
-    /** Gets all outgoing link targets from a position. */
-    @Nonnull
-    public List<BlockPos> getOutgoingTargets(@Nonnull BlockPos from) {
-        rebuildAdjacencyIfNeeded();
-        return adjacency.getOrDefault(from, Collections.emptyList());
+    /** Whether nothing blocked the line of sight of a link when it was last looked at. */
+    public boolean isClear(@Nonnull BlockPos from, @Nonnull BlockPos to) {
+        Link link = links.getOrDefault(from, Map.of()).get(to);
+        return link == null || link.clear;
     }
 
-    /** Gets all incoming link sources to a position. */
-    @Nonnull
-    public List<BlockPos> getIncomingSources(@Nonnull BlockPos to) {
-        return activeLinks.stream()
-                .filter(link -> link.getTo().equals(to))
-                .map(TransmissionLink::getFrom)
-                .collect(Collectors.toList());
-    }
-
-    /** Gets all links that starlight from the given source passes through. */
-    @Nonnull
-    public List<TransmissionLink> getReachableLinks(@Nonnull BlockPos sourcePos) {
-        Map<BlockPos, List<BlockPos>> targets = getAdjacency();
-        List<TransmissionLink> links = new ArrayList<>();
-        Set<BlockPos> visited = new HashSet<>();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-        queue.add(sourcePos);
-        visited.add(sourcePos);
-
-        while (!queue.isEmpty()) {
-            BlockPos current = queue.poll();
-            for (BlockPos target : targets.getOrDefault(current, Collections.emptyList())) {
-                links.add(new TransmissionLink(current, target));
-                if (transmissions.containsKey(target) && visited.add(target)) {
-                    queue.add(target);
-                }
-            }
-        }
-        return links;
-    }
-
-    private void removeAllLinksFrom(@Nonnull BlockPos from) {
-        activeLinks.removeIf(link -> link.getFrom().equals(from));
-    }
-
-    private void removeAllLinksTo(@Nonnull BlockPos to) {
-        activeLinks.removeIf(link -> link.getTo().equals(to));
-    }
-
-    private boolean isKnownNode(@Nonnull BlockPos pos) {
-        return sources.containsKey(pos)
-                || receivers.containsKey(pos)
-                || transmissions.containsKey(pos);
-    }
-
-    // ========================================================================
-    // Adjacency (lazily rebuilt from the link set)
-    // ========================================================================
-
-    /** Rebuilds the adjacency map from the link set, if it has changed since the last rebuild. */
-    public void rebuildAdjacencyIfNeeded() {
-        if (!adjacencyDirty) {
-            return;
-        }
-        adjacency.clear();
-        for (TransmissionLink link : activeLinks) {
-            adjacency.computeIfAbsent(link.getFrom(), k -> new ArrayList<>())
-                    .add(link.getTo());
-        }
-        adjacencyDirty = false;
-    }
-
-    /** Marks topology as changed and invalidates all derived snapshot caches. */
-    private void invalidateTopology() {
-        adjacencyDirty = true;
-        receiverMaxInputsCache = null;
-        transmissionEfficienciesCache = null;
-    }
-
-    /**
-     * Returns an unmodifiable view of the adjacency map (rebuilds from links if stale).
-     * Pass this to {@link StarlightDistributor#distribute} and BFS operations.
-     */
-    @Nonnull
-    public Map<BlockPos, List<BlockPos>> getAdjacency() {
-        rebuildAdjacencyIfNeeded();
-        return Collections.unmodifiableMap(adjacency);
-    }
-
-    /**
-     * Finds all source positions that can route starlight through the given position.
-     * Used to mark the appropriate sources dirty when downstream topology changes.
-     */
-    @Nonnull
-    private Set<BlockPos> findUpstreamSources(@Nonnull BlockPos pos) {
-        Set<BlockPos> upstream = new HashSet<>();
-        Set<BlockPos> visited = new HashSet<>();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-        queue.add(pos);
-        visited.add(pos);
-
-        while (!queue.isEmpty()) {
-            BlockPos current = queue.poll();
-            if (sources.containsKey(current)) {
-                upstream.add(current);
-            }
-            for (TransmissionLink link : activeLinks) {
-                if (link.getTo().equals(current) && visited.add(link.getFrom())) {
-                    queue.add(link.getFrom());
-                }
-            }
-        }
-        return upstream;
-    }
-
-    // ========================================================================
-    // Auto-linking
-    // ========================================================================
-
-    /**
-     * Scans for receivers within range of the given auto-linking source and
-     * creates links from source to any reachable receiver below it.
-     * Call after registering a new source (e.g., collector crystal placed).
-     */
-    public void attemptAutoLinkFrom(@Nonnull BlockPos sourcePos) {
-        double maxDistSq = getMaxLinkDistanceSq();
-        for (BlockPos receiverPos : receivers.keySet()) {
-            if (sourcePos.getY() <= receiverPos.getY()) continue;
-            if (sourcePos.distSqr(receiverPos) > maxDistSq) continue;
-            addLink(sourcePos, receiverPos);
-        }
-    }
-
-    /**
-     * Scans for auto-linking sources within range of the given receiver and
-     * creates links from any auto-linking source that is above it.
-     * Call after registering a new receiver (e.g., altar placed).
-     */
-    public void attemptAutoLinkTo(@Nonnull BlockPos receiverPos) {
-        double maxDistSq = getMaxLinkDistanceSq();
-        for (Map.Entry<BlockPos, SourceEntry> entry : sources.entrySet()) {
-            BlockPos sourcePos = entry.getKey();
-            SourceEntry source = entry.getValue();
-            if (!source.autoLink) continue;
-            if (sourcePos.getY() <= receiverPos.getY()) continue;
-            if (sourcePos.distSqr(receiverPos) > maxDistSq) continue;
-            addLink(sourcePos, receiverPos);
-        }
-    }
-
-    /** Removes all auto-link connections from auto-linking sources to the given receiver. */
-    public void removeAutoLinkTo(@Nonnull BlockPos receiverPos) {
-        for (BlockPos sourcePos : new ArrayList<>(sources.keySet())) {
-            SourceEntry source = sources.get(sourcePos);
-            if (source != null && source.autoLink) {
-                removeLink(sourcePos, receiverPos);
-            }
-        }
-    }
-
-    private double getMaxLinkDistanceSq() {
-        double maxDist = CommonConfig.CONFIG.maxNetworkRange.get();
-        return maxDist * maxDist;
-    }
-
-    // ========================================================================
-    // Dirty source positions (consumed by WorldNetworkHandler for client sync)
-    // ========================================================================
-
-    /**
-     * Returns and clears the set of source positions that changed since the last call.
-     * {@link WorldNetworkHandler} calls this each tick to send beam-sync packets.
-     */
-    @Nonnull
-    public Set<BlockPos> takeDirtySourcePositions() {
-        Set<BlockPos> dirty = new HashSet<>(dirtySourcePositions);
-        dirtySourcePositions.clear();
-        return dirty;
-    }
-
-    // ========================================================================
-    // Network info queries
-    // ========================================================================
-
-    /** Total number of unique node positions (sources + receivers + transmissions). */
-    public int getNodeCount() {
-        Set<BlockPos> all = new HashSet<>();
-        all.addAll(sources.keySet());
-        all.addAll(receivers.keySet());
-        all.addAll(transmissions.keySet());
-        return all.size();
-    }
-
-    /** Total number of active directed links. */
     public int getLinkCount() {
-        return activeLinks.size();
+        return links.values().stream().mapToInt(Map::size).sum();
+    }
+
+    /**
+     * Looks again at the line of sight of all links that the changed block may be in between of.
+     *
+     * @param isClear tells whether nothing blocks the line of sight between two blocks
+     * @return true if anything changed
+     */
+    public boolean recheckLinksAround(@Nonnull BlockPos changed, @Nonnull BiPredicate<BlockPos, BlockPos> isClear) {
+        boolean result = false;
+        for (Map.Entry<BlockPos, Map<BlockPos, Link>> entry : links.entrySet()) {
+            BlockPos from = entry.getKey();
+            for (Link link : entry.getValue().values()) {
+                double length = from.distSqr(link.to);
+                if (changed.distSqr(from) <= length && changed.distSqr(link.to) <= length) {
+                    result |= setClear(from, link, isClear.test(from, link.to));
+                }
+            }
+        }
+        return result;
+    }
+
+    private boolean setClear(@Nonnull BlockPos from, @Nonnull Link link, boolean clear) {
+        LensEntry lens = lenses.get(from);
+        boolean open = clear || lens != null && lens.ignoresBlocks();
+        boolean changed = link.clear != clear || link.open != open;
+        if (link.open != open) {
+            chains.clear();
+        }
+        link.clear = clear;
+        link.open = open;
+        return changed;
+    }
+
+    /** The ways of the starlight from a source, which are kept until the network changes. */
+    @Nonnull
+    public StarlightChain getChain(@Nonnull BlockPos source) {
+        StarlightChain chain = chains.get(source);
+        if (chain == null) {
+            chain = StarlightChain.build(this, source);
+            chains.put(source.immutable(), chain);
+        }
+        return chain;
     }
 
     // ========================================================================
-    // NBT serialization
+    // NBT
     // ========================================================================
 
-    /**
-     * Serializes this graph into the given tag.
-     * Called from {@link WorldNetworkHandler#save(CompoundTag)}.
-     */
     @Nonnull
     public CompoundTag saveToNBT(@Nonnull CompoundTag tag) {
         ListTag sourceList = new ListTag();
-        for (SourceEntry source : sources.values()) {
-            sourceList.add(source.writeToNBT());
-        }
+        sources.values().forEach(source -> sourceList.add(source.writeToNBT()));
         tag.put("sources", sourceList);
 
-        ListTag receiverList = new ListTag();
-        for (ReceiverEntry receiver : receivers.values()) {
-            receiverList.add(receiver.writeToNBT());
-        }
-        tag.put("receivers", receiverList);
-
-        ListTag transmissionList = new ListTag();
-        for (TransmissionEntry transmission : transmissions.values()) {
-            transmissionList.add(transmission.writeToNBT());
-        }
-        tag.put("transmissions", transmissionList);
+        ListTag lensList = new ListTag();
+        lenses.forEach((pos, lens) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.put("pos", NBTHelper.writeBlockPosToNBT(pos, new CompoundTag()));
+            entry.putFloat("flowMultiplier", lens.flowMultiplier());
+            entry.putBoolean("ignoresBlocks", lens.ignoresBlocks());
+            lensList.add(entry);
+        });
+        tag.put("transmissions", lensList);
 
         ListTag linkList = new ListTag();
-        for (TransmissionLink link : activeLinks) {
-            linkList.add(link.writeToNBT());
-        }
+        links.forEach((from, outgoing) -> outgoing.values().forEach(link -> {
+            CompoundTag entry = new TransmissionLink(from, link.to).writeToNBT();
+            entry.putBoolean("blocked", !link.clear);
+            linkList.add(entry);
+        }));
         tag.put("links", linkList);
-
-        ListTag independentList = new ListTag();
-        for (Map.Entry<BlockPos, CompoundTag> entry : independentSourceData.entrySet()) {
-            CompoundTag indTag = new CompoundTag();
-            indTag.put("pos", NBTHelper.writeBlockPosToNBT(entry.getKey(), new CompoundTag()));
-            indTag.put("data", entry.getValue().copy());
-            independentList.add(indTag);
-        }
-        tag.put("independentSources", independentList);
-
         return tag;
     }
 
-    /**
-     * Deserializes a graph from NBT.
-     * Called from {@link WorldNetworkHandler}'s load factory method.
-     */
     @Nonnull
-    public static StarlightGraph loadFromNBT(@Nonnull CompoundTag tag,
-                                             @Nonnull ResourceKey<Level> dimension) {
+    public static StarlightGraph loadFromNBT(@Nonnull CompoundTag tag) {
         StarlightGraph graph = new StarlightGraph();
-
-        ListTag sourceList = tag.getList("sources", Tag.TAG_COMPOUND);
-        for (int i = 0; i < sourceList.size(); i++) {
-            SourceEntry source = SourceEntry.readFromNBT(sourceList.getCompound(i));
-            graph.sources.put(source.pos, source);
+        for (Tag entry : tag.getList("sources", Tag.TAG_COMPOUND)) {
+            StarlightSource source = StarlightSource.readFromNBT((CompoundTag) entry);
+            graph.sources.put(source.getPos(), source);
         }
+        graph.updateProximity();
 
-        ListTag receiverList = tag.getList("receivers", Tag.TAG_COMPOUND);
-        for (int i = 0; i < receiverList.size(); i++) {
-            ReceiverEntry receiver = ReceiverEntry.readFromNBT(receiverList.getCompound(i));
-            graph.receivers.put(receiver.pos, receiver);
-        }
-
-        ListTag transmissionList = tag.getList("transmissions", Tag.TAG_COMPOUND);
-        for (int i = 0; i < transmissionList.size(); i++) {
-            TransmissionEntry transmission = TransmissionEntry.readFromNBT(transmissionList.getCompound(i));
-            graph.transmissions.put(transmission.pos, transmission);
+        ListTag lensList = tag.getList("transmissions", Tag.TAG_COMPOUND);
+        for (int i = 0; i < lensList.size(); i++) {
+            CompoundTag entry = lensList.getCompound(i);
+            graph.lenses.put(NBTHelper.readBlockPosFromNBT(entry.getCompound("pos")),
+                    new LensEntry(entry.getFloat("flowMultiplier"), entry.getBoolean("ignoresBlocks")));
         }
 
         ListTag linkList = tag.getList("links", Tag.TAG_COMPOUND);
         for (int i = 0; i < linkList.size(); i++) {
-            graph.activeLinks.add(TransmissionLink.readFromNBT(linkList.getCompound(i)));
+            CompoundTag entry = linkList.getCompound(i);
+            TransmissionLink link = TransmissionLink.readFromNBT(entry);
+            graph.addLink(link.getFrom(), link.getTo(), !entry.getBoolean("blocked"));
         }
-
-        ListTag independentList = tag.getList("independentSources", Tag.TAG_COMPOUND);
-        for (int i = 0; i < independentList.size(); i++) {
-            CompoundTag indTag = independentList.getCompound(i);
-            BlockPos pos = NBTHelper.readBlockPosFromNBT(indTag.getCompound("pos"));
-            CompoundTag data = indTag.getCompound("data").copy();
-            graph.independentSourceData.put(pos, data);
-        }
-
-        graph.invalidateTopology();
-        AstralSorcery.log.info(
-                "Loaded starlight graph for {}: {} sources, {} receivers, {} transmissions, {} links",
-                dimension.location(),
-                graph.sources.size(),
-                graph.receivers.size(),
-                graph.transmissions.size(),
-                graph.activeLinks.size());
-
         return graph;
-    }
-
-    // ========================================================================
-    // Inner data classes
-    // ========================================================================
-
-    /** Tracks a registered starlight source node. */
-    public static class SourceEntry {
-
-        @Nonnull
-        private final BlockPos pos;
-        @Nullable
-        private ResourceLocation constellation;
-        private final boolean autoLink;
-
-        SourceEntry(@Nonnull BlockPos pos,
-                    @Nullable ResourceLocation constellation,
-                    boolean autoLink) {
-            this.pos = pos.immutable();
-            this.constellation = constellation;
-            this.autoLink = autoLink;
-        }
-
-        @Nonnull
-        public BlockPos getPos() {
-            return pos;
-        }
-
-        @Nullable
-        public ResourceLocation getConstellation() {
-            return constellation;
-        }
-
-        public boolean isAutoLink() {
-            return autoLink;
-        }
-
-        @Nonnull
-        CompoundTag writeToNBT() {
-            CompoundTag tag = new CompoundTag();
-            tag.put("pos", NBTHelper.writeBlockPosToNBT(pos, new CompoundTag()));
-            if (constellation != null) {
-                tag.putString("constellation", constellation.toString());
-            }
-            tag.putBoolean("autoLink", autoLink);
-            return tag;
-        }
-
-        @Nonnull
-        static SourceEntry readFromNBT(@Nonnull CompoundTag tag) {
-            BlockPos pos = NBTHelper.readBlockPosFromNBT(tag.getCompound("pos"));
-            ResourceLocation constellation = tag.contains("constellation")
-                    ? ResourceLocation.tryParse(tag.getString("constellation")) : null;
-            boolean autoLink = tag.getBoolean("autoLink");
-            return new SourceEntry(pos, constellation, autoLink);
-        }
-    }
-
-    /** Tracks a registered starlight receiver node. */
-    public static class ReceiverEntry {
-
-        @Nonnull
-        private final BlockPos pos;
-        private final double maxInput;
-
-        ReceiverEntry(@Nonnull BlockPos pos, double maxInput) {
-            this.pos = pos.immutable();
-            this.maxInput = maxInput;
-        }
-
-        @Nonnull
-        public BlockPos getPos() {
-            return pos;
-        }
-
-        public double getMaxInput() {
-            return maxInput;
-        }
-
-        @Nonnull
-        CompoundTag writeToNBT() {
-            CompoundTag tag = new CompoundTag();
-            tag.put("pos", NBTHelper.writeBlockPosToNBT(pos, new CompoundTag()));
-            tag.putDouble("maxInput", maxInput);
-            return tag;
-        }
-
-        @Nonnull
-        static ReceiverEntry readFromNBT(@Nonnull CompoundTag tag) {
-            BlockPos pos = NBTHelper.readBlockPosFromNBT(tag.getCompound("pos"));
-            double maxInput = tag.getDouble("maxInput");
-            return new ReceiverEntry(pos, maxInput);
-        }
-    }
-
-    /** Tracks a registered transmission (relay) node. */
-    public static class TransmissionEntry {
-
-        @Nonnull
-        private final BlockPos pos;
-        private final double efficiency;
-
-        TransmissionEntry(@Nonnull BlockPos pos, double efficiency) {
-            this.pos = pos.immutable();
-            this.efficiency = Math.max(0, Math.min(1, efficiency));
-        }
-
-        @Nonnull
-        public BlockPos getPos() {
-            return pos;
-        }
-
-        public double getEfficiency() {
-            return efficiency;
-        }
-
-        @Nonnull
-        CompoundTag writeToNBT() {
-            CompoundTag tag = new CompoundTag();
-            tag.put("pos", NBTHelper.writeBlockPosToNBT(pos, new CompoundTag()));
-            tag.putDouble("efficiency", efficiency);
-            return tag;
-        }
-
-        @Nonnull
-        static TransmissionEntry readFromNBT(@Nonnull CompoundTag tag) {
-            BlockPos pos = NBTHelper.readBlockPosFromNBT(tag.getCompound("pos"));
-            double efficiency = tag.getDouble("efficiency");
-            return new TransmissionEntry(pos, efficiency);
-        }
     }
 }
