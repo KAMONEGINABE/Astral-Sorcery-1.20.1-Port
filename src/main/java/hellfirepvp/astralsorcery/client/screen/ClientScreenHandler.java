@@ -31,8 +31,8 @@ public final class ClientScreenHandler {
      * Opens the telescope constellation discovery screen.
      * Called from BlockTelescope and ItemHandTelescope on client side.
      */
-    public static void openTelescopeScreen() {
-        Minecraft.getInstance().setScreen(new ScreenTelescope());
+    public static void openTelescopeScreen(boolean handheld) {
+        Minecraft.getInstance().setScreen(new ScreenTelescope(handheld));
     }
 
     /**

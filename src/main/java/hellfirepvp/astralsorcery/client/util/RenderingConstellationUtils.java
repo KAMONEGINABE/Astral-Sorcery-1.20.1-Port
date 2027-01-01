@@ -7,307 +7,232 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.util;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import hellfirepvp.astralsorcery.client.constellation.ConstellationBackgroundInfo;
+import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
 import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.star.StarConnection;
 import hellfirepvp.astralsorcery.common.constellation.star.StarLocation;
-import net.minecraft.client.Minecraft;
+import hellfirepvp.astralsorcery.common.constellation.world.ActiveCelestialsHandler;
+import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
-import java.util.List;
-import java.util.Random;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * Rendering utilities for drawing constellations (stars + connection lines).
- * Used by the sky renderer, journal GUI, perk tree, and telescope screen.
- *
- * <p>Constellations are defined as a set of {@link StarLocation} points
- * connected by {@link StarConnection} edges. This class renders them
- * as textured quads (stars) and thin quads (connections) with optional
- * twinkle animation.</p>
+ * Draws constellations: in GUIs, lying in the world and in the sky.
+ * Each consists of a picture of what it depicts, the lines between its stars, and the stars.
  */
 @OnlyIn(Dist.CLIENT)
 public final class RenderingConstellationUtils {
 
+    /** Cells of the drawn area. The stars of a constellation are on 1 to 31 of them. */
+    private static final float GRID = 32F;
+    private static final float PICTURE_ALPHA = 0.6F;
+
     private RenderingConstellationUtils() {}
 
-    /** Default star size in screen coordinates. */
-    private static final float DEFAULT_STAR_SIZE = 5.0f;
-
-    /** Default connection line width in screen coordinates. */
-    private static final float DEFAULT_LINE_WIDTH = 1.5f;
-
-    // =========================================================================
-    // Full constellation rendering
-    // =========================================================================
-
     /**
-     * Render a complete constellation (stars + connections) in 2D screen space.
-     *
-     * @param bufferSource the buffer source for obtaining vertex consumers
-     * @param poseStack    current pose stack
-     * @param constellation the constellation to render
-     * @param offsetX      X offset for positioning
-     * @param offsetY      Y offset for positioning
-     * @param scale        scale factor for the constellation grid (31x31 → screen)
-     * @param brightness   overall brightness multiplier [0, 1]
-     * @param color        the constellation color
+     * @param lineBreadth half the width of the lines
+     * @param brightness  asked anew for each star and line, so they can flicker on their own
      */
-    public static void renderConstellation(@Nonnull MultiBufferSource bufferSource,
-                                            @Nonnull PoseStack poseStack,
-                                            @Nonnull IConstellation constellation,
-                                            float offsetX, float offsetY,
-                                            float scale,
-                                            float brightness,
-                                            @Nonnull Color color) {
-        renderConstellationConnections(bufferSource, poseStack, constellation,
-                offsetX, offsetY, scale, brightness * 0.6f, color);
-        renderConstellationStars(bufferSource, poseStack, constellation,
-                offsetX, offsetY, scale, brightness, color);
+    public static void renderConstellationIntoGUI(@Nonnull GuiGraphics graphics, @Nonnull Color color,
+                                                  @Nonnull IConstellation cst,
+                                                  float x, float y, float width, float height,
+                                                  float lineBreadth, @Nonnull Supplier<Float> brightness) {
+        graphics.flush();
+        Matrix4f matrix = graphics.pose().last().pose();
+        Vector3 origin = new Vector3(x, y, 0);
+        Vector3 cellU = new Vector3(width / GRID, 0, 0);
+        Vector3 cellV = new Vector3(0, height / GRID, 0);
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        drawPicture(matrix, color, cst, origin, cellU, cellV, brightness);
+        draw(RenderTypesAS.TEX_CONSTELLATION_CONNECTION, buf -> {
+            for (int i = 0; i < 2; i++) {
+                for (StarConnection connection : cst.getStarConnections()) {
+                    Vector3 from = at(origin, cellU, cellV, connection.from.x, connection.from.y);
+                    Vector3 to = at(origin, cellU, cellV, connection.to.x, connection.to.y);
+                    drawLine(buf, matrix, color, from, to, new Vector3(0, 0, 1), lineBreadth, alpha(brightness.get()));
+                }
+            }
+        });
+        draw(RenderTypesAS.TEX_CONSTELLATION_STAR, buf -> {
+            for (StarLocation star : cst.getStars()) {
+                drawStar(buf, matrix, color, at(origin, cellU, cellV, star.x - 1, star.y - 1), cellU, cellV,
+                        alpha(brightness.get() * 1.2F));
+            }
+        });
+        RenderSystem.disableBlend();
     }
 
-    /**
-     * Render constellation with default white color.
-     */
-    public static void renderConstellation(@Nonnull MultiBufferSource bufferSource,
-                                            @Nonnull PoseStack poseStack,
-                                            @Nonnull IConstellation constellation,
-                                            float offsetX, float offsetY,
-                                            float scale,
-                                            float brightness) {
-        renderConstellation(bufferSource, poseStack, constellation,
-                offsetX, offsetY, scale, brightness, Color.WHITE);
-    }
-
-    // =========================================================================
-    // Star rendering
-    // =========================================================================
-
-    /**
-     * Render only the star points of a constellation.
-     */
-    public static void renderConstellationStars(@Nonnull MultiBufferSource bufferSource,
-                                                 @Nonnull PoseStack poseStack,
-                                                 @Nonnull IConstellation constellation,
-                                                 float offsetX, float offsetY,
-                                                 float scale, float brightness,
-                                                 @Nonnull Color color) {
-        List<StarLocation> stars = constellation.getStars();
-        if (stars.isEmpty()) return;
-
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.CONSTELLATION_STAR);
+    /** Draws a constellation at its place in the sky. Expects additive blending. */
+    public static void renderConstellationSky(@Nonnull PoseStack poseStack, @Nonnull IConstellation cst,
+                                              @Nonnull ActiveCelestialsHandler.RenderPosition position,
+                                              @Nonnull Supplier<Float> brightness) {
         Matrix4f matrix = poseStack.last().pose();
+        Color color = cst.getTierRenderColor();
+        Vector3 cellU = position.incU.clone().subtract(position.offset).divide(31.0);
+        Vector3 cellV = position.incV.clone().subtract(position.offset).divide(31.0);
+        Vector3 origin = at(position.offset, cellU, cellV, 1, 1);
+        Vector3 towardsViewer = cellU.clone().crossProduct(cellV).normalize();
 
-        float r = color.getRed() / 255f;
-        float g = color.getGreen() / 255f;
-        float b = color.getBlue() / 255f;
+        drawPicture(matrix, color, cst, origin, cellU, cellV, brightness);
+        draw(RenderTypesAS.TEX_CONSTELLATION_CONNECTION, buf -> {
+            for (int i = 0; i < 2; i++) {
+                for (StarConnection connection : cst.getStarConnections()) {
+                    Vector3 from = at(origin, cellU, cellV, connection.from.x, connection.from.y);
+                    Vector3 to = at(origin, cellU, cellV, connection.to.x, connection.to.y);
+                    drawLine(buf, matrix, color, from, to, towardsViewer, (float) cellU.length(),
+                            alpha(brightness.get()));
+                }
+            }
+        });
+        draw(RenderTypesAS.TEX_CONSTELLATION_STAR, buf -> {
+            for (StarLocation star : cst.getStars()) {
+                drawStar(buf, matrix, color, at(origin, cellU, cellV, star.x - 1, star.y - 1), cellU, cellV,
+                        alpha(brightness.get()));
+            }
+        });
+    }
 
-        for (StarLocation star : stars) {
-            float sx = offsetX + star.x * scale;
-            float sy = offsetY + star.y * scale;
-            float starSize = DEFAULT_STAR_SIZE * (scale / 10.0f);
-            float alpha = brightness;
+    /**
+     * Draws a constellation lying on the ground.
+     *
+     * @param center the middle of the constellation
+     * @param size   its width in blocks
+     * @param line   the width of the lines, in cells
+     */
+    public static void renderConstellationIntoWorldFlat(@Nonnull PoseStack poseStack,
+                                                        @Nonnull MultiBufferSource buffers, @Nonnull Color color,
+                                                        @Nonnull IConstellation cst, @Nonnull Vector3 center,
+                                                        float size, float line, float brightness) {
+        Matrix4f matrix = poseStack.last().pose();
+        float cell = size / GRID;
+        Vector3 cellU = new Vector3(cell, 0, 0);
+        Vector3 cellV = new Vector3(0, 0, cell);
+        Vector3 origin = center.clone().add(-15.5 * cell, 0, -15.5 * cell);
 
-            renderStar(buffer, matrix, sx, sy, starSize, r, g, b, alpha);
+        ConstellationBackgroundInfo background = ConstellationRenderInfos.getBackgroundRenderInfo(cst);
+        if (background != null) {
+            drawQuad(buffers.getBuffer(background.getRenderType()), matrix, color, origin.clone().addY(0.005),
+                    cellU.clone().multiply(GRID), cellV.clone().multiply(GRID), alpha(brightness * 0.5F));
+        }
+        VertexConsumer lines = buffers.getBuffer(RenderTypesAS.CONSTELLATION_WORLD_CONNECTION);
+        double height = 0;
+        for (StarConnection connection : cst.getStarConnections()) {
+            height += 0.001; // Crossing lines would flicker
+            Vector3 raised = origin.clone().addY(height);
+            drawLine(lines, matrix, color, at(raised, cellU, cellV, connection.from.x, connection.from.y),
+                    at(raised, cellU, cellV, connection.to.x, connection.to.y), new Vector3(0, 1, 0),
+                    line * cell / 2F, alpha(brightness * 0.8F));
+        }
+        VertexConsumer stars = buffers.getBuffer(RenderTypesAS.CONSTELLATION_WORLD_STAR);
+        Vector3 raised = origin.clone().addY(height + 0.005);
+        for (StarLocation star : cst.getStars()) {
+            drawStar(stars, matrix, color, at(raised, cellU, cellV, star.x - 1, star.y - 1), cellU, cellV,
+                    alpha(brightness));
         }
     }
 
-    /**
-     * Render a single star quad centered at (x, y).
-     */
-    public static void renderStar(@Nonnull VertexConsumer buffer,
-                                   @Nonnull Matrix4f matrix,
-                                   float x, float y, float size,
-                                   float r, float g, float b, float a) {
-        float half = size / 2.0f;
-        RenderingUtils.vertex(buffer, matrix, x - half, y + half, 0, r, g, b, a, 0, 1);
-        RenderingUtils.vertex(buffer, matrix, x + half, y + half, 0, r, g, b, a, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, x + half, y - half, 0, r, g, b, a, 1, 0);
-        RenderingUtils.vertex(buffer, matrix, x - half, y - half, 0, r, g, b, a, 0, 0);
+    // --- Flickering -----------------------------------------------------------------------------
+
+    public static float stdFlicker(long time, float partialTicks, int divisor) {
+        return flickerSin(time, partialTicks, divisor, 2F, 0.5F);
     }
 
-    // =========================================================================
-    // Connection line rendering
-    // =========================================================================
+    /** Between 0.125 and 0.625; higher divisors are slower. */
+    public static float conCFlicker(long time, float partialTicks, int divisor) {
+        return flickerSin(time, partialTicks, divisor, 4F, 0.375F);
+    }
 
-    /**
-     * Render only the connection lines of a constellation.
-     */
-    public static void renderConstellationConnections(@Nonnull MultiBufferSource bufferSource,
-                                                       @Nonnull PoseStack poseStack,
-                                                       @Nonnull IConstellation constellation,
-                                                       float offsetX, float offsetY,
-                                                       float scale, float brightness,
-                                                       @Nonnull Color color) {
-        List<StarConnection> connections = constellation.getStarConnections();
-        if (connections.isEmpty()) return;
+    private static float flickerSin(long time, float partialTicks, int divisor, float div, float move) {
+        int halfDay = CommonConfig.CONFIG.dayLength.get() / 2;
+        return Mth.sin((time % halfDay + partialTicks) / divisor) / div + move;
+    }
 
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.CONSTELLATION_CONNECTION);
-        Matrix4f matrix = poseStack.last().pose();
+    // --- Parts ----------------------------------------------------------------------------------
 
-        float r = color.getRed() / 255f;
-        float g = color.getGreen() / 255f;
-        float b = color.getBlue() / 255f;
+    /** Draws a single star around the given point. */
+    public static void renderStar(@Nonnull VertexConsumer buf, @Nonnull Matrix4f matrix, float x, float y, float size,
+                                  float r, float g, float b, float a) {
+        float half = size / 2F;
+        RenderingUtils.vertex(buf, matrix, x - half, y + half, 0, r, g, b, a, 0, 1);
+        RenderingUtils.vertex(buf, matrix, x + half, y + half, 0, r, g, b, a, 1, 1);
+        RenderingUtils.vertex(buf, matrix, x + half, y - half, 0, r, g, b, a, 1, 0);
+        RenderingUtils.vertex(buf, matrix, x - half, y - half, 0, r, g, b, a, 0, 0);
+    }
 
-        for (StarConnection conn : connections) {
-            float x1 = offsetX + conn.from.x * scale;
-            float y1 = offsetY + conn.from.y * scale;
-            float x2 = offsetX + conn.to.x * scale;
-            float y2 = offsetY + conn.to.y * scale;
+    private static void drawPicture(Matrix4f matrix, Color color, IConstellation cst, Vector3 origin,
+                                    Vector3 cellU, Vector3 cellV, Supplier<Float> brightness) {
+        ConstellationBackgroundInfo background = ConstellationRenderInfos.getBackgroundRenderInfo(cst);
+        if (background == null) return;
+        draw(background.getBackgroundTexture().getKey(), buf -> drawQuad(buf, matrix, color, origin,
+                cellU.clone().multiply(GRID), cellV.clone().multiply(GRID), alpha(brightness.get() * PICTURE_ALPHA)));
+    }
 
-            renderConnectionLine(buffer, matrix, x1, y1, x2, y2,
-                    DEFAULT_LINE_WIDTH * (scale / 10.0f),
-                    r, g, b, brightness);
+    /** @param corner a cell before the star's, as stars reach one cell to each side */
+    private static void drawStar(VertexConsumer buf, Matrix4f matrix, Color color, Vector3 corner,
+                                 Vector3 cellU, Vector3 cellV, int alpha) {
+        drawQuad(buf, matrix, color, corner, cellU.clone().multiply(2), cellV.clone().multiply(2), alpha);
+    }
+
+    private static void drawLine(VertexConsumer buf, Matrix4f matrix, Color color, Vector3 from, Vector3 to,
+                                 Vector3 normal, float breadth, int alpha) {
+        Vector3 direction = to.clone().subtract(from);
+        Vector3 side = direction.clone().crossProduct(normal).normalize().multiply(breadth);
+        drawQuad(buf, matrix, color, from.clone().add(side), direction, side.clone().multiply(-2), alpha);
+    }
+
+    private static void drawQuad(VertexConsumer buf, Matrix4f matrix, Color color, Vector3 corner,
+                                 Vector3 sideU, Vector3 sideV, int alpha) {
+        for (int i = 0; i < 4; i++) {
+            int u = (i + 1 & 2) >> 1;
+            int v = (i + 2 & 2) >> 1;
+            Vector3 pos = at(corner, sideU, sideV, u, v);
+            buf.vertex(matrix, (float) pos.getX(), (float) pos.getY(), (float) pos.getZ())
+                    .color(color.getRed(), color.getGreen(), color.getBlue(), alpha)
+                    .uv(u, v)
+                    .endVertex();
         }
     }
 
-    /**
-     * Render a single connection line as a thin textured quad.
-     */
-    public static void renderConnectionLine(@Nonnull VertexConsumer buffer,
-                                             @Nonnull Matrix4f matrix,
-                                             float x1, float y1,
-                                             float x2, float y2,
-                                             float width,
-                                             float r, float g, float b, float a) {
-        float dx = x2 - x1;
-        float dy = y2 - y1;
-        float length = (float) Math.sqrt(dx * dx + dy * dy);
-        if (length < 0.001f) return;
-
-        // Perpendicular direction for line width
-        float nx = -dy / length * width;
-        float ny = dx / length * width;
-
-        RenderingUtils.vertex(buffer, matrix, x1 - nx, y1 - ny, 0, r, g, b, a, 0, 0);
-        RenderingUtils.vertex(buffer, matrix, x2 - nx, y2 - ny, 0, r, g, b, a, 1, 0);
-        RenderingUtils.vertex(buffer, matrix, x2 + nx, y2 + ny, 0, r, g, b, a, 1, 1);
-        RenderingUtils.vertex(buffer, matrix, x1 + nx, y1 + ny, 0, r, g, b, a, 0, 1);
+    private static Vector3 at(Vector3 origin, Vector3 stepU, Vector3 stepV, double u, double v) {
+        return origin.clone().add(stepU.clone().multiply(u)).add(stepV.clone().multiply(v));
     }
 
-    // =========================================================================
-    // GUI convenience methods (used by Journal screen)
-    // =========================================================================
-
-    /**
-     * Render a small constellation icon in a GUI context.
-     * Used for constellation list grids.
-     *
-     * @param graphics      the GUI graphics context
-     * @param constellation the constellation to render
-     * @param x             left edge of render area
-     * @param y             top edge of render area
-     * @param width         width of render area
-     * @param height        height of render area
-     * @param brightness    brightness multiplier [0, 1]
-     */
-    public static void renderConstellationSmall(@Nonnull GuiGraphics graphics,
-                                                 @Nonnull IConstellation constellation,
-                                                 int x, int y, int width, int height,
-                                                 float brightness) {
-        PoseStack poseStack = graphics.pose();
-        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance()
-                .renderBuffers().bufferSource();
-
-        float scale = Math.min(width, height) / 31.0f;
-        renderConstellation(bufferSource, poseStack, constellation,
-                x, y, scale, brightness);
-
-        bufferSource.endBatch();
+    private static int alpha(float brightness) {
+        return Mth.clamp((int) (brightness * 255F), 0, 255);
     }
 
-    /**
-     * Render a large constellation display in a GUI context.
-     * Used for detailed constellation view.
-     *
-     * @param graphics      the GUI graphics context
-     * @param constellation the constellation to render
-     * @param x             left edge of render area
-     * @param y             top edge of render area
-     * @param width         width of render area
-     * @param height        height of render area
-     * @param brightness    brightness multiplier [0, 1]
-     */
-    public static void renderConstellationLarge(@Nonnull GuiGraphics graphics,
-                                                 @Nonnull IConstellation constellation,
-                                                 int x, int y, int width, int height,
-                                                 float brightness) {
-        PoseStack poseStack = graphics.pose();
-        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance()
-                .renderBuffers().bufferSource();
-
-        float scale = Math.min(width, height) / 31.0f;
-        renderConstellationTwinkling(bufferSource, poseStack, constellation,
-                x, y, scale, brightness, Color.WHITE,
-                (int) (System.currentTimeMillis() / 50), 0.0f);
-
-        bufferSource.endBatch();
-    }
-
-    // =========================================================================
-    // Twinkle animation
-    // =========================================================================
-
-    /**
-     * Calculate a twinkle brightness multiplier for a star.
-     * Uses a sine wave with per-star phase offset for variation.
-     *
-     * @param starIndex index of the star (for phase offset)
-     * @param tickCount current tick count (client ticks)
-     * @param partialTick partial tick for smooth animation
-     * @return brightness multiplier [0.3, 1.0]
-     */
-    public static float getTwinkleBrightness(int starIndex, int tickCount, float partialTick) {
-        // Each star gets a pseudo-random phase based on its index
-        Random phaseRng = new Random(starIndex * 31L + 7);
-        float phase = phaseRng.nextFloat() * (float) Math.PI * 2.0f;
-        float speed = 0.03f + phaseRng.nextFloat() * 0.04f;
-        float time = (tickCount + partialTick) * speed + phase;
-        // Map sine [-1, 1] to [0.3, 1.0]
-        return 0.65f + 0.35f * (float) Math.sin(time);
-    }
-
-    /**
-     * Render a constellation with twinkling stars.
-     */
-    public static void renderConstellationTwinkling(@Nonnull MultiBufferSource bufferSource,
-                                                     @Nonnull PoseStack poseStack,
-                                                     @Nonnull IConstellation constellation,
-                                                     float offsetX, float offsetY,
-                                                     float scale, float baseBrightness,
-                                                     @Nonnull Color color,
-                                                     int tickCount, float partialTick) {
-        // Connections at constant brightness
-        renderConstellationConnections(bufferSource, poseStack, constellation,
-                offsetX, offsetY, scale, baseBrightness * 0.5f, color);
-
-        // Stars with individual twinkle
-        List<StarLocation> stars = constellation.getStars();
-        if (stars.isEmpty()) return;
-
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypesAS.CONSTELLATION_STAR);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float r = color.getRed() / 255f;
-        float g = color.getGreen() / 255f;
-        float b = color.getBlue() / 255f;
-
-        for (int i = 0; i < stars.size(); i++) {
-            StarLocation star = stars.get(i);
-            float sx = offsetX + star.x * scale;
-            float sy = offsetY + star.y * scale;
-            float starSize = DEFAULT_STAR_SIZE * (scale / 10.0f);
-            float alpha = baseBrightness * getTwinkleBrightness(i, tickCount, partialTick);
-
-            renderStar(buffer, matrix, sx, sy, starSize, r, g, b, alpha);
-        }
+    private static void draw(ResourceLocation texture, Consumer<BufferBuilder> drawer) {
+        RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
+        RenderSystem.setShaderTexture(0, texture);
+        RenderSystem.disableCull();
+        Tesselator tesselator = Tesselator.getInstance();
+        BufferBuilder buf = tesselator.getBuilder();
+        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
+        drawer.accept(buf);
+        tesselator.end();
+        RenderSystem.enableCull();
     }
 }

@@ -8,9 +8,10 @@ import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
-import hellfirepvp.astralsorcery.common.constellation.world.ConstellationDiscoveryHandler;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
+import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -29,7 +30,7 @@ import java.util.function.Supplier;
  *   <li>Player is near a telescope</li>
  *   <li>It is nighttime</li>
  *   <li>The constellation is currently visible</li>
- *   <li>The player hasn't already discovered it</li>
+ *   <li>The player has seen a drawing of it, and hasn't already discovered it</li>
  * </ol>
  * On success, records the discovery and syncs to client.
  */
@@ -101,19 +102,15 @@ public class PktDiscoverConstellation {
         if (progress == null) return;
 
         // Already discovered?
-        if (progress.hasDiscovered(constellationKey)) {
+        // Only constellations the player has a drawing of can be recognised in the sky
+        if (progress.hasDiscovered(constellationKey) || !progress.hasSeen(constellationKey)
+                || !constellation.canDiscover(player, progress)) {
             return;
         }
 
-        // Grant discovery (handles advancement trigger, tier check, and client sync)
-        boolean granted = ConstellationDiscoveryHandler.grantDiscovery(player, progress, constellation);
-        if (!granted) return;
-
-        player.displayClientMessage(
-                Component.translatable("astralsorcery.discovery.found",
-                        constellation.getConstellationName()), false);
-
-        AstralSorcery.log.info("Player {} discovered constellation: {}",
-                player.getName().getString(), constellationKey);
+        if (ResearchManager.discoverConstellation(player, constellationKey)) {
+            player.sendSystemMessage(Component.translatable("astralsorcery.progress.constellation.discover.chat",
+                    constellation.getConstellationName().withStyle(ChatFormatting.GRAY)).withStyle(ChatFormatting.BLUE));
+        }
     }
 }

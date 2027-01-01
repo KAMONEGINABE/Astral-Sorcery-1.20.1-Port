@@ -1,6 +1,7 @@
 package hellfirepvp.astralsorcery.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import hellfirepvp.astralsorcery.client.ClientScheduler;
 import hellfirepvp.astralsorcery.client.lib.RenderTypesAS;
 import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
@@ -41,7 +42,7 @@ public class ScreenAltarRadiance extends ScreenAltarBase<ContainerAltarRadiance>
         for (int i = 0; i < 18; i++) {
             int x = 15 + random.nextInt(54);
             int y = 39 + random.nextInt(54);
-            float brightness = 0.3F + 0.6F * RenderingConstellationUtils.getTwinkleBrightness(i, tick, 0F);
+            float brightness = 0.3F + 0.6F * RenderingConstellationUtils.conCFlicker(tick, 0F, 12 + i % 10);
             graphics.setColor(brightness, brightness, brightness, brightness);
             graphics.blit(RenderTypesAS.TEX_STAR, x, y, 0, 0, 5, 5, 5, 5);
         }
@@ -50,7 +51,10 @@ public class ScreenAltarRadiance extends ScreenAltarBase<ContainerAltarRadiance>
 
         IConstellation focus = menu.getAltar().getFocusedConstellation();
         if (focus != null && ResearchHelper.getClientProgress().hasDiscovered(focus.getRegistryName())) {
-            RenderingConstellationUtils.renderConstellationSmall(graphics, focus, 16, 41, 58, 58, 0.9F);
+            Random flicker = new Random(0x4196A15C91A5E199L);
+            RenderingConstellationUtils.renderConstellationIntoGUI(graphics, focus.getConstellationColor(), focus,
+                    16, 41, 58, 58, 2F, () -> 0.2F + 0.8F * RenderingConstellationUtils.conCFlicker(
+                            ClientScheduler.getClientTick(), 0F, 5 + flicker.nextInt(5)));
         }
     }
 }

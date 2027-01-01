@@ -10,67 +10,21 @@ package hellfirepvp.astralsorcery.common.constellation.world;
 import hellfirepvp.astralsorcery.common.base.MoonPhase;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IConstellationSpecialShowup;
-import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
+import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
 import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashSet;
+import java.util.Collection;
 import java.util.List;
-import java.util.Random;
-import java.util.Set;
 
 /**
- * Central handler for celestial events — determines which constellations
- * are visible in the sky on any given night, and provides the overall
- * starlight distribution multiplier.
- *
- * <p>Each night, a subset of constellations becomes "active" based on:
- * <ul>
- *   <li>Moon phase (fuller = more visible, new = fewer)</li>
- *   <li>Day number seed (ensures deterministic rotation)</li>
- *   <li>Constellation tier (major always visible, weak/minor rotate)</li>
- * </ul></p>
- *
- * <p>The starlight distribution factor varies:
- * <ul>
- *   <li>Night: 1.0 (full collection)</li>
- *   <li>Day: 0.2 (reduced ambient collection)</li>
- *   <li>Twilight: linear interpolation 0.2-1.0</li>
- *   <li>Rain/storm: -30% penalty</li>
- *   <li>Full moon: +20% bonus</li>
- *   <li>New moon: -20% penalty</li>
- * </ul></p>
- *
- * <p>1.16 → 1.20 changes:
- * ServerWorld → ServerLevel,
- * world.getDayTime() → level.getDayTime(),
- * world.isRaining() → level.isRaining(),
- * world.isThundering() → level.isThundering()</p>
+ * Starlight multiplier of the current time, weather and moon, and access to the sky's constellations
+ * (see {@link WorldContext} for how those are determined).
  */
 public class CelestialHandler {
-
-    /** Ticks in a full Minecraft day. */
-    private static final long TICKS_PER_DAY = 24000L;
-
-    /** Tick when night starts (13000). */
-    private static final long NIGHT_START = 13000L;
-
-    /** Twilight zones: dusk 12000-13000, dawn 23000-24000 */
-    private static final long DUSK_START = 12000L;
-    private static final long DAWN_START = 23000L;
-    private static final long DAWN_END = 24000L;
-
-    /** Maximum constellations visible per night (weak + minor). */
-    private static final int MAX_VISIBLE_WEAK = 4;
-    private static final int MAX_VISIBLE_MINOR = 2;
 
     // ========================================================================
     // Starlight distribution factor
@@ -101,23 +55,7 @@ public class CelestialHandler {
                 ? cfg.daytimeStarlightFraction.get().floatValue()
                 : 0.0f;
 
-        long dayTime = level.getDayTime() % TICKS_PER_DAY;
-
-        if (dayTime >= NIGHT_START && dayTime < DAWN_START) {
-            // Full night
-            return 1.0f;
-        } else if (dayTime >= DUSK_START && dayTime < NIGHT_START) {
-            // Dusk transition: 12000-13000
-            float progress = (dayTime - DUSK_START) / (float) (NIGHT_START - DUSK_START);
-            return dayFactor + progress * (1.0f - dayFactor);
-        } else if (dayTime >= DAWN_START) {
-            // Dawn transition: 23000-24000
-            float progress = (dayTime - DAWN_START) / (float) (DAWN_END - DAWN_START);
-            return 1.0f - progress * (1.0f - dayFactor);
-        } else {
-            // Full day
-            return dayFactor;
-        }
+        return dayFactor + (1.0f - dayFactor) * DayTimeHelper.getCurrentDaytimeDistribution(level);
     }
 
     /**
@@ -148,136 +86,22 @@ public class CelestialHandler {
         };
     }
 
-    /**
-     * Whether it is currently night in the given level.
-     */
-    public static boolean isNight(@Nonnull Level level) {
-        long dayTime = level.getDayTime() % TICKS_PER_DAY;
-        return dayTime >= NIGHT_START && dayTime < DAWN_START;
-    }
-
-    /**
-     * Whether the sky is clear enough for optimal starlight collection.
-     */
-    public static boolean isClearSky(@Nonnull Level level) {
-        return !level.isRaining() && !level.isThundering();
-    }
-
     // ========================================================================
     // Constellation visibility
     // ========================================================================
 
     /**
-     * Determines which constellations are visible on the current night.
-     * Major constellations are always visible. Weak and minor rotate.
-     *
-     * @param level the server level
-     * @return set of visible constellations for the current night
+     * The constellations in the sky of the current day. They follow from the world seed and the moon phase,
+     * so server and clients agree on them. Empty as long as a client doesn't know the seed.
      */
     @Nonnull
-    public static Set<IConstellation> getVisibleConstellations(@Nonnull Level level) {
-        Set<IConstellation> visible = new LinkedHashSet<>();
-
-        // Major constellations are always visible at night
-        if (isNight(level)) {
-            visible.addAll(ConstellationRegistry.getMajorConstellations());
-        }
-
-        // Weak constellations rotate based on day number and moon phase
-        long dayNumber = level.getDayTime() / TICKS_PER_DAY;
-        MoonPhase phase = MoonPhase.fromWorld(level);
-        int weakSlots = getWeakVisibilitySlots(phase);
-        int minorSlots = getMinorVisibilitySlots(phase);
-
-        List<IWeakConstellation> weakPool = new ArrayList<>(ConstellationRegistry.getWeakConstellations());
-        // Remove major constellations from weak pool (they're already added)
-        weakPool.removeIf(c -> c instanceof IMajorConstellation);
-
-        List<IMinorConstellation> minorPool = new ArrayList<>(ConstellationRegistry.getMinorConstellations());
-
-        // Deterministic selection based on day number
-        Random dayRng = new Random(dayNumber * 31L + level.dimension().location().hashCode());
-        Collections.shuffle(weakPool, dayRng);
-        Collections.shuffle(minorPool, dayRng);
-
-        // Add visible weak constellations
-        for (int i = 0; i < Math.min(weakSlots, weakPool.size()); i++) {
-            visible.add(weakPool.get(i));
-        }
-
-        // Add visible minor constellations
-        for (int i = 0; i < Math.min(minorSlots, minorPool.size()); i++) {
-            visible.add(minorPool.get(i));
-        }
-
-        // Check special show-up constellations
-        for (IConstellationSpecialShowup special : ConstellationRegistry.getSpecialShowupConstellations()) {
-            if (special.doesShowUp(level, dayNumber)) {
-                visible.add(special);
-            }
-        }
-
-        return visible;
+    public static Collection<IConstellation> getVisibleConstellations(@Nonnull Level level) {
+        WorldContext ctx = SkyHandler.getContext(level);
+        return ctx == null ? List.of() : ctx.getActiveCelestialsHandler().getActiveConstellations();
     }
 
-    /**
-     * Gets the number of weak constellation visibility slots for the given moon phase.
-     * Fuller moon = more visible constellations.
-     */
-    private static int getWeakVisibilitySlots(@Nonnull MoonPhase phase) {
-        return switch (phase) {
-            case FULL -> MAX_VISIBLE_WEAK;
-            case WANING_3_4, WAXING_3_4 -> MAX_VISIBLE_WEAK - 1;
-            case WANING_1_2, WAXING_1_2 -> MAX_VISIBLE_WEAK - 2;
-            case WANING_1_4, WAXING_1_4 -> 1;
-            case NEW -> 0;
-        };
-    }
-
-    /**
-     * Gets the number of minor constellation visibility slots for the given moon phase.
-     */
-    private static int getMinorVisibilitySlots(@Nonnull MoonPhase phase) {
-        return switch (phase) {
-            case FULL -> MAX_VISIBLE_MINOR;
-            case WANING_3_4, WAXING_3_4 -> MAX_VISIBLE_MINOR;
-            case WANING_1_2, WAXING_1_2 -> 1;
-            default -> 0;
-        };
-    }
-
-    /**
-     * Checks if a specific constellation is visible on the current night.
-     *
-     * @param level         the level
-     * @param constellation the constellation to check
-     * @return true if the constellation is currently visible
-     */
-    public static boolean isConstellationVisible(@Nonnull Level level,
-                                                  @Nonnull IConstellation constellation) {
-        if (!isNight(level)) {
-            return false;
-        }
-        return getVisibleConstellations(level).contains(constellation);
-    }
-
-    /**
-     * Gets the visibility intensity of a constellation for rendering.
-     * Takes into account twilight fading and weather.
-     *
-     * @return visibility intensity [0.0 - 1.0]
-     */
-    public static float getConstellationVisibilityIntensity(@Nonnull Level level,
-                                                             @Nonnull IConstellation constellation) {
-        if (!isConstellationVisible(level, constellation)) {
-            return 0.0f;
-        }
-
-        float timeIntensity = getTimeOfDayFactor(level);
-        float weatherDim = getWeatherFactor(level);
-
-        // Stars are fully bright once it's night, fading in at dusk and out at dawn
-        return Math.min(1.0f, timeIntensity * weatherDim);
+    public static boolean isConstellationVisible(@Nonnull Level level, @Nonnull IConstellation constellation) {
+        return DayTimeHelper.isNight(level) && getVisibleConstellations(level).contains(constellation);
     }
 
     // ========================================================================
@@ -306,24 +130,5 @@ public class CelestialHandler {
             return 1.5f;
         }
         return 1.0f;
-    }
-
-    /**
-     * Gets the current day number for the level (how many full days have passed).
-     */
-    public static long getDayNumber(@Nonnull Level level) {
-        return level.getDayTime() / TICKS_PER_DAY;
-    }
-
-    /**
-     * Gets the progression within the current night [0.0 - 1.0].
-     * Returns 0 if it's currently day.
-     */
-    public static float getNightProgress(@Nonnull Level level) {
-        long dayTime = level.getDayTime() % TICKS_PER_DAY;
-        if (dayTime < NIGHT_START || dayTime >= DAWN_START) {
-            return 0f;
-        }
-        return (dayTime - NIGHT_START) / (float) (DAWN_START - NIGHT_START);
     }
 }

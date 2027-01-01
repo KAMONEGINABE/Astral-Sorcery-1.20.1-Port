@@ -20,13 +20,13 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nonnull;
-
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.List;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 /**
@@ -34,8 +34,7 @@ import java.util.stream.Collectors;
  * navigable by page arrows. Clicking a constellation opens its detail view.
  *
  * <p>1.16 → 1.20: MatrixStack → GuiGraphics; displayGuiScreen → setScreen;
- * MathHelper → Mth; GL11 vertex drawing → RenderingUtils.drawColorTex;
- * getSeenConstellations → getDiscoveredConstellations.</p>
+ * MathHelper → Mth; GL11 vertex drawing → RenderingUtils.drawColorTex;</p>
  */
 @OnlyIn(Dist.CLIENT)
 public class ScreenJournalConstellationOverview extends ScreenJournal implements NavigationArrowScreen {
@@ -66,7 +65,7 @@ public class ScreenJournalConstellationOverview extends ScreenJournal implements
 
     public static ScreenJournal getConstellationScreen() {
         PlayerProgress client = ResearchHelper.getClientProgress();
-        List<IConstellation> visible = client.getDiscoveredConstellations()
+        List<IConstellation> visible = client.getSeenConstellations()
                 .stream()
                 .map(ConstellationRegistry::getConstellation)
                 .filter(Objects::nonNull)
@@ -131,10 +130,11 @@ public class ScreenJournalConstellationOverview extends ScreenJournal implements
         if (hovered) graphics.pose().scale(1.1f, 1.1f, 1f);
         graphics.pose().translate(-CST_WIDTH / 2f, -CST_WIDTH / 2f, 0);
 
-        long tick = ClientScheduler.getClientTick();
-        float brightness = 0.5f + 0.5f * RenderingConstellationUtils.getTwinkleBrightness(0, (int) tick, partial);
-        RenderingConstellationUtils.renderConstellationSmall(graphics, cst,
-                0, 0, 95, 95, brightness);
+        Random flicker = new Random(0x4196A15C91A5E199L ^ cst.getRegistryName().hashCode());
+        RenderingConstellationUtils.renderConstellationIntoGUI(graphics, cst.getConstellationColor(), cst,
+                0, 0, 95, 95, 1.6F, () -> 0.5F + 0.5F
+                        * RenderingConstellationUtils.conCFlicker(ClientScheduler.getClientTick(), partial,
+                                12 + flicker.nextInt(10)));
 
         Component name = cst.getConstellationName();
         int nameWidth = Minecraft.getInstance().font.width(name);

@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 import java.util.List;
 
 /**
@@ -99,7 +100,8 @@ public class AltarRecipeCategory implements IRecipeCategory<SimpleAltarRecipe> {
         IConstellation focus = recipe.getFocusConstellation() == null ? null
                 : ConstellationRegistry.getConstellation(recipe.getFocusConstellation());
         if (focus != null) {
-            RenderingConstellationUtils.renderConstellationSmall(graphics, focus, 0, 0, 50, 50, 0.9F);
+            RenderingConstellationUtils.renderConstellationIntoGUI(graphics, Color.BLACK, focus,
+                    0, 0, 50, 50, 1.2F, () -> 0.9F);
         }
     }
 

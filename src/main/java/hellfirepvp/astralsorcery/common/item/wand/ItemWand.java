@@ -204,7 +204,7 @@ public class ItemWand extends ItemAS implements IItemLinkingTool {
 
     @OnlyIn(Dist.CLIENT)
     private static void tickRockCrystalScan(@Nonnull Level level, @Nonnull Player player) {
-        float nightProgress = DayTimeHelper.getNightProgress(level);
+        float nightProgress = DayTimeHelper.getCurrentDaytimeDistribution(level);
         if (nightProgress <= 0f) return;
 
         BlockPos playerPos = player.blockPosition();

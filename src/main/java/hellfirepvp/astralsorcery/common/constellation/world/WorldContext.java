@@ -14,14 +14,16 @@ import java.util.Random;
 public class WorldContext {
 
     private final long seed;
-    private final ConstellationHandler constellationHandler;
     private final CelestialEventHandler celestialEventHandler;
+    private final ActiveCelestialsHandler activeCelestialsHandler;
+    private final ConstellationHandler constellationHandler;
     private final DistributionHandler distributionHandler;
 
     public WorldContext(long seed) {
         this.seed = seed;
-        this.constellationHandler = new ConstellationHandler(this);
         this.celestialEventHandler = new CelestialEventHandler(this);
+        this.activeCelestialsHandler = new ActiveCelestialsHandler();
+        this.constellationHandler = new ConstellationHandler(this);
         this.distributionHandler = new DistributionHandler(this);
     }
 
@@ -37,6 +39,18 @@ public class WorldContext {
     @Nonnull
     public Random getRandom(long modifier) {
         return new Random(seed + modifier);
+    }
+
+    /** Random that stays the same for the whole current day. */
+    @Nonnull
+    public Random getDayRandom() {
+        return new Random(seed * 31L + constellationHandler.getLastTrackedDay() * 31L);
+    }
+
+    /** The constellations in the sky of the current day, with their places. */
+    @Nonnull
+    public ActiveCelestialsHandler getActiveCelestialsHandler() {
+        return activeCelestialsHandler;
     }
 
     @Nonnull
@@ -55,8 +69,9 @@ public class WorldContext {
     }
 
     public void tick(Level level) {
-        constellationHandler.tick(level);
+        // Events first: eclipses decide whether special constellations show up
         celestialEventHandler.tick(level);
+        constellationHandler.tick(level);
         distributionHandler.tick(level);
     }
 }

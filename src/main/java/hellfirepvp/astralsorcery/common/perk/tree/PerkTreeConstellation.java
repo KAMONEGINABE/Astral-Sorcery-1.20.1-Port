@@ -19,6 +19,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 
 /**
  * Client-side renderer for constellation-type perk nodes.
@@ -59,6 +60,7 @@ public final class PerkTreeConstellation {
         int y = (int) (cy - nodeSize / 2f);
         int size = Math.max(1, (int) nodeSize);
 
-        RenderingConstellationUtils.renderConstellationSmall(graphics, cst, x, y, size, size, 0.85f);
+        RenderingConstellationUtils.renderConstellationIntoGUI(graphics, Color.WHITE, cst,
+                x, y, size, size, size / 50F, () -> 0.8F);
     }
 }

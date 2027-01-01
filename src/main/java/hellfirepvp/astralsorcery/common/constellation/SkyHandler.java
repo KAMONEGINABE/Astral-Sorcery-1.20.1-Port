@@ -2,6 +2,7 @@ package hellfirepvp.astralsorcery.common.constellation;
 
 import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
 import hellfirepvp.astralsorcery.client.util.world.WorldSeedCache;
+import hellfirepvp.astralsorcery.common.util.MiscUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -64,8 +65,9 @@ public class SkyHandler {
         ResourceKey<Level> key = level.dimension();
 
         if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            // Same value the clients get, or both sides would compute a different sky
             WorldContext ctx = serverContexts.computeIfAbsent(key,
-                    k -> new WorldContext(serverLevel.getSeed()));
+                    k -> new WorldContext(MiscUtils.getRandomWorldSeed(serverLevel)));
             ctx.tick(level);
         }
     }

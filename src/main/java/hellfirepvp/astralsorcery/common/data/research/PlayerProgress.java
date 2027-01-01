@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -38,6 +39,7 @@ public class PlayerProgress {
     private static final String TAG_ATTUNED = "onceAttuned";
     private static final String TAG_CONSTELLATION = "attunedConstellation";
     private static final String TAG_DISCOVERED = "discoveredConstellations";
+    private static final String TAG_SEEN = "seenConstellations";
     private static final String TAG_PERK_POINTS = "perkPoints";
     private static final String TAG_PERK_EXP = "perkExp";
     private static final String TAG_ALLOCATED_PERKS = "allocatedPerks";
@@ -55,6 +57,8 @@ public class PlayerProgress {
     private ResourceLocation attunedConstellation = null;
     @Nonnull
     private final Set<ResourceLocation> discoveredConstellations = new HashSet<>();
+    /** Constellations known from a paper, in the order they were seen. Contains all discovered ones. */
+    private final Set<ResourceLocation> seenConstellations = new LinkedHashSet<>();
 
     // Perk system fields
     private int perkPoints = 0;
@@ -120,6 +124,7 @@ public class PlayerProgress {
     }
 
     public boolean discoverConstellation(@Nonnull ResourceLocation constellation) {
+        seenConstellations.add(constellation);
         return discoveredConstellations.add(constellation);
     }
 
@@ -127,8 +132,27 @@ public class PlayerProgress {
         return discoveredConstellations.remove(constellation);
     }
 
+    @Nonnull
+    public Set<ResourceLocation> getSeenConstellations() {
+        return Collections.unmodifiableSet(seenConstellations);
+    }
+
+    /**
+     * Whether the player has seen a drawing of the constellation. Only then it can be recognised, and
+     * discovered, in the sky.
+     */
+    public boolean hasSeen(@Nonnull ResourceLocation constellation) {
+        return seenConstellations.contains(constellation);
+    }
+
+    /** @return true if the constellation was new to the player */
+    public boolean memorizeConstellation(@Nonnull ResourceLocation constellation) {
+        return seenConstellations.add(constellation);
+    }
+
     public void clearDiscoveredConstellations() {
         discoveredConstellations.clear();
+        seenConstellations.clear();
     }
 
     // ---- Perk system ----
@@ -304,6 +328,12 @@ public class PlayerProgress {
             discovered.add(StringTag.valueOf(rl.toString()));
         }
         tag.put(TAG_DISCOVERED, discovered);
+
+        ListTag seen = new ListTag();
+        for (ResourceLocation rl : seenConstellations) {
+            seen.add(StringTag.valueOf(rl.toString()));
+        }
+        tag.put(TAG_SEEN, seen);
         tag.putInt(TAG_PERK_POINTS, perkPoints);
         tag.putLong(TAG_PERK_EXP, perkExp);
         ListTag perkList = new ListTag();
@@ -351,6 +381,14 @@ public class PlayerProgress {
                 if (rl != null) discoveredConstellations.add(rl);
             }
         }
+
+        this.seenConstellations.clear();
+        ListTag seenList = tag.getList(TAG_SEEN, Tag.TAG_STRING);
+        for (int i = 0; i < seenList.size(); i++) {
+            ResourceLocation rl = ResourceLocation.tryParse(seenList.getString(i));
+            if (rl != null) seenConstellations.add(rl);
+        }
+        this.seenConstellations.addAll(this.discoveredConstellations);
         this.perkPoints = tag.getInt(TAG_PERK_POINTS);
         this.perkExp = tag.getLong(TAG_PERK_EXP);
         this.allocatedPerks.clear();
@@ -403,10 +441,15 @@ public class PlayerProgress {
         this.attunedConstellation = other.attunedConstellation;
         this.discoveredConstellations.clear();
         this.discoveredConstellations.addAll(other.discoveredConstellations);
+        this.seenConstellations.clear();
+        this.seenConstellations.addAll(other.seenConstellations);
         this.perkPoints = other.perkPoints;
         this.perkExp = other.perkExp;
         this.allocatedPerks.clear();
         this.allocatedPerks.addAll(other.allocatedPerks);
+        this.sealedPerks.clear();
+        this.sealedPerks.addAll(other.sealedPerks);
+        setUnlockedResearch(List.copyOf(other.unlockedResearch));
         this.activePerkConfig = other.activePerkConfig;
         this.perkConfigs.clear();
         for (Set<ResourceLocation> slot : other.perkConfigs) {

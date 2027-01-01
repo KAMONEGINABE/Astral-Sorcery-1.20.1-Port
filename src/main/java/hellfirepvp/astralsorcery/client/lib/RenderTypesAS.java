@@ -356,11 +356,25 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
 
-    /**
-     * Constellation connection lines: thin quads connecting stars.
-     */
-    public static final RenderType CONSTELLATION_CONNECTION = createType(
-            "constellation_connection",
+    // Constellations lying in the world, hidden behind blocks
+    public static final RenderType CONSTELLATION_WORLD_STAR = createType(
+            "constellation_world_star",
+            DefaultVertexFormat.POSITION_COLOR_TEX,
+            VertexFormat.Mode.QUADS,
+            256,
+            false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.POSITION_COLOR_TEX)
+                    .setTextureState(new RenderStateShard.TextureStateShard(
+                            TEX_CONSTELLATION_STAR, false, false))
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP_DISABLED)
+                    .createCompositeState(false));
+
+    public static final RenderType CONSTELLATION_WORLD_CONNECTION = createType(
+            "constellation_world_connection",
             DefaultVertexFormat.POSITION_COLOR_TEX,
             VertexFormat.Mode.QUADS,
             256,
@@ -372,7 +386,6 @@ public final class RenderTypesAS {
                     .setTransparencyState(ADDITIVE_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
-                    .setDepthTestState(NO_DEPTH_TEST)
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
 

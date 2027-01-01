@@ -47,8 +47,8 @@ public class BlockEntityGemCrystals extends BlockEntityTick {
     private void tryGrowWithChance(int growthChance) {
         net.minecraft.world.level.Level worldLevel = getLevel();
         if (worldLevel == null) return;
-        float dayProgress = DayTimeHelper.getDayProgress(worldLevel);
-        growthChance = (int) (growthChance * (1F - (0.2F * dayProgress)));
+        float night = DayTimeHelper.getCurrentDaytimeDistribution(worldLevel);
+        growthChance = (int) (growthChance * (1F - (0.2F * night)));
         if (worldLevel.getRandom().nextInt(Math.max(growthChance, 1)) == 0) {
             setGrowthLevel(getGrowthLevel() + 1);
         }

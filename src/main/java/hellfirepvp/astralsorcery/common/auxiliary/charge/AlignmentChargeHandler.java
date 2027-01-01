@@ -9,7 +9,7 @@ package hellfirepvp.astralsorcery.common.auxiliary.charge;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
-import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
@@ -149,7 +149,7 @@ public class AlignmentChargeHandler {
         int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, player.blockPosition().getX(), player.blockPosition().getZ());
         boolean underground = surfaceY > player.blockPosition().getY() + 1;
 
-        float dayMultiplier = underground ? 0.85F : 0.3F + 0.7F * CelestialHandler.getTimeOfDayFactor(level);
+        float dayMultiplier = underground ? 0.85F : 0.3F + 0.7F * DayTimeHelper.getCurrentDaytimeDistribution(level);
         float caveMultiplier = underground ? 0.25F : 1F;
 
         regenPerTick *= dayMultiplier;

@@ -17,6 +17,7 @@ public class ConstellationEffectProperties {
 
     private double size;
     private double potency;
+    private double effectAmplifier = 1.0;
     private boolean corruptionEffect;
 
     public ConstellationEffectProperties(double size) {
@@ -68,6 +69,17 @@ public class ConstellationEffectProperties {
         return this;
     }
 
+    /** Multiplier for the level of the effects a ritual applies, separate from how often it does so. */
+    public double getEffectAmplifier() {
+        return effectAmplifier;
+    }
+
+    @Nonnull
+    public ConstellationEffectProperties multiplyEffectAmplifier(double multiplier) {
+        this.effectAmplifier *= multiplier;
+        return this;
+    }
+
     /**
      * Whether the effect is running in a corrupted/inverted mode.
      * Corruption may invert or alter the effect's behaviour.
@@ -88,6 +100,7 @@ public class ConstellationEffectProperties {
     @Nonnull
     public ConstellationEffectProperties copy() {
         ConstellationEffectProperties copy = new ConstellationEffectProperties(size, potency);
+        copy.effectAmplifier = this.effectAmplifier;
         copy.corruptionEffect = this.corruptionEffect;
         return copy;
     }

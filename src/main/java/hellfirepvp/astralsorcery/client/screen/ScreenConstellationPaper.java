@@ -6,12 +6,13 @@ import hellfirepvp.astralsorcery.client.screen.base.WidthHeightScreen;
 import hellfirepvp.astralsorcery.client.util.Blending;
 import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
+import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import hellfirepvp.astralsorcery.common.base.MoonPhase;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.SkyHandler;
 import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
-import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -75,16 +76,8 @@ public class ScreenConstellationPaper extends WidthHeightScreen {
     }
 
     private void drawConstellation(GuiGraphics graphics) {
-        RenderSystem.enableBlend();
-        Blending.DEFAULT.apply();
-
-        int cstX = width / 2 - 72;
-        int cstY = guiTop + 84;
-        RenderingConstellationUtils.renderConstellationLarge(graphics, constellation,
-                cstX, cstY, 145, 145, 0.75f);
-
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
+        RenderingConstellationUtils.renderConstellationIntoGUI(graphics, ColorsAS.CONSTELLATION_TYPE_BLANK,
+                constellation, width / 2F - 72.5F, guiTop + 84, 145, 145, 2F, () -> 0.5F);
     }
 
     private void drawPhaseInformation(GuiGraphics graphics) {
