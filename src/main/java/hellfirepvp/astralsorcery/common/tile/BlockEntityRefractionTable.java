@@ -1,11 +1,14 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.RefractionTableEffects;
+import hellfirepvp.astralsorcery.common.constellation.DrawnConstellation;
 import hellfirepvp.astralsorcery.common.constellation.engraving.EngravedStarMap;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.ItemInfusedGlass;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import hellfirepvp.astralsorcery.common.util.sound.SoundHelper;
@@ -19,7 +22,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import hellfirepvp.astralsorcery.common.util.data.Vector3;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import java.util.List;
@@ -37,6 +42,7 @@ import java.util.List;
 public class BlockEntityRefractionTable extends BlockEntityTick implements NamedInventoryTile {
 
     private static final float RUN_TIME = 10 * 20F;
+    private static final int MAX_PARCHMENT = 64;
 
     private int runTick = 0;
 
@@ -55,38 +61,33 @@ public class BlockEntityRefractionTable extends BlockEntityTick implements Named
         Level level = getLevel();
         if (level == null) return;
 
-        if (!level.isClientSide()) {
-            if (DayTimeHelper.isNight(level) &&
-                    doesSeeSky() &&
-                    isValidGlassStack(getGlassStack())) {
-
-                EngravedStarMap starMap = ItemInfusedGlass.getEngraving(getGlassStack());
-                if (starMap != null &&
-                        !hasParchment() &&
-                        !getInputStack().isEmpty() &&
-                        starMap.canAffect(getInputStack())) {
-                    runTick++;
-                    if (runTick > RUN_TIME) {
-                        setInputStack(starMap.applyEffects(getInputStack()));
-                        ItemStack glass = getGlassStack();
-                        if (glass.hurt(1, level.getRandom(), null)) {
-                            glass.shrink(1);
-                            setGlassStack(glass);
-                            SoundHelper.playSoundAround(SoundEvents.GLASS_BREAK, SoundSource.BLOCKS,
-                                    level, worldPosition,
-                                    level.getRandom().nextFloat() * 0.5F + 1F,
-                                    level.getRandom().nextFloat() * 0.2F + 0.8F);
-                        }
-                        resetWorkTick();
-                    }
-                    markForUpdate();
-                } else {
-                    resetWorkTick();
-                }
-            } else {
-                resetWorkTick();
+        if (level.isClientSide()) {
+            if (runTick > 0) {
+                RefractionTableEffects.playWorking(this, level.getRandom());
             }
+            return;
         }
+        // Always asked, as the client needs to know it as well
+        boolean seesSky = doesSeeSky();
+        EngravedStarMap starMap = ItemInfusedGlass.getEngraving(getGlassStack());
+        if (!seesSky || !DayTimeHelper.isNight(level) || starMap == null || hasParchment()
+                || inputStack.isEmpty() || !starMap.canAffect(inputStack)) {
+            resetWorkTick();
+            return;
+        }
+        runTick++;
+        if (runTick > RUN_TIME) {
+            setInputStack(starMap.applyEffects(getInputStack()));
+            ItemStack glass = getGlassStack();
+            if (glass.hurt(1, level.getRandom(), null)) {
+                glass.shrink(1);
+                setGlassStack(glass);
+                SoundHelper.playSoundAround(SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, level, worldPosition,
+                        level.getRandom().nextFloat() * 0.5F + 1F, level.getRandom().nextFloat() * 0.2F + 0.8F);
+            }
+            resetWorkTick();
+        }
+        markForUpdate();
     }
 
     private void resetWorkTick() {
@@ -96,9 +97,14 @@ public class BlockEntityRefractionTable extends BlockEntityTick implements Named
         }
     }
 
+    public boolean canAddParchment() {
+        return inputStack.isEmpty() && parchmentCount < MAX_PARCHMENT;
+    }
+
+    /** @return how much didn't fit */
     public int addParchment(int toAdd) {
         if (inputStack.isEmpty()) {
-            int overflow = Math.max(parchmentCount + toAdd - 64, 0);
+            int overflow = Math.max(parchmentCount + toAdd - MAX_PARCHMENT, 0);
             int addable = toAdd - overflow;
             parchmentCount += addable;
             markForUpdate();
@@ -115,7 +121,7 @@ public class BlockEntityRefractionTable extends BlockEntityTick implements Named
         return parchmentCount > 0;
     }
 
-    public void engraveGlass(List<hellfirepvp.astralsorcery.common.constellation.DrawnConstellation> constellations) {
+    public void engraveGlass(List<DrawnConstellation> constellations) {
         Level level = getLevel();
         if (level == null) return;
         if (hasParchment() && hasUnengravedGlass()) {
@@ -209,5 +215,11 @@ public class BlockEntityRefractionTable extends BlockEntityTick implements Named
         compound.putInt("parchmentCount", parchmentCount);
         NBTHelper.setStack(compound, "inputStack", inputStack);
         NBTHelper.setStack(compound, "glassStack", glassStack);
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    @Override
+    public AABB getRenderBoundingBox() {
+        return super.getRenderBoundingBox().inflate(0.5, 1, 0.5);
     }
 }

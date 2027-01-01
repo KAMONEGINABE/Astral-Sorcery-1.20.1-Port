@@ -15,6 +15,7 @@ import hellfirepvp.astralsorcery.client.event.effect.LightbeamRenderHelper;
 import hellfirepvp.astralsorcery.client.input.KeyBindingsAS;
 import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelRefractionTable;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
@@ -215,6 +216,7 @@ public class ClientProxy extends CommonProxy {
      * Register model layer definitions for BER Java models (attunement altar, observatory).
      */
     private void onRegisterLayerDefinitions(@Nonnull EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(ModelRefractionTable.LAYER, ModelRefractionTable::createLayerDefinition);
         event.registerLayerDefinition(ModelAttunementAltar.LAYER, ModelAttunementAltar::createLayerDefinition);
         event.registerLayerDefinition(ModelObservatory.LAYER, ModelObservatory::createLayerDefinition);
         event.registerLayerDefinition(ModelLens.LAYER, ModelLens::createLayerDefinition);
