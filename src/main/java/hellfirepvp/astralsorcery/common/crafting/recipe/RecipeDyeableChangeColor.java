@@ -7,7 +7,7 @@ import hellfirepvp.astralsorcery.common.item.wand.ItemIlluminationWand;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeSerializersAS;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
+import hellfirepvp.astralsorcery.common.block.tile.BlockGateway;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -133,7 +133,7 @@ public class RecipeDyeableChangeColor extends CustomRecipe {
                     id, category,
                     () -> RecipeSerializersAS.CHANGE_GATEWAY_COLOR.get(),
                     BlocksAS.GATEWAY.get().asItem(),
-                    BlockEntityGateway::setItemColor));
+                    BlockGateway::setColor));
         }
     }
 }

@@ -16,6 +16,7 @@ public class ColorsAS {
     // Constellation tier colors (used by IConstellation.getTierRenderColor)
     public static final Color CONSTELLATION_TYPE_MAJOR = new Color(40, 67, 204);
     public static final Color CONSTELLATION_TYPE_WEAK = new Color(67, 44, 176);
+    public static final Color CONSTELLATION_SINGLE_STAR = new Color(0xF0BD00);
     public static final Color CONSTELLATION_TYPE_MINOR = new Color(93, 25, 127);
 
     // Constellation colors (used by IConstellation.getConstellationColor)

@@ -16,7 +16,6 @@ import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCollectorCrystal;
-import hellfirepvp.astralsorcery.common.tile.BlockEntityGateway;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRitualPedestal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,11 +43,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.storage.loot.BuiltInLootTables;
-import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.gametest.GameTestHolder;
 
@@ -64,7 +59,6 @@ import java.util.Set;
  *   <li>Crystal growth — config range validation</li>
  *   <li>Lightwell — receiver wiring</li>
  *   <li>World generation — config range validation, Y bounds</li>
- *   <li>Gateway — starlight buffer cycle, cap, NBT sync to client</li>
  * </ol>
  *
  * <p><b>Client-side coverage:</b> Tests that end with {@code NbtRoundtrip} or
@@ -121,123 +115,8 @@ public class AstralGameTests {
         assertInRange(helper, "maxPerkLevel",
                 CommonConfig.CONFIG.maxPerkLevel.get(), 10, 100);
 
-        // Gateway
-        helper.assertTrue(CommonConfig.CONFIG.gatewayCostPerBlock.get() >= 0.0,
-                "gatewayCostPerBlock must be non-negative");
-        helper.assertTrue(CommonConfig.CONFIG.gatewayMaxRange.get() >= 0,
-                "gatewayMaxRange must be non-negative (0 = unlimited)");
 
         helper.succeed();
-    }
-
-    // ========================================================================
-    // System 7: Gateway — starlight buffer, consumption, cap
-    // ========================================================================
-
-    /**
-     * Tests the full starlight buffer cycle on a live BlockEntityGateway:
-     * receive → verify accumulation → consume success → verify deduction →
-     * consume failure → verify buffer unchanged.
-     *
-     * <p>Covers: {@code gatewayCostPerBlock} consumer path, buffer bounds.</p>
-     */
-    @GameTest(template = PLATFORM)
-    public void testGatewayStarlightBufferCycle(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.GATEWAY.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntityGateway gateway = requireGateway(helper, CENTER);
-
-            // Initial state
-            helper.assertTrue(gateway.getStarlightBuffer() == 0.0,
-                    "Gateway starlightBuffer must start at 0");
-
-            // Receive — additive accumulation
-            gateway.receiveStarlight(500.0, null);
-            assertNear(helper, "buffer after 500 receive",
-                    gateway.getStarlightBuffer(), 500.0);
-
-            gateway.receiveStarlight(300.0, null);
-            assertNear(helper, "buffer after +300 receive",
-                    gateway.getStarlightBuffer(), 800.0);
-
-            // Successful consumption
-            boolean ok = gateway.consumeStarlight(200.0);
-            helper.assertTrue(ok,
-                    "consumeStarlight(200) must return true when buffer=800");
-            assertNear(helper, "buffer after consuming 200",
-                    gateway.getStarlightBuffer(), 600.0);
-
-            // Insufficient consumption — buffer must be unchanged
-            boolean denied = gateway.consumeStarlight(700.0);
-            helper.assertTrue(!denied,
-                    "consumeStarlight(700) must return false when buffer=600");
-            assertNear(helper, "buffer unchanged after failed consume",
-                    gateway.getStarlightBuffer(), 600.0);
-
-            helper.succeed();
-        });
-    }
-
-    /**
-     * Tests that the gateway's internal starlight cap (MAX_STARLIGHT_BUFFER=1000)
-     * is respected regardless of how much is delivered via receiveStarlight.
-     */
-    @GameTest(template = PLATFORM)
-    public void testGatewayStarlightBufferCapRespected(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.GATEWAY.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntityGateway gateway = requireGateway(helper, CENTER);
-
-            gateway.receiveStarlight(800.0, null);
-            gateway.receiveStarlight(800.0, null); // total would be 1600 without cap
-
-            helper.assertTrue(gateway.getStarlightBuffer() <= 1000.0,
-                    "Gateway buffer must not exceed MAX_STARLIGHT_BUFFER (1000.0)");
-            helper.assertTrue(gateway.getStarlightBuffer() > 0.0,
-                    "Gateway buffer must be positive after receiving starlight");
-
-            helper.succeed();
-        });
-    }
-
-    /**
-     * Tests that {@code starlightBuffer} survives a full NBT serialisation→
-     * deserialisation cycle.  This verifies the server→client sync path: the
-     * same NBT written by {@code writeCustomNBT} is sent to clients via block
-     * entity update packets.
-     */
-    @GameTest(template = PLATFORM)
-    public void testGatewayStarlightBufferNbtRoundtrip(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.GATEWAY.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntityGateway gateway = requireGateway(helper, CENTER);
-            gateway.receiveStarlight(742.5, null);
-            double expected = gateway.getStarlightBuffer();
-
-            // Serialize (server→client packet payload)
-            CompoundTag nbt = new CompoundTag();
-            gateway.writeCustomNBT(nbt);
-
-            // Verify all client-critical keys are present
-            helper.assertTrue(nbt.contains("starlightBuffer"),
-                    "writeCustomNBT must write starlightBuffer key");
-            helper.assertTrue(nbt.contains("gatewayId"),
-                    "writeCustomNBT must write gatewayId key");
-            helper.assertTrue(nbt.contains("gatewayColor"),
-                    "writeCustomNBT must write gatewayColor key");
-            helper.assertTrue(nbt.contains("hasMultiblock"),
-                    "writeCustomNBT must write hasMultiblock key");
-
-            // Deserialize (client receives packet)
-            gateway.readCustomNBT(nbt);
-            assertNear(helper, "starlightBuffer after NBT roundtrip",
-                    gateway.getStarlightBuffer(), expected);
-
-            helper.succeed();
-        });
     }
 
     // ========================================================================
@@ -263,83 +142,6 @@ public class AstralGameTests {
     // ========================================================================
     // System 6: World generation — config range and Y-level consistency
     // ========================================================================
-
-    // ========================================================================
-    // System 7: Gateway — cost config and formula
-    // ========================================================================
-
-    /**
-     * Validates gateway cost config and verifies the teleport cost formula
-     * (distance × costPerBlock) produces values consistent with the packet handler.
-     */
-    @GameTest(template = PLATFORM)
-    public void testGatewayCostConfigAndFormula(GameTestHelper helper) {
-        double costPerBlock = CommonConfig.CONFIG.gatewayCostPerBlock.get();
-        int maxRange = CommonConfig.CONFIG.gatewayMaxRange.get();
-        // gatewayCrossDimensional: boolean, no range constraint — verifiable only in live sessions
-        // across dimensions (not possible in a single-dimension GameTest world).
-
-        helper.assertTrue(costPerBlock >= 0.0,
-                "gatewayCostPerBlock must be non-negative");
-        helper.assertTrue(maxRange >= 0,
-                "gatewayMaxRange must be non-negative (0 = unlimited)");
-
-        if (costPerBlock > 0.0) {
-            // 100-block teleport must cost exactly 100 * costPerBlock
-            double cost100 = 100.0 * costPerBlock;
-            helper.assertTrue(cost100 > 0.0,
-                    "100-block teleport cost must be positive when costPerBlock > 0");
-
-            // Cross-dimension flat-equivalent: 100 blocks (matches PktGatewayTeleport)
-            double crossDimCost = 100.0 * costPerBlock;
-            helper.assertTrue(crossDimCost > 0.0,
-                    "Cross-dimension teleport cost must be positive when costPerBlock > 0");
-        }
-
-        helper.succeed();
-    }
-
-    /**
-     * End-to-end test of the gateway starlight cost path: places a gateway,
-     * pre-fills its buffer to exactly the cost of a 50-block teleport, then
-     * verifies {@code consumeStarlight()} succeeds and empties the buffer.
-     */
-    @GameTest(template = PLATFORM)
-    public void testGatewayCostDeductedOnConsume(GameTestHelper helper) {
-        helper.setBlock(CENTER, BlocksAS.GATEWAY.get().defaultBlockState());
-
-        helper.runAfterDelay(2, () -> {
-            BlockEntityGateway gateway = requireGateway(helper, CENTER);
-
-            double costPerBlock = CommonConfig.CONFIG.gatewayCostPerBlock.get();
-            double distance = 50.0; // simulate a 50-block same-dimension teleport
-            double cost = distance * costPerBlock;
-
-            if (cost <= 0.0) {
-                // costPerBlock=0 means free teleports — nothing to test here
-                helper.succeed();
-                return;
-            }
-
-            // Give the gateway exactly the required cost
-            gateway.receiveStarlight(cost, null);
-            assertNear(helper, "buffer pre-consume", gateway.getStarlightBuffer(), cost);
-
-            // Consume — should succeed exactly
-            boolean ok = gateway.consumeStarlight(cost);
-            helper.assertTrue(ok,
-                    "consumeStarlight must succeed when buffer equals exact cost");
-            assertNear(helper, "buffer after consuming full cost",
-                    gateway.getStarlightBuffer(), 0.0);
-
-            // Second consume — must now fail (buffer is 0)
-            boolean denied = gateway.consumeStarlight(cost);
-            helper.assertTrue(!denied,
-                    "consumeStarlight must fail when buffer is empty");
-
-            helper.succeed();
-        });
-    }
 
     // ========================================================================
     // Collector crystal — constellation NBT, color query, item stack round-trip
@@ -675,17 +477,6 @@ public class AstralGameTests {
                 name + ": unexpected number of crystals in " + runs + " shrines: " + crystals);
         helper.assertTrue(chests > 0, name + ": no loot chests in " + runs + " shrines");
         helper.succeed();
-    }
-
-    @Nonnull
-    private BlockEntityGateway requireGateway(@Nonnull GameTestHelper helper,
-                                               @Nonnull BlockPos relPos) {
-        BlockEntity be = helper.getBlockEntity(relPos);
-        if (!(be instanceof BlockEntityGateway gateway)) {
-            helper.fail("Expected BlockEntityGateway at " + relPos + ", found: " + be);
-            throw new IllegalStateException("unreachable");
-        }
-        return gateway;
     }
 
     private static void assertNear(@Nonnull GameTestHelper helper,

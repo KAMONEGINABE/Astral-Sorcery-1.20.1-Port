@@ -1048,8 +1048,6 @@
   "perk.astralsorcery.special.arc_chain_2.name": "Arc Chaining",
   "perk.astralsorcery.special.arc_chain_2.desc": "Lightning Arc bolts chain 2 additional times",
   "astralsorcery.screen.telescope": "Telescope",
-  "astralsorcery.screen.gateway.title": "Celestial Gateway",
-  "astralsorcery.screen.gateway.none": "No other gateways registered",
   "astralsorcery.telescope.observing": "Observing %s...",
   "astralsorcery.misc.architect.mode.copy": "Copy",
   "astralsorcery.misc.architect.mode.paste": "Paste",

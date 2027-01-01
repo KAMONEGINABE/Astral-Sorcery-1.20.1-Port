@@ -4,29 +4,38 @@
 package hellfirepvp.astralsorcery.common.network;
 
 import hellfirepvp.astralsorcery.common.auxiliary.TimeStopZone;
+import hellfirepvp.astralsorcery.common.auxiliary.gateway.GatewayNode;
 import hellfirepvp.astralsorcery.common.network.play.client.PktGatewayTeleport;
 import hellfirepvp.astralsorcery.common.network.play.client.PktPerkGemModification;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestPerkSealAction;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
+import hellfirepvp.astralsorcery.common.network.play.client.PktRevokeGatewayAccess;
 import hellfirepvp.astralsorcery.common.network.play.client.PktUnlockPerk;
 import hellfirepvp.astralsorcery.common.network.play.server.PktAltarCraftingUpdate;
 import hellfirepvp.astralsorcery.common.network.play.server.PktLightning;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConstellation;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncGatewayList;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightCharge;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightNetwork;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncTimeStopZones;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
+import hellfirepvp.astralsorcery.common.util.PlayerReference;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -229,80 +238,40 @@ class PacketRoundtripTest {
     }
 
     // ========================================================================
-    // PktGatewayTeleport roundtrip (Client -> Server)
+    // Gateway packets
     // ========================================================================
 
     @Test
     void testPktGatewayTeleportRoundtrip() {
-        BlockPos target = new BlockPos(5000, 128, -8000);
-        String dim = "minecraft:overworld";
-        PktGatewayTeleport original = new PktGatewayTeleport(target, dim);
-
+        PktGatewayTeleport original = new PktGatewayTeleport(Level.NETHER, new BlockPos(5000, 128, -8000));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktGatewayTeleport.encode(original, buf);
-        PktGatewayTeleport decoded = PktGatewayTeleport.decode(buf);
-
-        // Byte-level comparison
-        FriendlyByteBuf buf1 = new FriendlyByteBuf(Unpooled.buffer());
-        FriendlyByteBuf buf2 = new FriendlyByteBuf(Unpooled.buffer());
-        PktGatewayTeleport.encode(original, buf1);
-        PktGatewayTeleport.encode(decoded, buf2);
-
-        assertEquals(buf1.readableBytes(), buf2.readableBytes());
-        while (buf1.isReadable()) {
-            assertEquals(buf1.readByte(), buf2.readByte());
-        }
-
+        assertEquals(original, PktGatewayTeleport.decode(buf));
         buf.release();
-        buf1.release();
-        buf2.release();
     }
 
     @Test
-    void testPktGatewayTeleportNetherDimension() {
-        BlockPos target = new BlockPos(100, 40, 100);
-        String dim = "minecraft:the_nether";
-        PktGatewayTeleport original = new PktGatewayTeleport(target, dim);
-
+    void testPktRevokeGatewayAccessRoundtrip() {
+        PktRevokeGatewayAccess original = new PktRevokeGatewayAccess(new UUID(12, 34));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktGatewayTeleport.encode(original, buf);
-        PktGatewayTeleport decoded = PktGatewayTeleport.decode(buf);
-
-        FriendlyByteBuf buf1 = new FriendlyByteBuf(Unpooled.buffer());
-        FriendlyByteBuf buf2 = new FriendlyByteBuf(Unpooled.buffer());
-        PktGatewayTeleport.encode(original, buf1);
-        PktGatewayTeleport.encode(decoded, buf2);
-
-        assertEquals(buf1.readableBytes(), buf2.readableBytes());
-
+        PktRevokeGatewayAccess.encode(original, buf);
+        assertEquals(original, PktRevokeGatewayAccess.decode(buf));
         buf.release();
-        buf1.release();
-        buf2.release();
     }
 
     @Test
-    void testPktGatewayTeleportModdedDimension() {
-        BlockPos target = new BlockPos(-1000, 200, 3000);
-        String dim = "astralsorcery:starfield";
-        PktGatewayTeleport original = new PktGatewayTeleport(target, dim);
-
+    void testPktSyncGatewayListRoundtrip() {
+        PlayerReference owner = new PlayerReference(new UUID(1, 2), Component.literal("Owner"));
+        PlayerReference guest = new PlayerReference(new UUID(3, 4), Component.literal("Guest"));
+        GatewayNode plain = new GatewayNode(new BlockPos(1, 2, 3), null, null, false, null, Map.of());
+        GatewayNode locked = new GatewayNode(new BlockPos(-4, 5, -6), Component.literal("Home"), DyeColor.LIME,
+                true, owner, Map.of(7, guest));
+        PktSyncGatewayList original = new PktSyncGatewayList(Map.of(
+                Level.OVERWORLD, List.of(plain, locked), Level.END, List.of(plain)));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        PktGatewayTeleport.encode(original, buf);
-        PktGatewayTeleport decoded = PktGatewayTeleport.decode(buf);
-
-        FriendlyByteBuf buf1 = new FriendlyByteBuf(Unpooled.buffer());
-        FriendlyByteBuf buf2 = new FriendlyByteBuf(Unpooled.buffer());
-        PktGatewayTeleport.encode(original, buf1);
-        PktGatewayTeleport.encode(decoded, buf2);
-
-        assertEquals(buf1.readableBytes(), buf2.readableBytes());
-        while (buf1.isReadable()) {
-            assertEquals(buf1.readByte(), buf2.readByte());
-        }
-
+        PktSyncGatewayList.encode(original, buf);
+        assertEquals(original, PktSyncGatewayList.decode(buf));
         buf.release();
-        buf1.release();
-        buf2.release();
     }
 
     // ========================================================================

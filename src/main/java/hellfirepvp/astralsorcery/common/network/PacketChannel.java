@@ -14,9 +14,9 @@ import hellfirepvp.astralsorcery.common.network.play.client.PktEngraveGlass;
 import hellfirepvp.astralsorcery.common.network.play.client.PktGatewayTeleport;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRotateTelescope;
 import hellfirepvp.astralsorcery.common.network.play.client.PktPerkGemModification;
-import hellfirepvp.astralsorcery.common.network.play.client.PktRequestGatewayList;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestPerkSealAction;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestProgress;
+import hellfirepvp.astralsorcery.common.network.play.client.PktRevokeGatewayAccess;
 import hellfirepvp.astralsorcery.common.network.play.client.PktRequestSeed;
 import hellfirepvp.astralsorcery.common.network.play.client.PktToggleClientOption;
 import hellfirepvp.astralsorcery.common.network.play.client.PktUnlockPerk;
@@ -159,11 +159,6 @@ public class PacketChannel {
                 PktRotateTelescope::decode,
                 PktRotateTelescope::handle);
 
-        register(PktRequestGatewayList.class,
-                PktRequestGatewayList::encode,
-                PktRequestGatewayList::decode,
-                PktRequestGatewayList::handle);
-
         // Additional server -> client packets
         register(PktOreScan.class,
                 PktOreScan::encode,
@@ -259,6 +254,11 @@ public class PacketChannel {
                 PktShootEntity::encode,
                 PktShootEntity::decode,
                 PktShootEntity::handle);
+
+        register(PktRevokeGatewayAccess.class,
+                PktRevokeGatewayAccess::encode,
+                PktRevokeGatewayAccess::decode,
+                PktRevokeGatewayAccess::handle);
     }
 
     /**

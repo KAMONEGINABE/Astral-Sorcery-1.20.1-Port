@@ -123,19 +123,6 @@ public final class CommonConfig {
     public final ForgeConfigSpec.DoubleValue fullMoonBonus;
 
     // ========================================================================
-    // Gateway & Teleportation
-    // ========================================================================
-
-    /** Maximum gateway teleportation range (0 = unlimited). */
-    public final ForgeConfigSpec.IntValue gatewayMaxRange;
-
-    /** Whether gateways can teleport across dimensions. */
-    public final ForgeConfigSpec.BooleanValue gatewayCrossDimensional;
-
-    /** Starlight cost per block of teleportation distance (0 = free). */
-    public final ForgeConfigSpec.DoubleValue gatewayCostPerBlock;
-
-    // ========================================================================
     // Mob Spawning
     // ========================================================================
 
@@ -258,19 +245,6 @@ public final class CommonConfig {
         fullMoonBonus = builder
                 .comment("Starlight multiplier during full moon")
                 .defineInRange("fullMoonBonus", 1.2, 1.0, 3.0);
-        builder.pop();
-
-        // --- Gateway & Teleportation ---
-        builder.push("gateway");
-        gatewayMaxRange = builder
-                .comment("Maximum gateway teleportation range in blocks (0 = unlimited)")
-                .defineInRange("maxRange", 0, 0, 100000);
-        gatewayCrossDimensional = builder
-                .comment("Whether gateways can teleport between dimensions")
-                .define("crossDimensional", true);
-        gatewayCostPerBlock = builder
-                .comment("Starlight cost per block of teleportation distance")
-                .defineInRange("costPerBlock", 0.1, 0.0, 10.0);
         builder.pop();
 
         // --- Mob Spawning ---
