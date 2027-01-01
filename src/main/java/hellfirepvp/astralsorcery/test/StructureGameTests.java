@@ -126,6 +126,13 @@ public class StructureGameTests {
 
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(CENTER);
+        // Water of other tests may have come here, and would freeze liquid starlight
+        structure.getPattern().keySet().forEach(pos -> BlockPos.betweenClosed(origin.offset(pos).offset(-1, -1, -1),
+                origin.offset(pos).offset(1, 1, 1)).forEach(at -> {
+                    if (!at.equals(origin)) {
+                        level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+                    }
+                }));
         structure.placeInWorld(level, origin);
         helper.assertTrue(tile.checkMultiblock(), name + " is complete");
 

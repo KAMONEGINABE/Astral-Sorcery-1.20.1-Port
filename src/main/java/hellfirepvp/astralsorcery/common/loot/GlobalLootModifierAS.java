@@ -7,23 +7,21 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.loot;
 
-import hellfirepvp.astralsorcery.common.util.RandomOres;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.lib.EnchantmentsAS;
-import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
 import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyMagnetDrops;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyVoidTrash;
+import hellfirepvp.astralsorcery.common.util.RandomOres;
 import hellfirepvp.astralsorcery.common.util.RecipeHelper;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -44,22 +42,7 @@ import net.minecraftforge.registries.RegistryObject;
 import javax.annotation.Nonnull;
 import java.util.Optional;
 
-/**
- * Global loot modifier that adds Astral Sorcery drops to vanilla
- * loot tables (chests, mobs, etc.). Uses Forge's global loot
- * modifier system rather than modifying loot table JSONs directly.
- *
- * <p>Example uses:
- * <ul>
- *   <li>Stardust drops from endermen</li>
- *   <li>Constellation papers in dungeon chests</li>
- *   <li>Rock crystal fragments from deep mining</li>
- * </ul>
- *
- * <p>1.16 -> 1.20 changes:
- * Global loot modifiers now use Codec-based serialization.
- * DeferredRegister key is {@code ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS}.</p>
- */
+/** Changes of block drops by perks and enchantments. */
 public final class GlobalLootModifierAS {
 
     private GlobalLootModifierAS() {}
@@ -67,9 +50,6 @@ public final class GlobalLootModifierAS {
     public static final DeferredRegister<Codec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
             DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS,
                     AstralSorcery.MODID);
-
-    public static final RegistryObject<Codec<AstralLootModifier>> ASTRAL_LOOT =
-            LOOT_MODIFIERS.register("astral_loot", () -> AstralLootModifier.CODEC);
 
     public static final RegistryObject<Codec<ScorchingHeatLootModifier>> SCORCHING_HEAT_LOOT =
             LOOT_MODIFIERS.register("scorching_heat_loot", () -> ScorchingHeatLootModifier.CODEC);
@@ -242,68 +222,6 @@ public final class GlobalLootModifierAS {
         @Override
         @Nonnull
         public Codec<VoidTrashLootModifier> codec() {
-            return CODEC;
-        }
-    }
-
-    /**
-     * Loot modifier that conditionally adds Astral Sorcery items to loot.
-     * The drop chance and item selection are configured via the codec fields.
-     */
-    public static class AstralLootModifier extends LootModifier {
-
-        /** Probability [0, 1] that an AS item is added to eligible loot. */
-        private final float dropChance;
-
-        public static final Codec<AstralLootModifier> CODEC = RecordCodecBuilder.create(instance ->
-                codecStart(instance)
-                        .and(Codec.floatRange(0f, 1f).fieldOf("drop_chance")
-                                .forGetter(m -> m.dropChance))
-                        .apply(instance, AstralLootModifier::new)
-        );
-
-        protected AstralLootModifier(@Nonnull LootItemCondition[] conditions, float dropChance) {
-            super(conditions);
-            this.dropChance = dropChance;
-        }
-
-        @Override
-        @Nonnull
-        protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot,
-                                                     LootContext context) {
-            RandomSource random = context.getRandom();
-            if (random.nextFloat() >= dropChance) {
-                return generatedLoot;
-            }
-
-            // Select an appropriate AS item based on loot context.
-            // Entity kills get stardust; chest loot gets constellation papers
-            // or aquamarine depending on a weighted roll.
-            // THIS_ENTITY is also set to the player opening a chest, so only
-            // DAMAGE_SOURCE identifies an entity kill.
-            ItemStack bonus;
-            if (context.hasParam(LootContextParams.DAMAGE_SOURCE)) {
-                // Mob kill — drop stardust
-                bonus = new ItemStack(ItemsAS.STARDUST.get(), 1 + random.nextInt(2));
-            } else {
-                // Chest/block loot — weighted pick
-                float roll = random.nextFloat();
-                if (roll < 0.3f) {
-                    bonus = new ItemStack(ItemsAS.CONSTELLATION_PAPER.get());
-                } else if (roll < 0.6f) {
-                    bonus = new ItemStack(ItemsAS.AQUAMARINE.get(), 1 + random.nextInt(3));
-                } else {
-                    bonus = new ItemStack(ItemsAS.STARDUST.get(), 1 + random.nextInt(2));
-                }
-            }
-
-            generatedLoot.add(bonus);
-            return generatedLoot;
-        }
-
-        @Override
-        @Nonnull
-        public Codec<AstralLootModifier> codec() {
             return CODEC;
         }
     }

@@ -3,7 +3,6 @@ package hellfirepvp.astralsorcery.common.tile;
 import hellfirepvp.astralsorcery.client.effect.LiquidEffects;
 import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import hellfirepvp.astralsorcery.client.util.sound.PositionedLoopSound;
-import hellfirepvp.astralsorcery.common.advancement.AstralAdvancementTriggers;
 import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInfusionRecipe;
 import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.entity.EntityFlare;
@@ -117,7 +116,6 @@ public class BlockEntityInfuser extends BlockEntityTick {
         ItemStack output = craft.createOutput(input);
         if (player != null) {
             output.onCraftedBy(level, player, output.getCount());
-            AstralAdvancementTriggers.INFUSION_CRAFT.trigger(player);
             ResearchManager.informCraftedInfuser(player);
         }
         ItemStack remainder = input.getCraftingRemainingItem();

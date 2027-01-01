@@ -55,9 +55,7 @@ public final class EntityTypesAS {
                             .noSummon()
                             .build(AstralSorcery.MODID + ":spectral_tool"));
 
-    /**
-     * Illumination spark — floating light entity from Illumination Powder.
-     */
+    /** Thrown illumination powder. */
     public static final RegistryObject<EntityType<EntityIlluminationSpark>> ILLUMINATION_SPARK =
             ENTITY_TYPES.register("illumination_spark", () ->
                     EntityType.Builder.<EntityIlluminationSpark>of(EntityIlluminationSpark::new, MobCategory.MISC)
@@ -79,9 +77,7 @@ public final class EntityTypesAS {
                             .fireImmune()
                             .build(AstralSorcery.MODID + ":flare"));
 
-    /**
-     * Nocturnal spark — homing hostile-seeking spark from Nocturnal Powder.
-     */
+    /** Thrown nocturnal powder. */
     public static final RegistryObject<EntityType<EntityNocturnalSpark>> NOCTURNAL_SPARK =
             ENTITY_TYPES.register("nocturnal_spark", () ->
                     EntityType.Builder.<EntityNocturnalSpark>of(EntityNocturnalSpark::new, MobCategory.MISC)

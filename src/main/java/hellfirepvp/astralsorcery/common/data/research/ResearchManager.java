@@ -51,7 +51,6 @@ public final class ResearchManager {
             return false;
         }
         progress.setTierReached(tier);
-        AstralAdvancementTriggers.REACH_TIER.trigger(player);
         grantEligibleProgressions(progress);
         return true;
     }
@@ -440,6 +439,15 @@ public final class ResearchManager {
         sync(player);
     }
 
+    /** Adds knowledge of another player. */
+    public static boolean mergeProgress(@Nonnull PlayerProgress toMergeFrom, @Nonnull ServerPlayer player) {
+        PlayerProgress progress = PlayerProgressManager.getProgress(player);
+        if (progress == null || !progress.isValid()) return false;
+        progress.acceptMergeFrom(toMergeFrom);
+        sync(player);
+        return true;
+    }
+
     public static boolean forceMaximizeAll(@Nonnull ServerPlayer player) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
         if (progress == null) return false;
@@ -448,6 +456,7 @@ public final class ResearchManager {
             progress.discoverConstellation(cst.getRegistryName());
         }
         grantEligibleProgressions(progress);
+        progress.setOnceAttuned(true);
         sync(player);
         return true;
     }

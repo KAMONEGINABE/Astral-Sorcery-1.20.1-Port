@@ -91,8 +91,9 @@ public class PktGatewayTeleport {
 
         // Step 2: Verify target gateway exists in network
         GatewayHandler handler = GatewayHandler.get(server);
-        ResourceKey<Level> targetDimKey = ResourceKey.create(
-                Registries.DIMENSION, new ResourceLocation(targetDimension));
+        ResourceLocation targetDimId = ResourceLocation.tryParse(targetDimension);
+        if (targetDimId == null) return;
+        ResourceKey<Level> targetDimKey = ResourceKey.create(Registries.DIMENSION, targetDimId);
 
         GatewayHandler.GatewayEntry targetEntry = handler.getGatewayAt(targetDimKey, targetPos);
         if (targetEntry == null) {
@@ -120,7 +121,15 @@ public class PktGatewayTeleport {
             }
         }
 
-        // Step 4.5: Starlight cost check
+        // Step 4.5: Get or load the target dimension
+        ServerLevel targetLevel = server.getLevel(targetDimKey);
+        if (targetLevel == null) {
+            AstralSorcery.log.warn("Gateway teleport denied: dimension {} not loaded",
+                    targetDimension);
+            return;
+        }
+
+        // Step 5: Starlight cost check
         double costPerBlock = CommonConfig.CONFIG.gatewayCostPerBlock.get();
         if (costPerBlock > 0.0) {
             double distance = sameLevel
@@ -136,15 +145,8 @@ public class PktGatewayTeleport {
             }
         }
 
-        // Step 5: Get or load the target dimension
-        ServerLevel targetLevel = server.getLevel(targetDimKey);
-        if (targetLevel == null) {
-            AstralSorcery.log.warn("Gateway teleport denied: dimension {} not loaded",
-                    targetDimension);
-            return;
-        }
-
         // Step 6: Teleport the player
+        BlockPos sourcePos = player.blockPosition();
         double destX = targetPos.getX() + 0.5;
         double destY = targetPos.getY() + 1.0; // Stand on top of gateway block
         double destZ = targetPos.getZ() + 0.5;
@@ -161,7 +163,6 @@ public class PktGatewayTeleport {
         AstralSorcery.log.debug("Gateway teleport: {} -> {} in {}",
                 player.getName().getString(), targetPos, targetDimension);
 
-        BlockPos sourcePos = BlockPos.containing(player.position());
         PacketChannel.sendToAllTracking(
                 new PktParticleEvent(PktParticleEvent.GATEWAY_ACTIVATE, sourcePos),
                 sourceLevel, sourcePos);

@@ -11,6 +11,9 @@ import hellfirepvp.astralsorcery.common.constellation.world.CelestialHandler;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityObservatory;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -35,6 +38,8 @@ import java.util.function.Supplier;
  * On success, records the discovery and syncs to client.
  */
 public class PktDiscoverConstellation {
+
+    private static final int TELESCOPE_DISTANCE = 8;
 
     @Nonnull
     private final ResourceLocation constellationKey;
@@ -61,6 +66,14 @@ public class PktDiscoverConstellation {
             performDiscovery(player, pkt.constellationKey);
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    private static boolean isLookingThroughTelescope(@Nonnull ServerPlayer player) {
+        return player.isHolding(ItemsAS.HAND_TELESCOPE.get())
+                || BlockPos.betweenClosedStream(player.getBoundingBox().inflate(TELESCOPE_DISTANCE))
+                        .filter(player.level()::isLoaded)
+                        .map(player.level()::getBlockEntity)
+                        .anyMatch(be -> be instanceof BlockEntityTelescope || be instanceof BlockEntityObservatory);
     }
 
     private static void performDiscovery(@Nonnull ServerPlayer player,
@@ -94,6 +107,11 @@ public class PktDiscoverConstellation {
         if (!visible) {
             AstralSorcery.log.debug("Discovery denied for {}: constellation {} not visible",
                     player.getName().getString(), constellationKey);
+            return;
+        }
+
+        if (!isLookingThroughTelescope(player)) {
+            AstralSorcery.log.debug("Discovery denied for {}: no telescope", player.getName().getString());
             return;
         }
 

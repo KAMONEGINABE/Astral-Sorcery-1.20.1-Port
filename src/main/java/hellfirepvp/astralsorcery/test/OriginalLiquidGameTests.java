@@ -97,7 +97,7 @@ public class OriginalLiquidGameTests {
         helper.assertTrue(infuser.getActiveRecipe() == null, "Needs the structure");
         helper.setBlock(corner, BlocksAS.MARBLE_CHISELED.get());
         BlockPos pool = CENTER.offset(BlockEntityInfuser.LIQUID_OFFSETS.get(0));
-        helper.setBlock(pool, Blocks.WATER);
+        helper.setBlock(pool, Blocks.AIR);
         infuser.onWandInteract(player);
         helper.assertTrue(infuser.getActiveRecipe() == null, "Needs liquid starlight in every pool");
         helper.setBlock(pool, liquidStarlight());

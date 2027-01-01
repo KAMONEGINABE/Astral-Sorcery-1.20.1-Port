@@ -62,6 +62,10 @@ public final class CommonConfig {
     /** Craft time multiplier (1.0 = normal, 2.0 = double time). */
     public final ForgeConfigSpec.DoubleValue altarCraftTimeMultiplier;
 
+    public final ForgeConfigSpec.BooleanValue liquidStarlightInteractionAquamarine;
+    public final ForgeConfigSpec.BooleanValue liquidStarlightInteractionSand;
+    public final ForgeConfigSpec.BooleanValue liquidStarlightInteractionIce;
+
     // ========================================================================
     // Crystal Properties
     // ========================================================================
@@ -92,24 +96,6 @@ public final class CommonConfig {
     // ========================================================================
     // World Generation
     // ========================================================================
-
-    /** Rock crystal ore vein size. */
-    public final ForgeConfigSpec.IntValue rockCrystalVeinSize;
-
-    /** Rock crystal ore minimum Y level. */
-    public final ForgeConfigSpec.IntValue rockCrystalMinY;
-
-    /** Rock crystal ore maximum Y level. */
-    public final ForgeConfigSpec.IntValue rockCrystalMaxY;
-
-    /** Number of rock crystal ore attempts per chunk. */
-    public final ForgeConfigSpec.IntValue rockCrystalAttemptsPerChunk;
-
-    /** Marble vein size. */
-    public final ForgeConfigSpec.IntValue marbleVeinSize;
-
-    /** Aquamarine ore frequency (attempts per chunk). */
-    public final ForgeConfigSpec.IntValue aquamarineFrequency;
 
     /** Whether to generate ancient shrines in new worlds. */
     public final ForgeConfigSpec.BooleanValue generateShrines;
@@ -236,26 +222,20 @@ public final class CommonConfig {
         ConstellationEffectRegistry.createConfigEntries(builder);
         builder.pop();
 
+        builder.push("crafting");
+        liquidStarlightInteractionAquamarine = builder
+                .comment("Set this to false to disable that liquid starlight + lava occasionally/rarely produces aquamarine shale instead of sand")
+                .define("liquidStarlightInteractionAquamarine", true);
+        liquidStarlightInteractionSand = builder
+                .comment("Set this to false to disable that liquid starlight + lava produces sand")
+                .define("liquidStarlightInteractionSand", true);
+        liquidStarlightInteractionIce = builder
+                .comment("Set this to false to disable that liquid starlight + water produces ice")
+                .define("liquidStarlightInteractionIce", true);
+        builder.pop();
+
         // --- World Generation ---
         builder.push("worldgen");
-        rockCrystalVeinSize = builder
-                .comment("Rock crystal ore vein size")
-                .defineInRange("rockCrystalVeinSize", 3, 1, 16);
-        rockCrystalMinY = builder
-                .comment("Minimum Y level for rock crystal ore generation")
-                .defineInRange("rockCrystalMinY", -64, -64, 128);
-        rockCrystalMaxY = builder
-                .comment("Maximum Y level for rock crystal ore generation")
-                .defineInRange("rockCrystalMaxY", 16, -64, 320);
-        rockCrystalAttemptsPerChunk = builder
-                .comment("Rock crystal ore placement attempts per chunk")
-                .defineInRange("rockCrystalAttempts", 2, 0, 16);
-        marbleVeinSize = builder
-                .comment("Marble vein size")
-                .defineInRange("marbleVeinSize", 32, 4, 128);
-        aquamarineFrequency = builder
-                .comment("Aquamarine ore attempts per chunk (riverbed)")
-                .defineInRange("aquamarineFrequency", 3, 0, 16);
         generateShrines = builder
                 .comment("Whether to generate ancient shrines in new worlds")
                 .define("generateShrines", true);

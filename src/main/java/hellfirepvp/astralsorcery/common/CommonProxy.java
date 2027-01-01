@@ -78,6 +78,7 @@ import hellfirepvp.astralsorcery.common.util.collision.CollisionManager;
 import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
 import hellfirepvp.astralsorcery.common.world.WorldGenerationAS;
 import hellfirepvp.astralsorcery.common.world.structure.StructureTypesAS;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -125,7 +126,6 @@ public class CommonProxy {
 
         // World generation
         WorldGenerationAS.FEATURES.register(modBus);
-        WorldGenerationAS.PLACEMENT_MODIFIERS.register(modBus);
         StructureTypesAS.STRUCTURE_TYPES.register(modBus);
 
         // Global loot modifiers
@@ -222,6 +222,8 @@ public class CommonProxy {
         event.enqueueWork(() -> {
             PacketChannel.init();
             DataAS.init();
+            DispenserBlock.registerBehavior(ItemsAS.ILLUMINATION_POWDER.get(), ItemsAS.ILLUMINATION_POWDER.get());
+            DispenserBlock.registerBehavior(ItemsAS.NOCTURNAL_POWDER.get(), ItemsAS.NOCTURNAL_POWDER.get());
             DataSerializersAS.init();
             GameRulesAS.IGNORE_SKYLIGHT_CHECK_RULE = GameRules.register(
                     "asIgnoreSkylightCheck",

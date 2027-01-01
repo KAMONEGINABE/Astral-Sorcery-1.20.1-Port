@@ -37,6 +37,7 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkActivity;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkTree;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPlayerProgress;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncResearch;
+import hellfirepvp.astralsorcery.common.network.play.server.PktShootEntity;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncSeed;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightCharge;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightNetwork;
@@ -253,6 +254,11 @@ public class PacketChannel {
                 PktSyncSeed::encode,
                 PktSyncSeed::decode,
                 PktSyncSeed::handle);
+
+        register(PktShootEntity.class,
+                PktShootEntity::encode,
+                PktShootEntity::decode,
+                PktShootEntity::handle);
     }
 
     /**

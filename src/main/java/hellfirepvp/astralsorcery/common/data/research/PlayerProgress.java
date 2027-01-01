@@ -299,6 +299,26 @@ public class PlayerProgress {
         }
     }
 
+    /** What can be passed on with a scroll: everything but the attunement and the perks. */
+    @Nonnull
+    public CompoundTag writeKnowledge() {
+        CompoundTag tag = writeToNBT();
+        tag.remove(TAG_CONSTELLATION);
+        tag.remove(TAG_PERKS);
+        tag.remove(TAG_PERK_ABILITIES);
+        return tag;
+    }
+
+    /** Adds what another player knows. */
+    public void acceptMergeFrom(@Nonnull PlayerProgress other) {
+        other.seenConstellations.forEach(this::memorizeConstellation);
+        other.discoveredConstellations.forEach(this::discoverConstellation);
+        if (other.tierReached.isThisLaterOrEqual(this.tierReached)) {
+            this.tierReached = other.tierReached;
+        }
+        this.unlockedResearch.addAll(other.unlockedResearch);
+    }
+
     /**
      * Copy all data from another PlayerProgress instance.
      * Used for syncing or cloning on death/respawn.

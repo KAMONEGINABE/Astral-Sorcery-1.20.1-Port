@@ -3,6 +3,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.network.play.server;
 
+import hellfirepvp.astralsorcery.client.effect.RockCrystalEffects;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
@@ -167,6 +168,8 @@ public class PktPlayEffect {
                 }
             }
             case CELESTIAL_STRIKE -> EffectHelper.celestialStrike(Vec3.atBottomCenterOf(pkt.position));
+            case ROCK_CRYSTAL_COLUMN -> RockCrystalEffects.playColumn(level, pkt.position);
+            case ROCK_CRYSTAL_SPARKS -> RockCrystalEffects.playSparks(level, pkt.position);
             case CONSTELLATION_PING -> {
                 for (int i = 0; i < 6; i++) {
                     Vec3 motion = Vector3.random().multiply(0.015).toVec3();
@@ -234,6 +237,13 @@ public class PktPlayEffect {
 
         /** Starlight strikes the ground. */
         CELESTIAL_STRIKE,
+
+        /** A light rises from the surface above a rock crystal ore. */
+        ROCK_CRYSTAL_COLUMN,
+
+        /** A rock crystal ore shows through the ground. */
+        ROCK_CRYSTAL_SPARKS,
+
         /** A ritual looked at a position, the data is the color of its constellation. */
         CONSTELLATION_PING
     }

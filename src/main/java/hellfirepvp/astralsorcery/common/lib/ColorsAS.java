@@ -48,6 +48,13 @@ public class ColorsAS {
     public static final Color CONSTELLATION_CONNECTION = new Color(0x0033CC);
 
     public static final Color ROCK_CRYSTAL = new Color(0xDDDDFF);
+
+    public static final Color NOCTURNAL_POWDER_1 = Color.BLACK;
+    public static final Color NOCTURNAL_POWDER_2 = new Color(5112173);
+    public static final Color NOCTURNAL_POWDER_3 = new Color(791926);
+    public static final Color ILLUMINATION_POWDER_1 = Color.WHITE;
+    public static final Color ILLUMINATION_POWDER_2 = new Color(0xFEFF9E);
+    public static final Color ILLUMINATION_POWDER_3 = new Color(16770361);
     public static final Color CELESTIAL_CRYSTAL = new Color(0x0088FF);
 
     /** The crystals of the refraction table, one side after the other. */

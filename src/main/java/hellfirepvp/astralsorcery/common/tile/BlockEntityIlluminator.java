@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.LightEffects;
 import hellfirepvp.astralsorcery.common.block.tile.BlockFlareLight;
 import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
@@ -82,15 +83,19 @@ public class BlockEntityIlluminator extends BlockEntityTick {
                     recalculate();
                 }
             }
+        } else if (doesSeeSky() || boostedTicks > 0) {
+            LightEffects.playIlluminator(this, boostedTicks > 0);
         }
     }
 
     private void recalculate() {
-        int height = Math.max(0, getBlockPos().getY() - 7);
+        if (level == null) return;
+        int bottom = level.getMinBuildHeight();
+        int height = Math.max(0, getBlockPos().getY() - bottom - 7);
         int parts = height / 7;
         layerPositions = new ArrayList<>(parts);
         for (int i = 0; i < parts; i++) {
-            int yPart = 3 + i * 7;
+            int yPart = bottom + 3 + i * 7;
             // LinkedHashSet gives O(1) contains() while preserving insertion order.
             LinkedHashSet<BlockPos> posSet = new LinkedHashSet<>();
             generatePositions(posSet, new BlockPos(getBlockPos().getX(), yPart, getBlockPos().getZ()));

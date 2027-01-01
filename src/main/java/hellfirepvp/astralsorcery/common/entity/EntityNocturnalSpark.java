@@ -1,165 +1,147 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- *
- * All rights reserved.
- * The source code is available on github: https://github.com/HellFirePvP/AstralSorcery
- * For further details, see the License file there.
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.entity;
 
-import hellfirepvp.astralsorcery.common.util.DamageSourceAS;
-import net.minecraft.nbt.CompoundTag;
+import hellfirepvp.astralsorcery.client.effect.PowderEffects;
+import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
+import hellfirepvp.astralsorcery.common.util.block.BlockDiscoverer;
+import hellfirepvp.astralsorcery.common.util.block.BlockUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.projectile.ThrowableProjectile;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.eventbus.api.Event;
 
 import javax.annotation.Nonnull;
+import java.util.List;
 
-/**
- * A spark entity spawned by Nocturnal Powder. Seeks out nearby hostile
- * mobs and damages them with starlight energy. After a short burst,
- * it dissipates. Can also be thrown to clear dark areas — the spark
- * will destroy spawner-viable light levels in a radius.
- *
- * <p>Behaviorally similar to a tracking particle: moves toward the
- * nearest hostile mob each tick, dealing damage on contact.</p>
- *
- * <p>1.16 → 1.20 changes:
- * DataParameter → EntityDataAccessor,
- * World → Level, getWorld() → level().</p>
- */
-public class EntityNocturnalSpark extends Entity {
+/** Thrown nocturnal powder. Puts out the lights around it, and spawns monsters for a while where it lands. */
+public class EntityNocturnalSpark extends ThrowableProjectile {
 
-    private static final EntityDataAccessor<Integer> DATA_TARGET_ID =
-            SynchedEntityData.defineId(EntityNocturnalSpark.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> SPAWNING =
+            SynchedEntityData.defineId(EntityNocturnalSpark.class, EntityDataSerializers.BOOLEAN);
 
-    private int maxAge = 80; // 4 seconds
-    private int age = 0;
-    private float speed = 0.3f;
-    private float damage = 6.0f;
+    private static final int SPAWN_DURATION = 200;
+    private static final int SPAWN_CHANCE = 12;
+    private static final int MAX_SPAWN_DISTANCE_SQ = 16;
+    private static final int LIGHT_RADIUS = 8;
+    private static final int MAX_LIGHT = 3;
+    private static final double DUPLICATE_RADIUS = 15;
 
-    public EntityNocturnalSpark(EntityType<?> type, Level level) {
+    private int ticksSpawning = 0;
+
+    public EntityNocturnalSpark(@Nonnull EntityType<? extends EntityNocturnalSpark> type, @Nonnull Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
     }
 
-    public EntityNocturnalSpark(EntityType<?> type, Level level,
-                                 double x, double y, double z) {
-        this(type, level);
-        this.setPos(x, y, z);
+    public EntityNocturnalSpark(@Nonnull Level level, @Nonnull Vec3 pos) {
+        super(EntityTypesAS.NOCTURNAL_SPARK.get(), pos.x, pos.y, pos.z, level);
     }
 
     @Override
     protected void defineSynchedData() {
-        this.entityData.define(DATA_TARGET_ID, -1);
+        this.entityData.define(SPAWNING, false);
+    }
+
+    public void setSpawning() {
+        setDeltaMovement(Vec3.ZERO);
+        this.entityData.set(SPAWNING, true);
+    }
+
+    public boolean isSpawning() {
+        return this.entityData.get(SPAWNING);
     }
 
     @Override
     public void tick() {
         super.tick();
-        age++;
-
-        if (!level().isClientSide()) {
-            Entity target = getTarget();
-            if (target != null && target.isAlive()) {
-                // Move toward target
-                double dx = target.getX() - getX();
-                double dy = target.getEyeY() - getY();
-                double dz = target.getZ() - getZ();
-                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-                if (dist < 0.5) {
-                    // Hit target
-                    target.hurt(DamageSourceAS.stellar(this.level()), damage);
-                    this.discard();
-                    return;
-                }
-
-                if (dist > 0) {
-                    double factor = speed / dist;
-                    this.setDeltaMovement(dx * factor, dy * factor, dz * factor);
-                    this.setPos(getX() + dx * factor, getY() + dy * factor, getZ() + dz * factor);
-                }
-            } else {
-                // No target — search for one
-                findTarget();
+        if (!isAlive()) {
+            return;
+        }
+        if (!(level() instanceof ServerLevel level)) {
+            PowderEffects.playNocturnalSpark(this);
+            return;
+        }
+        if (tickCount % 5 == 0) {
+            removeLights(level);
+        }
+        if (isSpawning()) {
+            if (random.nextInt(SPAWN_CHANCE) == 0) {
+                spawnMonster(level);
+            }
+            level.getEntitiesOfClass(EntityNocturnalSpark.class,
+                            new AABB(blockPosition()).inflate(DUPLICATE_RADIUS),
+                            spark -> spark != this && spark.isAlive() && spark.isSpawning())
+                    .forEach(EntityNocturnalSpark::discard);
+            if (++ticksSpawning > SPAWN_DURATION) {
+                discard();
             }
         }
-
-        if (age >= maxAge) {
-            this.discard();
-        }
     }
 
-    private void findTarget() {
-        // Find nearest hostile mob within 8 blocks
-        Entity nearest = null;
-        double nearestDist = 64.0; // 8^2
-        for (Entity e : level().getEntities(this, this.getBoundingBox().inflate(8.0))) {
-            if (e instanceof net.minecraft.world.entity.Mob mob
-                    && mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER) {
-                double dist = this.distanceToSqr(mob);
-                if (dist < nearestDist) {
-                    nearestDist = dist;
-                    nearest = mob;
-                }
+    private void removeLights(@Nonnull ServerLevel serverLevel) {
+        List<BlockPos> lights = BlockDiscoverer.searchForBlocksAround(serverLevel, blockPosition(), LIGHT_RADIUS,
+                (level, pos, state) -> !state.isAir() && state.getLightEmission(level, pos) > MAX_LIGHT
+                        && state.getDestroySpeed(level, pos) != -1F);
+        for (BlockPos light : lights) {
+            if (!BlockUtils.breakBlockWithoutPlayer(serverLevel, light, serverLevel.getBlockState(light),
+                    ItemStack.EMPTY, true, true)) {
+                serverLevel.removeBlock(light, false);
             }
         }
-        if (nearest != null) {
-            this.entityData.set(DATA_TARGET_ID, nearest.getId());
+    }
+
+    /** Any monster of the area, regardless of light and how rare it is. It only needs enough space. */
+    private void spawnMonster(@Nonnull ServerLevel level) {
+        BlockPos pos = BlockUtils.firstSolidDown(level, blockPosition()).above();
+        if (pos.distSqr(blockPosition()) >= MAX_SPAWN_DISTANCE_SQ
+                || level.getBlockState(pos).isRedstoneConductor(level, pos)) {
+            return;
         }
+        List<MobSpawnSettings.SpawnerData> spawns = ForgeEventFactory.getPotentialSpawns(level, MobCategory.MONSTER,
+                pos, level.getChunkSource().getGenerator().getMobsAt(level.getBiome(pos), level.structureManager(),
+                        MobCategory.MONSTER, pos)).unwrap();
+        if (spawns.isEmpty()) {
+            return;
+        }
+        EntityType<?> type = spawns.get(random.nextInt(spawns.size())).type;
+        Vec3 at = Vec3.atBottomCenterOf(pos);
+        if (type.getCategory() == MobCategory.MISC || !type.canSummon() || !level.getWorldBorder().isWithinBounds(pos)
+                || !level.noCollision(type.getAABB(at.x, at.y, at.z))
+                || !(type.create(level) instanceof Mob mob)) {
+            return;
+        }
+        mob.moveTo(at.x, at.y, at.z, random.nextFloat() * 360F, 0F);
+        MobSpawnEvent.PositionCheck check = new MobSpawnEvent.PositionCheck(mob, level, MobSpawnType.SPAWNER, null);
+        MinecraftForge.EVENT_BUS.post(check);
+        if (check.getResult() == Event.Result.DENY) {
+            return;
+        }
+        ForgeEventFactory.onFinalizeSpawn(mob, level, level.getCurrentDifficultyAt(pos), MobSpawnType.SPAWNER,
+                null, null);
+        level.addFreshEntityWithPassengers(mob);
     }
 
-    @javax.annotation.Nullable
-    private Entity getTarget() {
-        int targetId = this.entityData.get(DATA_TARGET_ID);
-        if (targetId == -1) return null;
-        return level().getEntity(targetId);
-    }
-
-    public void setDamage(float damage) {
-        this.damage = damage;
-    }
-
-    public void setSpeed(float speed) {
-        this.speed = speed;
-    }
-
-    public void setMaxAge(int maxAge) {
-        this.maxAge = Math.max(1, maxAge);
-    }
-
-    public int getAge() {
-        return age;
-    }
-
+    /** Flies through entities. */
     @Override
-    protected void readAdditionalSaveData(@Nonnull CompoundTag tag) {
-        this.age = tag.getInt("Age");
-        this.maxAge = tag.getInt("MaxAge");
-        this.speed = tag.getFloat("Speed");
-        this.damage = tag.getFloat("Damage");
-    }
-
-    @Override
-    protected void addAdditionalSaveData(@Nonnull CompoundTag tag) {
-        tag.putInt("Age", age);
-        tag.putInt("MaxAge", maxAge);
-        tag.putFloat("Speed", speed);
-        tag.putFloat("Damage", damage);
-    }
-
-    @Override
-    public boolean isAttackable() {
-        return false;
-    }
-
-    @Override
-    public boolean isPickable() {
-        return false;
+    protected void onHit(@Nonnull HitResult result) {
+        if (result.getType() == HitResult.Type.ENTITY) {
+            return;
+        }
+        setSpawning();
+        setPos(result.getLocation());
     }
 }
