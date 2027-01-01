@@ -177,6 +177,7 @@ public class PktPlayEffect {
                     EffectHelper.sparkleFloating(randomPosIn(level, pkt.position), new Color(0x3CC030), 0.15F, 30);
                 }
             }
+            case CELESTIAL_STRIKE -> EffectHelper.celestialStrike(Vec3.atBottomCenterOf(pkt.position));
             default -> {}
         }
     }
@@ -241,6 +242,9 @@ public class PktPlayEffect {
         MELT_BLOCK,
 
         /** A plant grows by magic. */
-        CROP_GROWTH
+        CROP_GROWTH,
+
+        /** Starlight strikes the ground. */
+        CELESTIAL_STRIKE
     }
 }

@@ -7,6 +7,9 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.effect;
 
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -191,6 +194,51 @@ public final class EffectHelper {
     @Nonnull
     public static FXLightning lightningStarlight(@Nonnull Vec3 from, @Nonnull Vec3 to) {
         return lightning(from, to, new Color(160, 190, 255), 6, 0.12f, 6);
+    }
+
+    // =========================================================================
+    // Celestial strike
+    // =========================================================================
+
+    /** Beams from the sky with lightning around them and a ring of sparkles that spreads on the ground. */
+    public static void celestialStrike(@Nonnull Vec3 pos) {
+        RandomSource random = RandomSource.create();
+        Color[] colors = {Color.WHITE, ColorsAS.EFFECT_BLUE_LIGHT, ColorsAS.EFFECT_BLUE_DARK};
+        for (Color color : colors) {
+            Vec3 at = color == colors[0] ? pos
+                    : pos.add(random.nextFloat() - random.nextFloat(), 0, random.nextFloat() - random.nextFloat());
+            lightbeam(at.add(0, -4, 0), at.add(0, 16 + random.nextFloat() * 2, 0), color, 3F, 25);
+        }
+        for (int i = 0; i < 43; i++) {
+            Vec3 to = pos.add((random.nextDouble() - random.nextDouble()) * 9, random.nextDouble() * 5,
+                    (random.nextDouble() - random.nextDouble()) * 9);
+            lightning(pos, to, colors[random.nextInt(colors.length)], 8, 0.4F, 12);
+        }
+        for (int i = 0; i < 40; i++) {
+            sparkle(pos.add((random.nextFloat() - random.nextFloat()) * 4, random.nextFloat() * 9,
+                    (random.nextFloat() - random.nextFloat()) * 4), colors[random.nextInt(colors.length)], 0.85F,
+                    14 + random.nextInt(6));
+        }
+        for (int i = 0; i < 300; i++) {
+            boolean light = i < 200;
+            double angle = random.nextDouble() * Math.PI * 2;
+            Vec3 direction = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 motion = direction.scale(light ? 0.3 + 0.4 * random.nextFloat() : 0.2 + 0.1 * random.nextFloat());
+            sparkle(pos.add(direction.scale(7.5)), light ? ColorsAS.EFFECT_BLUE_LIGHT : ColorsAS.EFFECT_BLUE_DARK,
+                    light ? 1.2F : 1.5F, 14 + random.nextInt(6)).setMotion(motion.x, motion.y, motion.z);
+        }
+    }
+
+    // =========================================================================
+    // Blocks
+    // =========================================================================
+
+    /** A tumbling, shrinking block that is visible through everything. */
+    @Nonnull
+    public static FXBlock tumblingBlock(@Nonnull Vec3 pos, @Nonnull BlockState state, int maxAge) {
+        FXBlock block = new FXBlock(pos.x, pos.y, pos.z, state);
+        block.setMotion(0, 0.035, 0).setMaxAge(maxAge);
+        return EffectManager.getInstance().spawn(block);
     }
 
     // =========================================================================

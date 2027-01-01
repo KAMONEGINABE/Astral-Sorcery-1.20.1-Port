@@ -4,11 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
@@ -30,6 +33,41 @@ public class TreeDiscoverer {
     private static final Direction[] SEARCH_DIRECTIONS = Direction.values();
 
     private TreeDiscoverer() {}
+
+    /**
+     * Finds the tree at the position, with only the kinds of logs and leaves that are found there first.
+     *
+     * @param radius how far away from the position blocks can be horizontally
+     * @return nothing if there is no log at the position
+     */
+    @Nonnull
+    public static List<BlockPos> findTreeAt(@Nonnull Level level, @Nonnull BlockPos start, int radius) {
+        Block log = level.getBlockState(start).getBlock();
+        if (!isLog(log.defaultBlockState())) return List.of();
+
+        Block leaves = null;
+        Set<BlockPos> tree = new LinkedHashSet<>();
+        Deque<BlockPos> search = new ArrayDeque<>();
+        search.push(start);
+        while (!search.isEmpty()) {
+            BlockPos pos = search.pop();
+            if (tree.contains(pos) || !level.isLoaded(pos)) continue;
+            BlockState state = level.getBlockState(pos);
+            if (leaves == null && isLeaf(state)) {
+                leaves = state.getBlock();
+            }
+            if (!state.is(log) && (leaves == null || !state.is(leaves))) continue;
+            tree.add(pos);
+            for (BlockPos next : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+                int x = next.getX() - start.getX();
+                int z = next.getZ() - start.getZ();
+                if (x * x + z * z <= radius * radius && !tree.contains(next)) {
+                    search.push(next.immutable());
+                }
+            }
+        }
+        return List.copyOf(tree);
+    }
 
     /**
      * Find all log blocks connected to the given position (flood-fill search).
