@@ -9,6 +9,7 @@ package hellfirepvp.astralsorcery.common.crystal.property;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
+import hellfirepvp.astralsorcery.common.data.research.ResearchProgression;
 
 import static hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS.Usages.USE_COLLECTOR_CRYSTAL;
 import static hellfirepvp.astralsorcery.common.lib.CrystalPropertiesAS.Usages.USE_LENS_EFFECT;
@@ -22,6 +23,7 @@ public class PropertyShape extends CrystalProperty {
 
     public PropertyShape() {
         super(AstralSorcery.key("shape"));
+        this.setRequiredResearch(ResearchProgression.BASIC_CRAFT);
         this.addUsage(ctx -> ctx.uses(USE_TOOL_EFFECTIVENESS));
         this.addModifier((value, originalValue, propertyLevel, context) -> {
             if (context.uses(USE_TOOL_EFFECTIVENESS)) {

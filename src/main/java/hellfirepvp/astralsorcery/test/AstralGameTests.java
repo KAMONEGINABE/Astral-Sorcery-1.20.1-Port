@@ -115,8 +115,6 @@ public class AstralGameTests {
                 CommonConfig.CONFIG.baseCollectorOutput.get());
 
         // Crystal
-        assertInRange(helper, "maxCrystalSize",
-                CommonConfig.CONFIG.maxCrystalSize.get(), 100, 9000);
         assertInRange(helper, "crystalGrowthChance",
                 CommonConfig.CONFIG.crystalGrowthChance.get(), 0.001, 1.0);
 
@@ -295,19 +293,11 @@ public class AstralGameTests {
     // ========================================================================
 
     /**
-     * Validates that all crystal-growth config fields are in the ranges required
-     * by CrystalProperties and the growth handler.
+     * Validates that the crystal-growth config is in the range the growth handler needs.
      */
     @GameTest(template = PLATFORM)
     public void testCrystalGrowthConfigRanges(GameTestHelper helper) {
-        int maxSize = CommonConfig.CONFIG.maxCrystalSize.get();
         double growthChance = CommonConfig.CONFIG.crystalGrowthChance.get();
-
-        // CrystalProperties.MAX_SIZE = 900; config max is 9000 (10× headroom)
-        helper.assertTrue(maxSize >= 100,
-                "maxCrystalSize must be at least 100");
-        helper.assertTrue(maxSize <= 9000,
-                "maxCrystalSize must not exceed 9000");
 
         // Growth chance drives RNG check — must be in [0, 1]
         helper.assertTrue(growthChance > 0.0,

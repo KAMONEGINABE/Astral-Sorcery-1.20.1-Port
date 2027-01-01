@@ -1,6 +1,5 @@
 package hellfirepvp.astralsorcery.common.item.tool;
 
-import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Tier;
@@ -10,12 +9,7 @@ import net.minecraft.world.level.block.Block;
 import javax.annotation.Nonnull;
 
 /**
- * Tool tier for Crystal tools — between diamond and netherite.
- *
- * <p>1.16 -> 1.20 changes:
- * IItemTier -> Tier interface,
- * getHarvestLevel() removed (tag-based in 1.20),
- * getTag() added to define mineable blocks</p>
+ * Base values of the crystal tools, which the attributes of the crystal improve.
  */
 public class CrystalToolTier implements Tier {
 
@@ -25,40 +19,39 @@ public class CrystalToolTier implements Tier {
 
     @Override
     public int getUses() {
-        return 1024; // Base durability (modified by crystal size)
+        return 16192;
     }
 
     @Override
     public float getSpeed() {
-        return 9.0F; // Between diamond (8) and netherite (9)
+        return 4.5F;
     }
 
     @Override
     public float getAttackDamageBonus() {
-        return 3.0F; // Same as diamond
+        return 3.5F;
     }
 
     @Override
     public int getLevel() {
-        return 3; // Same as diamond (used for legacy compatibility only)
+        return 3;
     }
 
     @Override
     public int getEnchantmentValue() {
-        return 18; // Higher than diamond (10), lower than gold (22)
-    }
-
-    @Nonnull
-    @Override
-    public Ingredient getRepairIngredient() {
-        // Repaired with rock crystals
-        return Ingredient.of(ItemsAS.ROCK_CRYSTAL.get());
+        return 24;
     }
 
     @Nonnull
     @Override
     public TagKey<Block> getTag() {
-        // Crystal tools can mine everything diamond can
         return BlockTags.NEEDS_DIAMOND_TOOL;
+    }
+
+    /** Crystal tools can't be repaired. */
+    @Nonnull
+    @Override
+    public Ingredient getRepairIngredient() {
+        return Ingredient.EMPTY;
     }
 }

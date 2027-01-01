@@ -2,6 +2,8 @@ package hellfirepvp.astralsorcery.common.tile;
 
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkableTileEntity;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeTile;
+import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens.LensColor;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.starlight.StarlightGraph;
@@ -39,11 +41,13 @@ import java.util.List;
  * A lens passes the starlight it gets on to the block it is linked to. With a colored lens on it,
  * it uses up a part of that starlight to affect what is in its beams.
  */
-public class BlockEntityLens extends BlockEntityTick implements LinkableTileEntity {
+public class BlockEntityLens extends BlockEntityTick implements LinkableTileEntity, CrystalAttributeTile {
 
     private static final float EFFECT_MULTIPLIER = 1.4F;
     private static final int BEAM_INTERVAL = 40;
 
+    @Nullable
+    private CrystalAttributes attributes = null;
     @Nullable
     private LensColor lensColor = null;
     @Nonnull
@@ -151,6 +155,18 @@ public class BlockEntityLens extends BlockEntityTick implements LinkableTileEnti
                         color.getBeamColor());
             }
         }
+    }
+
+    @Nullable
+    @Override
+    public CrystalAttributes getAttributes() {
+        return attributes;
+    }
+
+    @Override
+    public void setAttributes(@Nullable CrystalAttributes attributes) {
+        this.attributes = attributes;
+        markForUpdate();
     }
 
     // ========================================================================
@@ -277,6 +293,7 @@ public class BlockEntityLens extends BlockEntityTick implements LinkableTileEnti
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
+        attributes = CrystalAttributes.getCrystalAttributes(compound);
         lensColor = LensColor.byName(compound.getString("colorType"));
         linkedPositions.clear();
         linkedPositions.addAll(readPositions(compound, "linkedTargets"));
@@ -297,6 +314,10 @@ public class BlockEntityLens extends BlockEntityTick implements LinkableTileEnti
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
+        CrystalAttributes attr = attributes;
+        if (attr != null) {
+            attr.store(compound);
+        }
         LensColor color = lensColor;
         if (color != null) {
             compound.putString("colorType", color.getSerializedName());

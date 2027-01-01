@@ -1,82 +1,63 @@
 package hellfirepvp.astralsorcery.common.item.tool;
 
-import com.google.common.collect.HashMultimap;
+import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 import hellfirepvp.astralsorcery.common.crystal.CrystalCalculations;
-import hellfirepvp.astralsorcery.common.crystal.CrystalProperties;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.UUID;
 
-/**
- * Crystal Axe — durability, attack damage, and dig speed scale with crystal properties.
- */
-public class ItemCrystalAxe extends AxeItem {
-
-    private static final UUID ATTACK_DAMAGE_UUID = UUID.fromString("92AB5534-4B37-11D1-9CBF-00AA00B8A733");
-    private static final UUID ATTACK_SPEED_UUID  = UUID.fromString("E014E42C-4B37-11D1-9CBF-00AA00B8A733");
-
-    private static final float BASE_DAMAGE = 5.0F;
-    private static final float BASE_SPEED  = -3.0F;
+public class ItemCrystalAxe extends AxeItem implements CrystalToolItem {
 
     public ItemCrystalAxe() {
-        super(CrystalToolTier.INSTANCE, BASE_DAMAGE, BASE_SPEED, new Properties());
-    }
-
-    @Override
-    public float getDestroySpeed(@Nonnull ItemStack stack, @Nonnull BlockState state) {
-        float base = super.getDestroySpeed(stack, state);
-        CrystalProperties props = CrystalProperties.getFromStack(stack);
-        return props != null ? base * CrystalCalculations.getToolSpeedMultiplier(props) : base;
+        super(CrystalToolTier.INSTANCE, 0F, 0F, new Properties().setNoRepair());
     }
 
     @Override
     public int getMaxDamage(ItemStack stack) {
-        CrystalProperties props = CrystalProperties.getFromStack(stack);
-        return props != null
-                ? CrystalCalculations.getToolDurability(props, super.getMaxDamage(stack))
-                : super.getMaxDamage(stack);
+        return CrystalCalculations.getToolDurability(super.getMaxDamage(stack), stack);
     }
 
     @Override
+    public float getDestroySpeed(@Nonnull ItemStack stack, @Nonnull BlockState state) {
+        // Leaves are for hoes in vanilla, but crystal axes cut them too
+        float speed = state.is(BlockTags.LEAVES) ? getTier().getSpeed() : super.getDestroySpeed(stack, state);
+        return speed > 1F ? CrystalCalculations.getToolEfficiency(speed, stack) : speed;
+    }
+
+    /** Hitting something wears this off as much as breaking a block. */
+    @Override
+    public boolean hurtEnemy(@Nonnull ItemStack stack, @Nonnull LivingEntity target, @Nonnull LivingEntity attacker) {
+        stack.hurtAndBreak(1, attacker, entity -> entity.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
+    }
+
     @Nonnull
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(
-            EquipmentSlot slot, ItemStack stack) {
-        if (slot != EquipmentSlot.MAINHAND) return super.getAttributeModifiers(slot, stack);
-
-        CrystalProperties props = CrystalProperties.getFromStack(stack);
-        if (props == null) return super.getAttributeModifiers(slot, stack);
-
-        float mult = CrystalCalculations.getToolSpeedMultiplier(props);
-        Multimap<Attribute, AttributeModifier> map = HashMultimap.create();
-        map.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(ATTACK_DAMAGE_UUID,
-                "Crystal axe damage", BASE_DAMAGE * mult, AttributeModifier.Operation.ADDITION));
-        map.put(Attributes.ATTACK_SPEED,  new AttributeModifier(ATTACK_SPEED_UUID,
-                "Crystal axe speed",  BASE_SPEED,          AttributeModifier.Operation.ADDITION));
-        return map;
+    @Override
+    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
+        return slot != EquipmentSlot.MAINHAND ? ImmutableMultimap.of()
+                : CrystalToolItem.createModifiers(BASE_ATTACK_DAMAGE_UUID, 11.0, BASE_ATTACK_SPEED_UUID, -3.0);
     }
 
     @Override
-    public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level,
-                                @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+    @OnlyIn(Dist.CLIENT)
+    public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip,
+                                @Nonnull TooltipFlag flag) {
+        addToolTooltip(stack, tooltip);
         super.appendHoverText(stack, level, tooltip, flag);
-        CrystalProperties props = CrystalProperties.getFromStack(stack);
-        if (props != null) {
-            tooltip.add(Component.translatable("item.astralsorcery.rock_crystal.size",    props.getSize()));
-            tooltip.add(Component.translatable("item.astralsorcery.rock_crystal.purity",  props.getPurity()));
-            tooltip.add(Component.translatable("item.astralsorcery.rock_crystal.cutting", props.getCutting()));
-        }
     }
 }
