@@ -1,65 +1,83 @@
 package hellfirepvp.astralsorcery.common.data.world;
 
-import hellfirepvp.astralsorcery.common.data.world.base.GlobalWorldData;
+import hellfirepvp.astralsorcery.common.data.world.base.SectionWorldData;
 import hellfirepvp.astralsorcery.common.data.world.base.WorldCacheDomain;
+import hellfirepvp.astralsorcery.common.data.world.base.WorldSection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.ChunkPos;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
-/**
- * Tracks rock crystal cluster positions per world for dungeon/shrine loot generation.
- *
- * <p>When a rock crystal cluster is placed (by worldgen), its position is registered here
- * so that shrine generation can seed crystals at valid positions.</p>
- */
-public class RockCrystalBuffer extends GlobalWorldData {
+/** Remembers where rock crystal ores generated, as the resonating wand shows them. */
+public class RockCrystalBuffer extends SectionWorldData<RockCrystalBuffer.BufferSection> {
 
-    private static final String TAG_POSITIONS = "positions";
-
-    private final Set<BlockPos> crystalPositions = new HashSet<>();
+    private static final int CHUNK_SIZE = 16;
 
     public RockCrystalBuffer(@Nonnull WorldCacheDomain.SaveKey<?> key) {
-        super(key);
-    }
-
-    public void addPosition(@Nonnull BlockPos pos) {
-        if (crystalPositions.add(pos)) {
-            markDirtyFlag();
-        }
-    }
-
-    public void removePosition(@Nonnull BlockPos pos) {
-        if (crystalPositions.remove(pos)) {
-            markDirtyFlag();
-        }
+        super(key, CHUNK_SIZE);
     }
 
     @Nonnull
-    public Set<BlockPos> getPositions() {
-        return crystalPositions;
+    @Override
+    protected BufferSection createNewSection(int sectionX, int sectionZ) {
+        return new BufferSection(sectionX, sectionZ);
     }
 
-    @Override
-    public void readFromNBT(@Nonnull CompoundTag tag) {
-        crystalPositions.clear();
-        ListTag list = tag.getList(TAG_POSITIONS, Tag.TAG_LONG);
-        for (Tag t : list) {
-            crystalPositions.add(BlockPos.of(((LongTag) t).getAsLong()));
+    @Nonnull
+    public List<BlockPos> collectPositions(@Nonnull ChunkPos center, int chunkRadius) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int xx = -chunkRadius; xx <= chunkRadius; xx++) {
+            for (int zz = -chunkRadius; zz <= chunkRadius; zz++) {
+                BufferSection section = getSection(
+                        new ChunkPos(center.x + xx, center.z + zz).getWorldPosition());
+                if (section != null) {
+                    out.addAll(section.positions);
+                }
+            }
+        }
+        return out;
+    }
+
+    public void addOre(@Nonnull BlockPos pos) {
+        BufferSection section = getOrCreateSection(pos);
+        if (section.positions.add(pos.immutable())) {
+            markDirty(section);
         }
     }
 
-    @Override
-    public void writeToNBT(@Nonnull CompoundTag tag) {
-        ListTag list = new ListTag();
-        for (BlockPos pos : crystalPositions) {
-            list.add(LongTag.valueOf(pos.asLong()));
+    public void removeOre(@Nonnull BlockPos pos) {
+        BufferSection section = getSection(pos);
+        if (section != null && section.positions.remove(pos)) {
+            markDirty(section);
         }
-        tag.put(TAG_POSITIONS, list);
+    }
+
+    public static class BufferSection extends WorldSection {
+
+        private static final String TAG_POSITIONS = "positions";
+
+        private final Set<BlockPos> positions = new HashSet<>();
+
+        private BufferSection(int sectionX, int sectionZ) {
+            super(sectionX, sectionZ);
+        }
+
+        @Override
+        public void writeToNBT(@Nonnull CompoundTag tag) {
+            tag.putLongArray(TAG_POSITIONS, positions.stream().mapToLong(BlockPos::asLong).toArray());
+        }
+
+        @Override
+        public void readFromNBT(@Nonnull CompoundTag tag) {
+            positions.clear();
+            for (long pos : tag.getLongArray(TAG_POSITIONS)) {
+                positions.add(BlockPos.of(pos));
+            }
+        }
     }
 }

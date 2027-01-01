@@ -1,6 +1,6 @@
 {
   "type": "forge:add_features",
-  "biomes": "#astralsorcery:has_aquamarine",
+  "biomes": "#minecraft:is_overworld",
   "features": "astralsorcery:aquamarine_ore",
   "step": "underground_ores"
 }

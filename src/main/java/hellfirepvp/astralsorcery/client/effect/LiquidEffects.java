@@ -4,6 +4,8 @@ import hellfirepvp.astralsorcery.client.util.RenderingFluidUtils;
 import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInfusionRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityChalice;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
+import net.minecraft.util.RandomSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -58,6 +60,17 @@ public final class LiquidEffects {
         for (BlockPos chalice : craft.getSupportingChalices()) {
             pull(BlockEntityChalice.getLiquidCenter(chalice).add(randomOffset(0.3)), target, color,
                     0.1F + RAND.nextFloat() * 0.1F, CHALICE_PULL_TICKS);
+        }
+    }
+
+    /** Sparkles in liquid starlight. */
+    public static void playSurface(@Nonnull BlockPos pos, float height, @Nonnull RandomSource random) {
+        for (int i = 0; i < 2; i++) {
+            if (random.nextInt(3) == 0) {
+                EffectHelper.sparkle(Vec3.atLowerCornerOf(pos)
+                                .add(random.nextFloat(), height * random.nextFloat(), random.nextFloat()),
+                        ColorsAS.ROCK_CRYSTAL, 0.1F + random.nextFloat() * 0.06F, 30);
+            }
         }
     }
 
