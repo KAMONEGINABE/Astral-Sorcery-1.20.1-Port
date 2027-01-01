@@ -8,6 +8,8 @@
 package hellfirepvp.astralsorcery.common;
 
 import hellfirepvp.astralsorcery.common.advancement.AstralAdvancementTriggers;
+import hellfirepvp.astralsorcery.common.auxiliary.PlayerAffectionFlags;
+import hellfirepvp.astralsorcery.common.auxiliary.TimeStopController;
 import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import hellfirepvp.astralsorcery.common.base.Mods;
 import hellfirepvp.astralsorcery.common.capability.CapabilitySetup;
@@ -68,6 +70,7 @@ import hellfirepvp.astralsorcery.common.perk.effect.PerkEffectHelper;
 import hellfirepvp.astralsorcery.common.registry.RegistryResearch;
 import hellfirepvp.astralsorcery.common.starlight.StarlightNetworkRegistry;
 import hellfirepvp.astralsorcery.common.util.BlockDropCaptureAssist;
+import hellfirepvp.astralsorcery.common.util.collision.CollisionManager;
 import hellfirepvp.astralsorcery.common.world.WorldGenerationAS;
 import hellfirepvp.astralsorcery.common.world.structure.StructureTypesAS;
 import net.minecraft.world.level.GameRules;
@@ -127,6 +130,7 @@ public class CommonProxy {
         // Mod lifecycle events
         modBus.addListener(this::onCommonSetup);
         modBus.addListener(CapabilitySetup::registerCapabilities);
+        modBus.addListener(EntityTypesAS::registerAttributes);
         // AstralDataGenerator is registered via @Mod.EventBusSubscriber — no manual addListener needed.
     }
 
@@ -173,13 +177,8 @@ public class CommonProxy {
         forgeBus.register(new EventHandlerMantleTick());
         forgeBus.register(AlignmentChargeHandler.INSTANCE);
 
-        // Horologium time-stop freeze tick handler + clear on world unload
-        forgeBus.register(hellfirepvp.astralsorcery.common.auxiliary.TimeStopController.INSTANCE);
-        forgeBus.addListener((net.minecraftforge.event.level.LevelEvent.Unload e) -> {
-            if (!e.getLevel().isClientSide()) {
-                hellfirepvp.astralsorcery.common.auxiliary.TimeStopController.INSTANCE.clear();
-            }
-        });
+        // Areas in which the time is stopped
+        forgeBus.register(TimeStopController.INSTANCE);
 
         // Amulet enchantment tick + DynamicEnchantmentEvent.Add wiring
         forgeBus.register(PlayerAmuletHandler.INSTANCE);
@@ -209,6 +208,8 @@ public class CommonProxy {
         EventHelperInvulnerability.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
         EventHelperSpawnDeny.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
         EventHelperTemporaryFlight.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER::register);
+        PlayerAffectionFlags.attachTickListener(EventHandlerServerTick.SERVER_TICK_MANAGER);
+        CollisionManager.init();
     }
 
     private void onCommonSetup(@Nonnull FMLCommonSetupEvent event) {

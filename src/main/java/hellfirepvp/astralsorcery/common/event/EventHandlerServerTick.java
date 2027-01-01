@@ -4,6 +4,7 @@
 package hellfirepvp.astralsorcery.common.event;
 
 import hellfirepvp.astralsorcery.common.auxiliary.BlockBreakHelper;
+import hellfirepvp.astralsorcery.common.auxiliary.PlayerAffectionFlags;
 import hellfirepvp.astralsorcery.common.auxiliary.TransmutationHelper;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkHandler;
 import hellfirepvp.astralsorcery.common.event.helper.EventHelperDamageCancelling;
@@ -62,5 +63,6 @@ public class EventHandlerServerTick {
         EventHelperInvulnerability.clearServer();
         EventHelperTemporaryFlight.clearServer();
         EventHelperSpawnDeny.clearServer();
+        PlayerAffectionFlags.clearServer();
     }
 }

@@ -156,12 +156,9 @@ public final class RenderTypesAS {
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
 
-    /**
-     * Same as generic particle but with depth testing enabled.
-     * Used for particles that should be occluded by world geometry.
-     */
-    public static final RenderType EFFECT_FX_GENERIC_PARTICLE_DEPTH = createType(
-            "effect_fx_generic_particle_depth",
+    /** Same as the generic particle, but visible through everything. */
+    public static final RenderType EFFECT_FX_GENERIC_PARTICLE_SEE_THROUGH = createType(
+            "effect_fx_generic_particle_see_through",
             DefaultVertexFormat.POSITION_COLOR_TEX,
             VertexFormat.Mode.QUADS,
             256,
@@ -171,6 +168,8 @@ public final class RenderTypesAS {
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_PARTICLE_SMALL, false, false))
                     .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setDepthTestState(SEE_THROUGH)
+                    .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false));
@@ -363,6 +362,22 @@ public final class RenderTypesAS {
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
                     .createCompositeState(false)));
+
+    /** Glowing item that one can see through. */
+    public static final RenderType SPECTRAL_ITEM = createType(
+            "spectral_item",
+            DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS,
+            256,
+            false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(Shaders.ENTITY_TRANSLUCENT)
+                    .setTextureState(Shaders.BLOCK_SHEET)
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(LIGHTMAP_ENABLED)
+                    .setOverlayState(Shaders.WITH_OVERLAY)
+                    .createCompositeState(false));
 
     /** Cube around the area that a block has an effect on. */
     public static final RenderType AREA_OF_EFFECT_CUBE = createType(

@@ -12,20 +12,16 @@ import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
-import net.minecraft.core.BlockPos;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
-import java.util.List;
 
 /**
  * Mantle effect for Horologium (Weak — Time).
@@ -55,15 +51,10 @@ public class MantleEffectHorologium extends MantleEffect {
         bus.addListener(this::onHurt);
     }
 
-    @Override
-    protected boolean usesTickMethods() {
-        return false;
-    }
-
     private void onHurt(LivingHurtEvent event) {
         LivingEntity hurt = event.getEntity();
         if (hurt.level().isClientSide()) return;
-        if (!(hurt instanceof Player player)) return;
+        if (!(hurt instanceof ServerPlayer player)) return;
         if (ItemMantle.getEffect(player, ConstellationsAS.HOROLOGIUM) == null) return;
         if (event.getSource().is(DamageTypeTags.IS_FIRE)) return;
 
@@ -72,16 +63,8 @@ public class MantleEffectHorologium extends MantleEffect {
 
         if (!AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerFreeze.get())) return;
 
-        Level level = player.level();
-        BlockPos center = player.blockPosition();
-        float range = CONFIG.effectRange.get().floatValue();
-        int duration = CONFIG.effectDuration.get();
-
-        AABB box = new AABB(center).inflate(range);
-        List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e != player && e.isAlive());
-        TimeStopController.INSTANCE.freezeEntities(nearby, duration);
-
+        TimeStopController.INSTANCE.stopTime(player.serverLevel(), player.blockPosition(),
+                CONFIG.effectRange.get().floatValue(), CONFIG.effectDuration.get(), player);
         player.getCooldowns().addCooldown(mantleStack.getItem(), CONFIG.cooldown.get());
         AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, CONFIG.chargeCostPerFreeze.get(), false);
     }
@@ -103,10 +86,10 @@ public class MantleEffectHorologium extends MantleEffect {
             ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.horologium");
             effectRange = b
-                    .comment("Radius of the slowness/time-stop bubble in blocks.")
+                    .comment("Radius of the time-stop bubble in blocks.")
                     .defineInRange("effectRange", 20.0, 4.0, 64.0);
             effectDuration = b
-                    .comment("Duration of the slowness effect in ticks.")
+                    .comment("Duration of the time-stop bubble in ticks.")
                     .defineInRange("effectDuration", 180, 40, 1000);
             cooldown = b
                     .comment("Cooldown in ticks before the effect can trigger again.")

@@ -17,7 +17,6 @@ import hellfirepvp.astralsorcery.common.util.PlayerUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -25,28 +24,19 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.LogicalSide;
 
-import javax.annotation.Nonnull;
+import net.minecraft.nbt.CompoundTag;
 
-/**
- * Mantle effect for Bootes (Weak — Animals/Flares).
- *
- * <p>When the wearer is hurt by a living entity, a constellation flare is launched
- * at the attacker. When the wearer attacks a living entity, a flare is launched at
- * the target. Each launch costs alignment charge.</p>
- *
- * <p>1.16 → 1.20 adaptation: The 1.16 EntityFlare had AI follower behavior
- * (setFollowingTarget / setAttackTarget). The port's EntityFlare is a ThrowableProjectile
- * with no AI. The "idle follower" tick behavior and entity-ID tracking are removed.
- * Flares are now launched directly at the target on the triggering event.
- * maxFlareCount is retained in config for when AI following is re-implemented.</p>
- *
- * <p>1.16 → 1.20 API changes:
- * event.getEntityLiving() → event.getEntity(),
- * src.getTrueSource() → event.getSource().getEntity(),
- * world.addEntity() → level.addFreshEntity(),
- * player.getEntityWorld() → player.level().</p>
- */
+import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Flares follow the wearer, and attack who attacks the wearer or is attacked by them. */
 public class MantleEffectBootes extends MantleEffect {
+
+    private static final String TAG_FLARES = "flareIds";
+    private static final double MAX_DISTANCE = 12;
+    private static final double MAX_DISTANCE_FIGHTING = 35;
 
     public static final BootesConfig CONFIG = new BootesConfig();
 
@@ -61,43 +51,61 @@ public class MantleEffectBootes extends MantleEffect {
     }
 
     @Override
-    protected boolean usesTickMethods() {
-        return false;
-    }
-
-    private void onHurt(LivingHurtEvent event) {
-        LivingEntity hurt = event.getEntity();
-        if (hurt.level().isClientSide()) return;
-        if (!(hurt instanceof Player player)) return;
-        if (ItemMantle.getEffect(player, ConstellationsAS.BOOTES) == null) return;
-        Entity src = event.getSource().getEntity();
-        if (src instanceof LivingEntity attacker && attacker.isAlive()) {
-            launchFlareAt(player, attacker);
+    protected void tickServer(@Nonnull Player player) {
+        List<EntityFlare> flares = getFlares(player);
+        if (flares.size() < CONFIG.maxFlareCount.get() && player.tickCount % 80 == 0 && rand.nextInt(4) == 0
+                && AlignmentChargeHandler.INSTANCE.hasCharge(player, LogicalSide.SERVER,
+                        CONFIG.chargeCostPerFlare.get())) {
+            EntityFlare flare = EntityTypesAS.FLARE.get().create(player.level());
+            if (flare != null) {
+                flare.setPos(player.position());
+                flare.setFollowed(player);
+                if (player.level().addFreshEntity(flare)) {
+                    flares.add(flare);
+                    AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER,
+                            CONFIG.chargeCostPerFlare.get(), false);
+                }
+            }
+        }
+        for (EntityFlare flare : flares) {
+            double distance = flare.getTarget() == null ? MAX_DISTANCE : MAX_DISTANCE_FIGHTING;
+            if (flare.getFollowed() != null && flare.distanceTo(player) >= distance) {
+                flare.moveTo(player.getX(), player.getY(), player.getZ(), 0, 0);
+            }
+        }
+        CompoundTag data = getData(player);
+        int[] ids = flares.stream().mapToInt(Entity::getId).toArray();
+        if (!Arrays.equals(ids, data.getIntArray(TAG_FLARES))) {
+            data.putIntArray(TAG_FLARES, ids);
         }
     }
 
-    private void onAttacked(LivingAttackEvent event) {
-        LivingEntity attacked = event.getEntity();
-        if (attacked.level().isClientSide()) return;
-        Entity attacker = event.getSource().getEntity();
-        if (!(attacker instanceof Player player)) return;
-        if (ItemMantle.getEffect(player, ConstellationsAS.BOOTES) == null) return;
-        if (!attacked.isAlive()) return;
-        if (attacked instanceof Player playerTarget && !PlayerUtils.canPlayerAttackServer(player, playerTarget)) return;
-        launchFlareAt(player, attacked);
+    @Nonnull
+    private static List<EntityFlare> getFlares(@Nonnull LivingEntity owner) {
+        List<EntityFlare> flares = new ArrayList<>();
+        for (int id : getData(owner).getIntArray(TAG_FLARES)) {
+            if (owner.level().getEntity(id) instanceof EntityFlare flare && flare.isAlive()
+                    && flare.getFollowed() == owner) {
+                flares.add(flare);
+            }
+        }
+        return flares;
     }
 
-    private void launchFlareAt(Player shooter, LivingEntity target) {
-        if (!AlignmentChargeHandler.INSTANCE.hasCharge(shooter, LogicalSide.SERVER, CONFIG.chargeCostPerFlare.get())) return;
-        Level level = shooter.level();
-        EntityFlare flare = new EntityFlare(EntityTypesAS.FLARE.get(), level, shooter,
-                ConstellationsAS.BOOTES.getRegistryName(), 4.0f);
-        double dx = target.getX() - shooter.getX();
-        double dy = target.getEyeY() - shooter.getEyeY();
-        double dz = target.getZ() - shooter.getZ();
-        flare.shoot(dx, dy, dz, 1.5f, 1.0f);
-        if (level.addFreshEntity(flare)) {
-            AlignmentChargeHandler.INSTANCE.drainCharge(shooter, LogicalSide.SERVER, CONFIG.chargeCostPerFlare.get(), false);
+    private void onHurt(@Nonnull LivingHurtEvent event) {
+        LivingEntity hurt = event.getEntity();
+        if (!hurt.level().isClientSide() && event.getSource().getEntity() instanceof LivingEntity attacker
+                && attacker != hurt && ItemMantle.getEffect(hurt, ConstellationsAS.BOOTES) != null) {
+            getFlares(hurt).forEach(flare -> flare.setTarget(attacker));
+        }
+    }
+
+    private void onAttacked(@Nonnull LivingAttackEvent event) {
+        LivingEntity attacked = event.getEntity();
+        if (!attacked.level().isClientSide() && event.getSource().getEntity() instanceof LivingEntity attacker
+                && attacker != attacked && ItemMantle.getEffect(attacker, ConstellationsAS.BOOTES) != null
+                && PlayerUtils.canPlayerAttackServer(attacker, attacked)) {
+            getFlares(attacker).forEach(flare -> flare.setTarget(attacked));
         }
     }
 
@@ -116,10 +124,10 @@ public class MantleEffectBootes extends MantleEffect {
             ForgeConfigSpec.Builder b = BUILDER;
             b.push("constellation.mantle.bootes");
             maxFlareCount = b
-                    .comment("Maximum simultaneous flares (reserved for when AI following is re-implemented).")
+                    .comment("Maximum number of flares that follow the wearer.")
                     .defineInRange("maxFlareCount", 3, 0, 6);
             chargeCostPerFlare = b
-                    .comment("Alignment charge consumed per launched flare.")
+                    .comment("Alignment charge consumed per flare that appears.")
                     .defineInRange("chargeCostPerFlare", 400, 0, 1000);
             b.pop();
         }

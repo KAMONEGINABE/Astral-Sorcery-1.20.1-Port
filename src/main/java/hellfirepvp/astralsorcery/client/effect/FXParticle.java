@@ -28,17 +28,17 @@ import java.awt.Color;
 @OnlyIn(Dist.CLIENT)
 public class FXParticle extends EntityVisualFX {
 
-    private final boolean useDepth;
+    private final boolean seeThrough;
 
     /**
      * @param x        world X
      * @param y        world Y
      * @param z        world Z
-     * @param useDepth if true, particle is occluded by world geometry
+     * @param seeThrough if true, particle is occluded by world geometry
      */
-    public FXParticle(double x, double y, double z, boolean useDepth) {
+    public FXParticle(double x, double y, double z, boolean seeThrough) {
         super(x, y, z);
-        this.useDepth = useDepth;
+        this.seeThrough = seeThrough;
     }
 
     public FXParticle(double x, double y, double z) {
@@ -48,8 +48,8 @@ public class FXParticle extends EntityVisualFX {
     @Override
     @Nonnull
     public RenderType getRenderType() {
-        return useDepth
-                ? RenderTypesAS.EFFECT_FX_GENERIC_PARTICLE_DEPTH
+        return seeThrough
+                ? RenderTypesAS.EFFECT_FX_GENERIC_PARTICLE_SEE_THROUGH
                 : RenderTypesAS.EFFECT_FX_GENERIC_PARTICLE;
     }
 

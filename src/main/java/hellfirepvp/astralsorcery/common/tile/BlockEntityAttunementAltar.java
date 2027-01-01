@@ -10,6 +10,7 @@ import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.constellation.world.WorldContext;
 import hellfirepvp.astralsorcery.common.crafting.nojson.AttunementCraftingRegistry;
 import hellfirepvp.astralsorcery.common.crafting.nojson.attunement.AttunementRecipe;
+import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
@@ -17,6 +18,7 @@ import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -109,6 +111,8 @@ public class BlockEntityAttunementAltar extends BlockEntityTick {
             markForUpdate();
         } else if (recipe.isFinished(this)) {
             recipe.finishRecipe(this);
+            EntityFlare.spawnAmbientFlare((ServerLevel) level, worldPosition, 5, 3);
+            EntityFlare.spawnAmbientFlare((ServerLevel) level, worldPosition, 5, 3);
             currentRecipe = null;
             markForUpdate();
         }

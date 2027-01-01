@@ -67,11 +67,6 @@ public class MantleEffectFornax extends MantleEffect {
     }
 
     @Override
-    protected boolean usesTickMethods() {
-        return false;
-    }
-
-    @Override
     public Config getConfig() {
         return CONFIG;
     }

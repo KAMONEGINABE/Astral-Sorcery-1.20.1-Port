@@ -56,7 +56,8 @@ public final class TileAcceleration {
                 && getTicker(level, pos, tile) != null && !isBlacklisted(tile);
     }
 
-    private static boolean isBlacklisted(@Nonnull BlockEntity tile) {
+    /** Whether the speed of time mustn't change for that block entity. */
+    public static boolean isBlacklisted(@Nonnull BlockEntity tile) {
         ResourceLocation id = ForgeRegistries.BLOCK_ENTITY_TYPES.getKey(tile.getType());
         String className = tile.getClass().getName();
         for (String filter : CommonConfig.CONFIG.tileAccelerationBlacklist.get()) {

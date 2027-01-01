@@ -11,31 +11,23 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.sounds.SoundEvent;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
+import hellfirepvp.astralsorcery.common.constellation.mantle.effect.MantleEffectVicio;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * Constellation Mantle — a chestplate-slot armor piece infused with a
- * specific constellation's power. Each mantle provides:
- * <ul>
- *   <li>Base armor protection (7, equivalent to diamond chestplate)</li>
- *   <li>A passive constellation-specific effect while worn</li>
- *   <li>Enhanced effect at night or under open sky</li>
- * </ul>
+ * Armor for the chest that has the effect of the constellation it's attuned to.
  *
  * <p>An unattuned mantle is crafted first, and then attuned to a constellation
  * at an altar focused on it.</p>
- *
- * <p>1.16 → 1.20: ArmorItem constructor signature changed. ArmorMaterial
- * is now an interface that must be implemented inline or as a class.
- * The old IArmorMaterial interface was renamed to ArmorMaterial.</p>
  */
 public class ItemMantle extends ArmorItem {
 
@@ -44,7 +36,7 @@ public class ItemMantle extends ArmorItem {
 
     public ItemMantle(@Nullable ResourceLocation constellation) {
         super(MantleArmorMaterial.INSTANCE, Type.CHESTPLATE,
-                new Properties().stacksTo(1).durability(528));
+                new Properties().stacksTo(1));
         this.constellation = constellation;
     }
 
@@ -57,21 +49,29 @@ public class ItemMantle extends ArmorItem {
     }
 
     /**
-     * Returns the {@link MantleEffect} for the given constellation if the entity
-     * is wearing a mantle attuned to it, or {@code null} otherwise.
-     * Used by mantle effect event handlers to gate their logic.
+     * @param expected the constellation that the mantle has to be attuned to, or null for any
+     * @return the effect of the mantle that someone wears, unless it's disabled
      */
     @Nullable
     @SuppressWarnings("unchecked")
-    public static <T extends MantleEffect> T getEffect(
-            @Nullable net.minecraft.world.entity.LivingEntity entity,
-            @Nullable IWeakConstellation constellation) {
-        if (entity == null || constellation == null) return null;
-        net.minecraft.world.item.ItemStack chest =
-                entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
-        if (chest.isEmpty() || !(chest.getItem() instanceof ItemMantle mantle)) return null;
-        if (!constellation.getRegistryName().equals(mantle.constellation)) return null;
-        return (T) MantleEffectRegistry.getEffect(constellation);
+    public static <T extends MantleEffect> T getEffect(@Nullable LivingEntity entity,
+                                                       @Nullable IWeakConstellation expected) {
+        if (entity == null || !(entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ItemMantle mantle)
+                || expected != null && !expected.getRegistryName().equals(mantle.constellation)) {
+            return null;
+        }
+        MantleEffect effect = MantleEffectRegistry.getEffectForItem(mantle);
+        return effect != null && effect.getConfig().enabled.get() ? (T) effect : null;
+    }
+
+    @Override
+    public boolean canElytraFly(@Nonnull ItemStack stack, @Nonnull LivingEntity entity) {
+        return MantleEffectVicio.isUsableElytra(entity);
+    }
+
+    @Override
+    public boolean elytraFlightTick(@Nonnull ItemStack stack, @Nonnull LivingEntity entity, int flightTicks) {
+        return MantleEffectVicio.isUsableElytra(entity);
     }
 
     @Nullable
@@ -79,17 +79,6 @@ public class ItemMantle extends ArmorItem {
     public String getArmorTexture(ItemStack stack, Entity entity,
                                    EquipmentSlot slot, @Nullable String type) {
         return AstralSorcery.MODID + ":textures/model/armor/mantle.png";
-    }
-
-    /**
-     * Called once per second when the mantle is worn by a player on the server.
-     * Override in concrete mantle subclasses to apply per-tick effects.
-     * Driven by {@link EventHandlerMantleTick#onPlayerTickForItem} instead of the
-     * deprecated {@code IForgeItem.onArmorTick}.
-     */
-    public void onMantleTick(@Nonnull ItemStack stack, @Nonnull Level level,
-                             @Nonnull Player player) {
-        // Base mantle has no special effect — subclasses override
     }
 
     @Override
@@ -120,56 +109,35 @@ public class ItemMantle extends ArmorItem {
         });
     }
 
-    /**
-     * Checks if the player is under open sky (for enhanced night effects).
-     */
-    protected boolean isUnderOpenSky(@Nonnull Player player) {
-        return player.level().canSeeSky(player.blockPosition().above());
-    }
-
-    /**
-     * Checks if it's currently nighttime in the player's dimension.
-     */
-    protected boolean isNighttime(@Nonnull Level level) {
-        long dayTime = level.getDayTime() % 24000;
-        return dayTime >= 13000 && dayTime <= 23000;
-    }
-
-    /**
-     * Custom armor material for constellation mantles.
-     * Equivalent to diamond armor for the chestplate slot.
-     */
+    /** Leather that is imbued with stardust. */
     public enum MantleArmorMaterial implements ArmorMaterial {
         INSTANCE;
 
-        private static final int[] DURABILITY_PER_SLOT = {13, 15, 16, 11}; // feet, legs, chest, head
-        private static final int[] DEFENSE_PER_SLOT = {3, 6, 7, 3};
-
         @Override
         public int getDurabilityForType(@Nonnull Type type) {
-            return DURABILITY_PER_SLOT[type.getSlot().getIndex()] * 33;
+            return 486;
         }
 
         @Override
         public int getDefenseForType(@Nonnull Type type) {
-            return DEFENSE_PER_SLOT[type.getSlot().getIndex()];
+            return type == Type.CHESTPLATE ? 7 : 0;
         }
 
         @Override
         public int getEnchantmentValue() {
-            return 15;
+            return 24;
         }
 
         @Nonnull
         @Override
-        public net.minecraft.sounds.SoundEvent getEquipSound() {
-            return SoundEvents.ARMOR_EQUIP_DIAMOND;
+        public SoundEvent getEquipSound() {
+            return SoundEvents.ARMOR_EQUIP_LEATHER;
         }
 
         @Nonnull
         @Override
         public Ingredient getRepairIngredient() {
-            return Ingredient.EMPTY; // Mantles are not repairable via crafting
+            return Ingredient.of(ItemsAS.STARDUST.get());
         }
 
         @Nonnull
@@ -180,12 +148,12 @@ public class ItemMantle extends ArmorItem {
 
         @Override
         public float getToughness() {
-            return 2.0f;
+            return 1.5F;
         }
 
         @Override
         public float getKnockbackResistance() {
-            return 0.0f;
+            return 0F;
         }
     }
 }

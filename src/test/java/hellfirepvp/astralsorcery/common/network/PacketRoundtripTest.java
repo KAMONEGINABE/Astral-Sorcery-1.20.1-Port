@@ -12,12 +12,16 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConstellation;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkData;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightCharge;
+import hellfirepvp.astralsorcery.common.network.play.server.PktLightning;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncStarlightNetwork;
+import hellfirepvp.astralsorcery.common.network.play.server.PktSyncTimeStopZones;
+import hellfirepvp.astralsorcery.common.auxiliary.TimeStopZone;
 import hellfirepvp.astralsorcery.common.starlight.transmission.TransmissionLink;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -542,4 +546,39 @@ class PacketRoundtripTest {
         buf.release();
     }
 
+    // ========================================================================
+    // Mantles
+    // ========================================================================
+
+    @Test
+    void testPktLightningRoundtrip() {
+        PktLightning original = new PktLightning(new Vec3(1.5, -60.25, 3), new Vec3(-4, 5, 6.75), 0x0195FF);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        PktLightning.encode(original, buf);
+        PktLightning decoded = PktLightning.decode(buf);
+
+        assertEquals(original.getFrom(), decoded.getFrom());
+        assertEquals(original.getTo(), decoded.getTo());
+        assertEquals(original.getColor(), decoded.getColor());
+        assertEquals(0, buf.readableBytes());
+        buf.release();
+    }
+
+    @Test
+    void testPktSyncTimeStopZonesRoundtrip() {
+        PktSyncTimeStopZones original = new PktSyncTimeStopZones(List.of(
+                new TimeStopZone(new BlockPos(10, -60, -20), 7.5F, 100, null),
+                new TimeStopZone(new BlockPos(0, 300, 0), 20F, 40, null)));
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        PktSyncTimeStopZones.encode(original, buf);
+        PktSyncTimeStopZones decoded = PktSyncTimeStopZones.decode(buf);
+
+        assertEquals(2, decoded.getZones().size());
+        for (int i = 0; i < 2; i++) {
+            assertEquals(original.getZones().get(i).getCenter(), decoded.getZones().get(i).getCenter());
+            assertEquals(original.getZones().get(i).getRange(), decoded.getZones().get(i).getRange());
+        }
+        assertEquals(0, buf.readableBytes());
+        buf.release();
+    }
 }

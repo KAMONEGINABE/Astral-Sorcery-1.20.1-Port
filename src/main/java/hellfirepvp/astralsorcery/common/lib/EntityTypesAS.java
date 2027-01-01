@@ -18,9 +18,12 @@ import hellfirepvp.astralsorcery.common.entity.EntityStarling;
 import hellfirepvp.astralsorcery.common.entity.EntityStarmetal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
+
+import javax.annotation.Nonnull;
 
 /**
  * All Astral Sorcery entity type registrations.
@@ -45,10 +48,11 @@ public final class EntityTypesAS {
     public static final RegistryObject<EntityType<EntitySpectralTool>> SPECTRAL_TOOL =
             ENTITY_TYPES.register("spectral_tool", () ->
                     EntityType.Builder.<EntitySpectralTool>of(EntitySpectralTool::new, MobCategory.MISC)
-                            .sized(0.5f, 0.5f)
-                            .clientTrackingRange(64)
+                            .sized(0.6f, 0.8f)
+                            .clientTrackingRange(32)
                             .updateInterval(1)
                             .fireImmune()
+                            .noSummon()
                             .build(AstralSorcery.MODID + ":spectral_tool"));
 
     /**
@@ -71,7 +75,7 @@ public final class EntityTypesAS {
                     EntityType.Builder.<EntityFlare>of(EntityFlare::new, MobCategory.MISC)
                             .sized(0.4f, 0.4f)
                             .clientTrackingRange(64)
-                            .updateInterval(2)
+                            .updateInterval(1)
                             .fireImmune()
                             .build(AstralSorcery.MODID + ":flare"));
 
@@ -218,4 +222,9 @@ public final class EntityTypesAS {
                             .updateInterval(20)
                             .fireImmune()
                             .build(AstralSorcery.MODID + ":item_starmetal_ingot"));
+
+    public static void registerAttributes(@Nonnull EntityAttributeCreationEvent event) {
+        event.put(FLARE.get(), EntityFlare.createAttributes().build());
+        event.put(SPECTRAL_TOOL.get(), EntitySpectralTool.createAttributes().build());
+    }
 }

@@ -94,11 +94,6 @@ public class MantleEffectOctans extends MantleEffect {
     }
 
     @Override
-    protected boolean usesTickMethods() {
-        return true;
-    }
-
-    @Override
     public Config getConfig() {
         return CONFIG;
     }

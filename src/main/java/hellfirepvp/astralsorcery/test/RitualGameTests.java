@@ -301,7 +301,7 @@ public class RitualGameTests {
 
         Pig pig = spawn(helper, EntityType.PIG, CENTER.south());
         run(helper, new CEffectHorologium(), CENTER, true, 1);
-        helper.assertTrue(TimeStopController.INSTANCE.isFrozen(pig.getId()), "The corrupted ritual must stop time");
+        helper.assertTrue(TimeStopController.INSTANCE.isStopped(pig), "The corrupted ritual must stop time");
         helper.succeed();
     }
 

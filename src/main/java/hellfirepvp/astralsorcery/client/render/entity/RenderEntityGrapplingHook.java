@@ -57,7 +57,7 @@ public class RenderEntityGrapplingHook extends EntityRenderer<EntityGrapplingHoo
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
 
         // Hook head — small quad
-        VertexConsumer hookBuf = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_GENERIC_PARTICLE_DEPTH);
+        VertexConsumer hookBuf = bufferSource.getBuffer(RenderTypesAS.EFFECT_FX_GENERIC_PARTICLE);
         Matrix4f matrix = poseStack.last().pose();
         float size = 0.08f;
 

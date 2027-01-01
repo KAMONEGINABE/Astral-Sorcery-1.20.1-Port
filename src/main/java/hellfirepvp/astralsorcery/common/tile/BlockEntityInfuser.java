@@ -6,6 +6,7 @@ import hellfirepvp.astralsorcery.client.util.sound.PositionedLoopSound;
 import hellfirepvp.astralsorcery.common.advancement.AstralAdvancementTriggers;
 import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInfusionRecipe;
 import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
+import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.RecipeTypesAS;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
@@ -133,6 +134,7 @@ public class BlockEntityInfuser extends BlockEntityTick {
         level.playSound(null, worldPosition, SoundsAS.INFUSER_CRAFT_FINISH.get(), SoundSource.BLOCKS, 1F, 1F);
         PacketChannel.sendToAllTracking(new PktPlayEffect(PktPlayEffect.EffectType.INFUSION_COMPLETE,
                 worldPosition), level, worldPosition);
+        EntityFlare.spawnAmbientFlare(level, worldPosition, 3, 3);
     }
 
     /** Starts to infuse the item on the infuser, unless that already happens. */

@@ -11,6 +11,9 @@ import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import hellfirepvp.astralsorcery.common.constellation.mantle.MantleEffect;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.util.PlaneMining;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.level.BlockEvent;
@@ -29,6 +32,7 @@ import javax.annotation.Nonnull;
  */
 public class MantleEffectEvorsio extends MantleEffect {
 
+    private static final int MINING_SIZE = 2;
     public static final EvorsioConfig CONFIG = new EvorsioConfig();
 
     public MantleEffectEvorsio() {
@@ -38,6 +42,14 @@ public class MantleEffectEvorsio extends MantleEffect {
     @Override
     protected void attachEventListeners(@Nonnull IEventBus bus) {
         bus.addListener(EventPriority.LOWEST, this::onBreak);
+        bus.addListener(this::breakPlane);
+    }
+
+    private void breakPlane(@Nonnull BlockEvent.BreakEvent event) {
+        if (event.getPlayer() instanceof ServerPlayer player && !(player instanceof FakePlayer)
+                && ItemMantle.getEffect(player, ConstellationsAS.EVORSIO) != null) {
+            PlaneMining.breakPlane(player, event.getPos(), event.getState(), MINING_SIZE);
+        }
     }
 
     private void onBreak(BlockEvent.BreakEvent event) {
@@ -48,11 +60,6 @@ public class MantleEffectEvorsio extends MantleEffect {
         float available = AlignmentChargeHandler.INSTANCE.getCurrentCharge(player, LogicalSide.SERVER);
         float drain = Math.min(available, CONFIG.chargeCostPerBreak.get().floatValue());
         AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, drain, false);
-    }
-
-    @Override
-    protected boolean usesTickMethods() {
-        return false;
     }
 
     @Override
