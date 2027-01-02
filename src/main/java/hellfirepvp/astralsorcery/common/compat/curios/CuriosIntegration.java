@@ -19,8 +19,8 @@ import top.theillusivec4.curios.api.type.capability.ICurioItem;
  * </pre>
  *
  * <p>Registers {@link hellfirepvp.astralsorcery.common.item.ItemEnchantmentAmulet} as a curio
- * item so it can be placed in the "amulet" curio slot (defined in
- * {@code data/astralsorcery/curios/slots/amulet.json}). The amulet's tick/equip logic is driven
+ * item so it can be placed in the necklace slot of Curios (which
+ * {@code data/astralsorcery/curios/entities/player.json} gives to players). The amulet's tick/equip logic is driven
  * by {@link hellfirepvp.astralsorcery.common.enchantment.amulet.PlayerAmuletHandler} on the Forge
  * event bus; no curio tick override is needed here.</p>
  */
@@ -33,7 +33,7 @@ public final class CuriosIntegration {
      * {@link top.theillusivec4.curios.api.type.capability.ICurio} capability to every
      * {@link hellfirepvp.astralsorcery.common.item.ItemEnchantmentAmulet} ItemStack, delegating
      * all curio callbacks to the default {@link ICurioItem} implementations. The item is usable
-     * in the {@code amulet} slot type defined by the mod's data pack.
+     * in the {@code necklace} slot type of Curios.
      */
     public static void register() {
         CuriosApi.registerCurio(ItemsAS.ENCHANTMENT_AMULET.get(), new ICurioItem() {
