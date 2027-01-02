@@ -1,27 +1,29 @@
 package hellfirepvp.astralsorcery.client.crafting.effect.altar;
 
-import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
-import net.minecraft.world.item.ItemStack;
+import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
+import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
+import java.util.Random;
 
-/**
- * Optional marker for {@link AltarRecipeEffect} subclasses that need to query
- * the focus item stack currently held in the altar's focus slot.
- * Implemented by effects that alter their visuals based on the focus constellation.
- */
+/** An altar effect that shows the color of the constellation which the recipe needs. */
 @OnlyIn(Dist.CLIENT)
 public interface IFocusEffect {
 
-    /**
-     * Called once per tick before {@link AltarRecipeEffect#onTick} with the
-     * current focus item stack so the effect can adapt its visuals.
-     *
-     * @param altar the altar block entity
-     * @param focus the item currently in the focus slot, may be empty
-     */
-    @OnlyIn(Dist.CLIENT)
-    void setFocusItem(@Nonnull BlockEntityAltar altar, @Nonnull ItemStack focus);
+    /** Returns white or, for every fourth particle, the color of the constellation. */
+    @Nonnull
+    default Color getFocusColor(@Nonnull ActiveSimpleAltarRecipe craft, @Nonnull Random random) {
+        ResourceLocation focus = craft.getRecipe().getFocusConstellation();
+        IConstellation constellation = focus == null ? null : ConstellationRegistry.getConstellation(focus);
+        if (constellation == null || random.nextInt(4) != 0) {
+            return Color.WHITE;
+        }
+        Color color = constellation.getConstellationColor();
+        return random.nextInt(3) == 0 ? color.brighter() : color;
+    }
 }

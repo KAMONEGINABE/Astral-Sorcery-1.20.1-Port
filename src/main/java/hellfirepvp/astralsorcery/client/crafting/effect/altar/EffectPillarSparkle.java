@@ -1,7 +1,6 @@
 package hellfirepvp.astralsorcery.client.crafting.effect.altar;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -10,33 +9,31 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 
-/** Sparkles emitted from the four corner pillar positions. */
+/** Sparkles that rise around the pillars of the altar. */
 @OnlyIn(Dist.CLIENT)
 public class EffectPillarSparkle extends AltarRecipeEffect {
 
     @Override
-    public void onTick(@Nonnull BlockEntityAltar altar,
-                        @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
+    public void onTick(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
         if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE) return;
-        int count = pillarCount(altar.getAltarType());
-        if (count == 0) return;
-        Vec3 center = altarCenter(altar);
-        int pillar = RAND.nextInt(count);
-        Vec3 offset = pillarOffset(altar.getAltarType(), pillar);
-        Vec3 at = center.add(offset).add(
-                (RAND.nextDouble() - 0.5) * 0.4,
-                pillarHeight(altar.getAltarType()) * RAND.nextDouble(),
-                (RAND.nextDouble() - 0.5) * 0.4);
-        EffectHelper.sparkleFloating(at, EffectHelper.randomStarlightColor(),
-                0.1f + RAND.nextFloat() * 0.1f, 20 + RAND.nextInt(20));
+
+        double reach = pillarReach(altar.getAltarType()) + 1;
+        for (int i = 0; i < 3; i++) {
+            Vec3 pos = Vec3.atLowerCornerOf(altar.getBlockPos()).add(
+                    (RAND.nextBoolean() ? reach : -reach) - 0.3 + 1.6 * RAND.nextFloat(),
+                    RAND.nextFloat() * pillarHeight(altar.getAltarType()),
+                    (RAND.nextBoolean() ? reach : -reach) - 0.3 + 1.6 * RAND.nextFloat());
+            fadingParticle(pos, Color.WHITE, 0.2F + RAND.nextFloat() * 0.4F)
+                    .setGravity(-0.001F - RAND.nextFloat() * 0.002F);
+        }
     }
 
     @Override
-    public void onRender(@Nonnull BlockEntityAltar altar,
-                          @Nonnull ActiveSimpleAltarRecipe.CraftState state,
-                          @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
-                          float partialTick, int packedLight) {}
+    public void onRender(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state,
+                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
+                         float partialTick, int packedLight) {}
 
     @Override
     public void onCraftingFinish(@Nonnull BlockEntityAltar altar, boolean isChaining) {}

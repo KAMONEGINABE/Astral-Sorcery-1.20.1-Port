@@ -10,28 +10,25 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 
-/** Central vertical beam for Discovery-tier crafting. */
+/** Beams of light that rise from the top of the altar. */
 @OnlyIn(Dist.CLIENT)
 public class BuiltInEffectDiscoveryCentralBeam extends AltarRecipeEffect {
 
     @Override
-    public void onTick(@Nonnull BlockEntityAltar altar,
-                        @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
-        if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE) return;
-        if (RAND.nextInt(10) != 0) return;
-        Vec3 center = altarCenter(altar).add(
-                (RAND.nextDouble() - 0.5) * 0.52, 0.3,
-                (RAND.nextDouble() - 0.5) * 0.52);
-        Vec3 to = center.add(0, 4 + RAND.nextFloat() * 4, 0);
-        EffectHelper.lightbeamStarlight(center, to, 64);
+    public void onTick(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
+        if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE || RAND.nextInt(10) != 0) return;
+
+        Vec3 from = Vec3.atBottomCenterOf(altar.getBlockPos())
+                .add(randomOffset(0.26F), 0.3 + randomOffset(0.26F), randomOffset(0.26F));
+        EffectHelper.lightbeam(from, from.add(0, RAND.nextFloat() * 8F, 0), Color.WHITE, 1F, 64);
     }
 
     @Override
-    public void onRender(@Nonnull BlockEntityAltar altar,
-                          @Nonnull ActiveSimpleAltarRecipe.CraftState state,
-                          @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
-                          float partialTick, int packedLight) {}
+    public void onRender(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state,
+                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
+                         float partialTick, int packedLight) {}
 
     @Override
     public void onCraftingFinish(@Nonnull BlockEntityAltar altar, boolean isChaining) {}

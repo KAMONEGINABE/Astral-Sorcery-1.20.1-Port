@@ -1,6 +1,9 @@
 package hellfirepvp.astralsorcery.client.crafting.effect.altar;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import hellfirepvp.astralsorcery.client.effect.EffectHelper;
+import hellfirepvp.astralsorcery.client.effect.EffectManager;
+import hellfirepvp.astralsorcery.client.effect.EntityVisualFX;
 import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
@@ -10,6 +13,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 import java.util.Random;
 
 /**
@@ -24,6 +28,8 @@ import java.util.Random;
 public abstract class AltarRecipeEffect {
 
     protected static final Random RAND = new Random();
+    private static final int PARTICLE_AGE = 40;
+    private static final float PARTICLE_ALPHA = 0.85F;
 
     // Corner pillar offsets by altar tier
     private static final Vec3[] PILLAR_OFFSETS_T2 = {
@@ -77,6 +83,59 @@ public abstract class AltarRecipeEffect {
             case CONSTELLATION, RADIANCE -> 3;
             default -> 0;
         };
+    }
+
+    /** The point above the altar that relays send their items to. */
+    @Nonnull
+    protected static Vec3 focusRelayOffset(@Nonnull BlockAltar.AltarType tier) {
+        return tier == BlockAltar.AltarType.RADIANCE ? new Vec3(0, 4.5, 0) : Vec3.ZERO;
+    }
+
+    /** A random point on the area between the pillars. */
+    @Nonnull
+    protected static Vec3 randomGroundPosition(@Nonnull BlockEntityAltar altar, double height) {
+        double reach = pillarReach(altar.getAltarType());
+        double length = reach * 2 + 1;
+        return Vec3.atLowerCornerOf(altar.getBlockPos())
+                .add(-reach + RAND.nextFloat() * length, height, -reach + RAND.nextFloat() * length);
+    }
+
+    /** A random number between the negative and the positive range. */
+    protected static float randomOffset(float range) {
+        return RAND.nextFloat() * (RAND.nextBoolean() ? range : -range);
+    }
+
+    protected static long getClientTick() {
+        return EffectManager.getClientTick();
+    }
+
+    /** Spawns a particle that appears and disappears slowly. */
+    @Nonnull
+    protected static EntityVisualFX particle(@Nonnull Vec3 pos, @Nonnull Color color, float scale) {
+        return EffectHelper.sparkle(pos, color, scale, PARTICLE_AGE).setAlphaController(fx ->
+                fx.setAlpha(PARTICLE_ALPHA * (1F - Math.abs(1F - fx.getAgeProgress() * 2F))));
+    }
+
+    /** Spawns a particle that disappears slowly. */
+    @Nonnull
+    protected static EntityVisualFX fadingParticle(@Nonnull Vec3 pos, @Nonnull Color color, float scale) {
+        return fadingParticle(pos, color, scale, PARTICLE_ALPHA);
+    }
+
+    @Nonnull
+    protected static EntityVisualFX fadingParticle(@Nonnull Vec3 pos, @Nonnull Color color, float scale,
+                                                   float alpha) {
+        return EffectHelper.sparkle(pos, color, scale, PARTICLE_AGE).setAlphaController(fx ->
+                fx.setAlpha(alpha * (1F - fx.getAgeProgress())));
+    }
+
+    /** Spawns a particle that flies from the edge of a circle to its center. */
+    @Nonnull
+    protected static EntityVisualFX particleInwards(@Nonnull Vec3 center, double angle, double radius, double speed,
+                                                    @Nonnull Color color, float scale) {
+        Vec3 offset = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+        Vec3 motion = offset.scale(-speed);
+        return particle(center.add(offset.scale(radius)), color, scale).setMotion(motion.x, motion.y, motion.z);
     }
 
     private static Vec3[] pillarOffsets(@Nonnull BlockAltar.AltarType tier) {

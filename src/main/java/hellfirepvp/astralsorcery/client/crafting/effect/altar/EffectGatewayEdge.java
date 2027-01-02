@@ -1,8 +1,8 @@
 package hellfirepvp.astralsorcery.client.crafting.effect.altar;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
@@ -12,31 +12,33 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import javax.annotation.Nonnull;
 import java.awt.Color;
 
-/** Cyan-tinted orbital ring effect for gateway-related altar recipes. */
+/** Particles that rise from the edge of the altar structure. */
 @OnlyIn(Dist.CLIENT)
 public class EffectGatewayEdge extends AltarRecipeEffect {
 
-    private static final Color GATEWAY_COLOR = new Color(120, 220, 200);
-
     @Override
-    public void onTick(@Nonnull BlockEntityAltar altar,
-                        @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
-        if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE) return;
-        if (RAND.nextInt(2) != 0) return;
-        Vec3 center = altarCenter(altar).add(0, 0.2, 0);
-        float radius = (float) Math.max(1.0, pillarReach(altar.getAltarType()) * 0.7);
-        EffectHelper.orbitalRingFX(center, GATEWAY_COLOR, radius, 1, 0.09f, 35);
+    public void onTick(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
+        double reach = pillarReach(altar.getAltarType());
+        double length = reach * 2 + 1;
+        Vec3 corner = Vec3.atLowerCornerOf(altar.getBlockPos()).add(-reach, 0, -reach);
+        for (int i = 0; i < 6; i++) {
+            double side = RAND.nextBoolean() ? length : 0;
+            double along = RAND.nextFloat() * length;
+            Color color = switch (RAND.nextInt(4)) {
+                case 0 -> Color.WHITE;
+                case 1 -> ColorsAS.CELESTIAL_CRYSTAL;
+                default -> ColorsAS.DEFAULT_GENERIC_PARTICLE;
+            };
+            particle(RAND.nextBoolean() ? corner.add(side, 0, along) : corner.add(along, 0, side), color,
+                    0.25F + RAND.nextFloat() * 0.15F).setGravity(-0.0005F).setMaxAge(20 + RAND.nextInt(30));
+        }
     }
 
     @Override
-    public void onRender(@Nonnull BlockEntityAltar altar,
-                          @Nonnull ActiveSimpleAltarRecipe.CraftState state,
-                          @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
-                          float partialTick, int packedLight) {}
+    public void onRender(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state,
+                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
+                         float partialTick, int packedLight) {}
 
     @Override
-    public void onCraftingFinish(@Nonnull BlockEntityAltar altar, boolean isChaining) {
-        Vec3 center = altarCenter(altar).add(0, 0.5, 0);
-        EffectHelper.burst(center, GATEWAY_COLOR, 0.15f, 10, 0.15f);
-    }
+    public void onCraftingFinish(@Nonnull BlockEntityAltar altar, boolean isChaining) {}
 }
