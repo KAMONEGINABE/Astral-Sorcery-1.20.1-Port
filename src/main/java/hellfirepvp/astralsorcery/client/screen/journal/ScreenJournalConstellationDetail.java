@@ -8,6 +8,7 @@ import hellfirepvp.astralsorcery.client.screen.journal.page.RenderPageAltarRecip
 import hellfirepvp.astralsorcery.client.util.Blending;
 import hellfirepvp.astralsorcery.client.util.RenderingConstellationUtils;
 import hellfirepvp.astralsorcery.client.util.RenderingUtils;
+import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import hellfirepvp.astralsorcery.common.base.MoonPhase;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMinorConstellation;
@@ -21,6 +22,7 @@ import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.item.ItemConstellationPaper;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.util.RecipeHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -333,10 +335,12 @@ public class ScreenJournalConstellationDetail extends ScreenJournal implements N
         }
         if (rectPrev != null && rectPrev.contains(mouseX, mouseY) && doublePageID >= 1) {
             doublePageID--;
+            ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
             return true;
         }
         if (rectNext != null && rectNext.contains(mouseX, mouseY) && doublePageID < doublePages) {
             doublePageID++;
+            ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
             return true;
         }
         return false;

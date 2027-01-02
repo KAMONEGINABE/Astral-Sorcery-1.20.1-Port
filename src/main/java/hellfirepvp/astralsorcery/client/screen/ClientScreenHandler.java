@@ -5,7 +5,9 @@ package hellfirepvp.astralsorcery.client.screen;
 
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalProgression;
+import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityRefractionTable;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope;
 import net.minecraft.client.Minecraft;
@@ -65,6 +67,7 @@ public final class ClientScreenHandler {
      * Called from ItemConstellationPaper.use() on the client side.
      */
     public static void openConstellationPaperScreen(@Nonnull IConstellation constellation) {
+        ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
         Minecraft.getInstance().setScreen(new ScreenConstellationPaper(constellation));
     }
 

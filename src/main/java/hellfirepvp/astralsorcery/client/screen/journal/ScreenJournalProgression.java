@@ -5,10 +5,12 @@ import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.client.screen.journal.progression.ScreenJournalProgressionRenderer;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
 import hellfirepvp.astralsorcery.client.util.ScreenTextEntry;
+import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.data.research.ResearchNode;
 import hellfirepvp.astralsorcery.common.data.research.ResearchProgression;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -17,15 +19,14 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
-
 import java.awt.Color;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.List;
 
 /**
  * The main journal screen — shows the galaxy progression view with zoom/pan,
@@ -334,15 +335,18 @@ public class ScreenJournalProgression extends ScreenJournal {
         } else {
             if (searchPrevRct != null && searchPrevRct.contains(mouseX, mouseY)) {
                 searchPageOffset--;
+                ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
                 return true;
             }
             if (searchNextRct != null && searchNextRct.contains(mouseX, mouseY)) {
                 searchPageOffset++;
+                ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
                 return true;
             }
             if (searchHoverNode != null) {
                 searchTextEntry.setText("");
                 Minecraft.getInstance().setScreen(new ScreenJournalPages(this, searchHoverNode));
+                ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
                 return true;
             }
         }
