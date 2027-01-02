@@ -3,6 +3,7 @@ package hellfirepvp.astralsorcery.common.item;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import net.minecraft.core.BlockSource;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Position;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -63,7 +64,8 @@ public abstract class ItemUsableDust extends ItemAS implements DispenseItemBehav
     @Override
     public ItemStack dispense(@Nonnull BlockSource source, @Nonnull ItemStack stack) {
         Direction face = source.getBlockState().getValue(DispenserBlock.FACING);
-        Projectile spark = createSpark(source.getLevel(), Vec3.atLowerCornerOf(source.getPos()));
+        Position muzzle = DispenserBlock.getDispensePosition(source);
+        Projectile spark = createSpark(source.getLevel(), new Vec3(muzzle.x(), muzzle.y(), muzzle.z()));
         spark.shoot(face.getStepX(), face.getStepY() + 0.1F, face.getStepZ(), THROW_SPEED, THROW_INACCURACY);
         if (source.getLevel().addFreshEntity(spark)) {
             stack.shrink(1);

@@ -1,14 +1,18 @@
 package hellfirepvp.astralsorcery.test;
 
+import hellfirepvp.astralsorcery.common.block.foliage.BlockGlowFlower;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.TagsAS;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyVoidTrash;
+import hellfirepvp.astralsorcery.common.world.feature.SpreadAbovePlacement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -72,6 +76,35 @@ public class DropsAndTagsGameTests {
         helper.assertTrue(BlocksAS.STARMETAL_ORE.get().defaultBlockState().is(TagsAS.Blocks.ORES), "ores");
         helper.assertTrue(new ItemStack(ItemsAS.TOME.get()).is(ItemTags.LECTERN_BOOKS), "lectern books");
         helper.assertTrue(new ItemStack(ItemsAS.AQUAMARINE.get()).is(TagsAS.Items.FORGE_GEM_AQUAMARINE), "aquamarine");
+        helper.succeed();
+    }
+
+    /** They are found in caves, where there is no soil. */
+    @GameTest(template = PLATFORM)
+    public void testGlowFlowersGrowWithoutSoil(GameTestHelper helper) {
+        BlockGlowFlower flower = BlocksAS.GLOW_FLOWER.get();
+        BlockPos floor = new BlockPos(2, 2, 2);
+        for (Block ground : List.of(Blocks.STONE, Blocks.SNOW_BLOCK, Blocks.GRASS_BLOCK)) {
+            helper.setBlock(floor, ground);
+            helper.assertTrue(flower.defaultBlockState().canSurvive(helper.getLevel(), helper.absolutePos(floor.above())),
+                    "Should grow on " + ground);
+        }
+        helper.setBlock(floor, Blocks.AIR);
+        helper.assertFalse(flower.defaultBlockState().canSurvive(helper.getLevel(), helper.absolutePos(floor.above())),
+                "Should not float");
+        helper.assertTrue(flower.getSuspiciousEffect() == MobEffects.LUCK, "Stew should give luck");
+
+        RandomSource random = RandomSource.create(5);
+        SpreadAbovePlacement placement = new SpreadAbovePlacement(32);
+        int below = 0;
+        for (int i = 0; i < 1000; i++) {
+            int y = placement.getPositions(null, random, new BlockPos(0, 68, 0)).findFirst().orElseThrow().getY();
+            helper.assertTrue(y >= 0 && y < 100, "Height " + y);
+            below += y < 60 ? 1 : 0;
+        }
+        helper.assertTrue(below > 500 && below < 700, "Most should be in the caves, was " + below);
+        helper.assertTrue(placement.getPositions(null, random, new BlockPos(0, -40, 0)).findAny().isEmpty(),
+                "Nothing below the old bottom of the world");
         helper.succeed();
     }
 

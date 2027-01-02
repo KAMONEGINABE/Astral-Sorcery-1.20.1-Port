@@ -2,8 +2,14 @@
   "feature": "astralsorcery:glow_flower",
   "placement": [
     {
-      "type": "minecraft:rarity_filter",
-      "chance": 21
+      "type": "minecraft:count",
+      "count": {
+        "type": "minecraft:uniform",
+        "value": {
+          "min_inclusive": 0,
+          "max_inclusive": 6
+        }
+      }
     },
     {
       "type": "minecraft:in_square"
@@ -11,6 +17,10 @@
     {
       "type": "minecraft:heightmap",
       "heightmap": "MOTION_BLOCKING"
+    },
+    {
+      "type": "astralsorcery:spread_above",
+      "spread": 32
     },
     {
       "type": "minecraft:biome"
