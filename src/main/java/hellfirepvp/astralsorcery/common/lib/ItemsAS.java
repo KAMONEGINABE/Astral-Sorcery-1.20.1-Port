@@ -25,7 +25,9 @@ import hellfirepvp.astralsorcery.common.item.ItemTome;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.item.base.ItemBlockAS;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockAltar;
+import hellfirepvp.astralsorcery.common.item.block.ItemBlockCelestialCrystalCluster;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
+import hellfirepvp.astralsorcery.common.item.block.ItemBlockCrystalCluster;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockLens;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCelestialCrystal;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedRockCrystal;
@@ -317,10 +319,11 @@ public class ItemsAS {
             ITEMS.register("glow_flower", () -> new ItemBlockAS(BlocksAS.GLOW_FLOWER.get()));
 
     // Crystal clusters
-    public static final RegistryObject<BlockItem> CELESTIAL_CRYSTAL_CLUSTER_ITEM =
-            ITEMS.register("celestial_crystal_cluster", () -> new ItemBlockAS(BlocksAS.CELESTIAL_CRYSTAL_CLUSTER.get()));
-    public static final RegistryObject<BlockItem> GEM_CRYSTAL_CLUSTER_ITEM =
-            ITEMS.register("gem_crystal_cluster", () -> new ItemBlockAS(BlocksAS.GEM_CRYSTAL_CLUSTER.get()));
+    public static final RegistryObject<ItemBlockCrystalCluster> CELESTIAL_CRYSTAL_CLUSTER_ITEM =
+            ITEMS.register("celestial_crystal_cluster", () -> new ItemBlockCelestialCrystalCluster(BlocksAS.CELESTIAL_CRYSTAL_CLUSTER.get()));
+    public static final RegistryObject<ItemBlockCrystalCluster> GEM_CRYSTAL_CLUSTER_ITEM =
+            ITEMS.register("gem_crystal_cluster", () -> new ItemBlockCrystalCluster(BlocksAS.GEM_CRYSTAL_CLUSTER.get(),
+                    new Item.Properties()));
 
     // Craftable functional blocks
     public static final RegistryObject<BlockItem> REFRACTION_TABLE_ITEM =

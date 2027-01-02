@@ -62,8 +62,6 @@ public final class TransmutationHelper {
                 }
             }
         }
-        PacketChannel.sendToNearby(new PktPlayEffect(PktPlayEffect.EffectType.TRANSMUTATION_COMPLETE, pos),
-                level, pos, EFFECT_RANGE);
         return true;
     }
 

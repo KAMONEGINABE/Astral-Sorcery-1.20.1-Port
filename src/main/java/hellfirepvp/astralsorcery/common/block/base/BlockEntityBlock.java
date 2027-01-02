@@ -6,6 +6,7 @@ import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +46,17 @@ public abstract class BlockEntityBlock extends BlockAS implements EntityBlock {
                 && level.getBlockEntity(pos) instanceof CrystalAttributeTile tile) {
             tile.setAttributes(item.getAttributes(stack));
         }
+    }
+
+    @Nonnull
+    @Override
+    public ItemStack getCloneItemStack(@Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull BlockState state) {
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
+        if (stack.getItem() instanceof CrystalAttributeItem item
+                && level.getBlockEntity(pos) instanceof CrystalAttributeTile tile) {
+            item.setAttributes(stack, tile.getAttributes());
+        }
+        return stack;
     }
 
     /**

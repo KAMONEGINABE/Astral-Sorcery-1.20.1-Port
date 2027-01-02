@@ -4,7 +4,9 @@
 package hellfirepvp.astralsorcery.common.crafting.nojson.starlight;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.effect.StarlightCraftingEffects;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.ItemTags;
@@ -12,6 +14,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import java.util.Collections;
@@ -53,5 +57,11 @@ public class InfusedWoodRecipe extends LiquidStarlightRecipe {
                         new ItemStack(BlocksAS.INFUSED_WOOD.get()));
             }
         }
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void doClientEffectTick(@Nonnull ItemEntity trigger, @Nonnull BlockPos at) {
+        StarlightCraftingEffects.playInBlock(at, ColorsAS.DYE_BROWN);
     }
 }

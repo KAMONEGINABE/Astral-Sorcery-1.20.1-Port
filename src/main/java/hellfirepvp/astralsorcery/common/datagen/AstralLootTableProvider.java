@@ -230,15 +230,15 @@ public class AstralLootTableProvider extends LootTableProvider {
                     .withPool(LootPool.lootPool()
                             .setRolls(ConstantValue.exactly(1.0F))
                             .add(LootItem.lootTableItem(ItemsAS.PERK_GEM_DAY.get())
-                                    .when(gemStageCondition(block, BlockGemCrystalCluster.GrowthStageType.DAY_2))))
+                                    .when(gemStageCondition(block, BlockGemCrystalCluster.GrowthStageType.STAGE_2_DAY))))
                     .withPool(LootPool.lootPool()
                             .setRolls(ConstantValue.exactly(1.0F))
                             .add(LootItem.lootTableItem(ItemsAS.PERK_GEM_NIGHT.get())
-                                    .when(gemStageCondition(block, BlockGemCrystalCluster.GrowthStageType.NIGHT_2))))
+                                    .when(gemStageCondition(block, BlockGemCrystalCluster.GrowthStageType.STAGE_2_NIGHT))))
                     .withPool(LootPool.lootPool()
                             .setRolls(ConstantValue.exactly(1.0F))
                             .add(LootItem.lootTableItem(ItemsAS.PERK_GEM_SKY.get())
-                                    .when(gemStageCondition(block, BlockGemCrystalCluster.GrowthStageType.SKY_2))));
+                                    .when(gemStageCondition(block, BlockGemCrystalCluster.GrowthStageType.STAGE_2_SKY))));
         }
 
         private static LootItemBlockStatePropertyCondition.Builder stageCondition(Block block, int stage) {

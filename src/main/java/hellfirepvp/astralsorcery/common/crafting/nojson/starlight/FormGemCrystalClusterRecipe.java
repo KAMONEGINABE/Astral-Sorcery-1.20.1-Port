@@ -8,9 +8,11 @@
 package hellfirepvp.astralsorcery.common.crafting.nojson.starlight;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.effect.StarlightCraftingEffects;
 import hellfirepvp.astralsorcery.common.item.ItemIlluminationPowder;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +22,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import java.util.Arrays;
@@ -90,5 +94,12 @@ public class FormGemCrystalClusterRecipe extends LiquidStarlightRecipe {
         if (crystal == null) return;
 
         level.setBlock(at, BlocksAS.GEM_CRYSTAL_CLUSTER.get().defaultBlockState(), 3);
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void doClientEffectTick(@Nonnull ItemEntity trigger, @Nonnull BlockPos at) {
+        StarlightCraftingEffects.playDrawnIn(trigger.getBoundingBox().getCenter(),
+                ColorsAS.ILLUMINATION_POWDER_2, 0.25F, 0.2F);
     }
 }

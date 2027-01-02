@@ -67,6 +67,16 @@ public final class LiquidEffects {
         }
     }
 
+    /** Drops of the liquid fly off the finished item. */
+    public static void playInfusionFinish(@Nonnull BlockPos pos, @Nonnull Fluid fluid) {
+        Color color = RenderingFluidUtils.getParticleColor(new FluidStack(fluid, FluidType.BUCKET_VOLUME));
+        for (int i = 0; i < 30; i++) {
+            Vec3 motion = randomOffset(0.05);
+            EffectHelper.sparkle(Vec3.atBottomCenterOf(pos).add(0, 1, 0), color, 0.04F + RAND.nextFloat() * 0.1F, 40)
+                    .setMotion(motion.x, motion.y, motion.z);
+        }
+    }
+
     /** Sparkles in liquid starlight. */
     public static void playSurface(@Nonnull BlockPos pos, float height, @Nonnull RandomSource random) {
         for (int i = 0; i < 2; i++) {

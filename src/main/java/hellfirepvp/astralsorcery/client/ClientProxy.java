@@ -68,6 +68,7 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
 import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
+import hellfirepvp.astralsorcery.common.item.block.ItemBlockCrystalCluster;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
@@ -78,6 +79,7 @@ import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -90,6 +92,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
+import java.util.List;
 
 /**
  * This class is part of the Astral Sorcery Mod
@@ -276,6 +279,11 @@ public class ClientProxy extends CommonProxy {
                         return ItemResonator.getSelectedUpgrade(stack).ordinal()
                                 / (float) ItemResonator.ResonatorUpgrade.values().length;
                     });
+            for (ItemBlockCrystalCluster cluster : List.of(ItemsAS.CELESTIAL_CRYSTAL_CLUSTER_ITEM.get(),
+                    ItemsAS.GEM_CRYSTAL_CLUSTER_ITEM.get())) {
+                ItemProperties.register(cluster, new ResourceLocation("stage"),
+                        (stack, level, entity, seed) -> cluster.getStageProgress(stack));
+            }
         });
     }
 

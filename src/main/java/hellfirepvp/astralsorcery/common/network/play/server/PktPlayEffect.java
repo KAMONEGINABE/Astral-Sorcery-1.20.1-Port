@@ -3,9 +3,11 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.network.play.server;
 
+import hellfirepvp.astralsorcery.client.effect.CrystalEffects;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.client.effect.LiquidEffects;
 import hellfirepvp.astralsorcery.client.effect.RockCrystalEffects;
+import hellfirepvp.astralsorcery.common.block.tile.BlockGemCrystalCluster;
 import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import hellfirepvp.astralsorcery.common.util.data.Vector3;
@@ -119,10 +121,6 @@ public class PktPlayEffect {
                             0.6F, 1F, false);
                 }
             }
-            case TRANSMUTATION_COMPLETE -> {
-                EffectHelper.crystalGrowthCluster(center, new Color(160, 200, 255), 12, 0.5f);
-                EffectHelper.sparkleCloud(center, 0.4f, EffectHelper.randomStarlightColor(), 10, 0.12f, 30);
-            }
             case SHOOTING_STAR_IMPACT -> {
                 EffectHelper.flareStarlight(center);
                 EffectHelper.burstStarlight(center);
@@ -132,19 +130,12 @@ public class PktPlayEffect {
                 EffectHelper.crystalGrowthCluster(center, new Color(180, 220, 255), 8, 0.3f);
                 EffectHelper.sparkleCloud(center, 0.5f, EffectHelper.randomStarlightColor(), 8, 0.1f, 40);
             }
-            case WELL_CATALYST_BREAK ->
-                EffectHelper.sparkleCloud(center, 0.6f, new Color(100, 160, 240), 12, 0.1f, 25);
-            case INFUSION_COMPLETE -> {
-                EffectHelper.flareStarlight(center);
-                EffectHelper.burstStarlight(center);
-                EffectHelper.orbitalStarlight(center, 0.8f);
-            }
-            case PERK_ACTIVATE -> {
-                EffectHelper.flareStarlight(center);
-                EffectHelper.orbitalStarlight(center, 1.0f);
-            }
-            case CRYSTAL_FORM ->
-                EffectHelper.crystalGrowthCluster(center, new Color(200, 230, 255), 10, 0.4f);
+            case WELL_CATALYST_BREAK -> CrystalEffects.playBurst(center.add(0, 0.8, 0));
+            case CELESTIAL_CRYSTAL_BREAK -> CrystalEffects.playCelestialBreak(pkt.position);
+            case GEM_CRYSTAL_BREAK -> CrystalEffects.playGemBreak(pkt.position,
+                    BlockGemCrystalCluster.GrowthStageType.values()[pkt.auxData]);
+            case INFUSION_COMPLETE ->
+                LiquidEffects.playInfusionFinish(pkt.position, BuiltInRegistries.FLUID.byId(pkt.auxData));
             case TRANSMUTATION_TICK -> EffectHelper.sparkleFloating(randomPosIn(level, pkt.position),
                     Color.WHITE, 0.15F + level.random.nextFloat() * 0.1F, 30);
             case LIGHTNING -> {
@@ -206,9 +197,6 @@ public class PktPlayEffect {
         /** Altar crafting complete â€” burst of starlight particles upward. */
         ALTAR_CRAFT_COMPLETE,
 
-        /** Block transmutation â€” sparkle at block position. */
-        TRANSMUTATION_COMPLETE,
-
         /** Shooting star impact â€” explosion of starlight particles. */
         SHOOTING_STAR_IMPACT,
 
@@ -218,14 +206,14 @@ public class PktPlayEffect {
         /** The catalyst of a lightwell breaks. */
         WELL_CATALYST_BREAK,
 
-        /** Infusion complete â€” liquid drain with item glow. */
+        /** A cluster of celestial crystals breaks. */
+        CELESTIAL_CRYSTAL_BREAK,
+
+        /** A cluster of gem crystals breaks, the data is its stage. */
+        GEM_CRYSTAL_BREAK,
+
+        /** An infuser is done, the data is the id of the fluid. */
         INFUSION_COMPLETE,
-
-        /** Perk activation â€” aura flash around player position. */
-        PERK_ACTIVATE,
-
-        /** Crystal formation â€” slow crystallization particles. */
-        CRYSTAL_FORM,
 
         /** Starlight reaches a block that it transmutes. */
         TRANSMUTATION_TICK,

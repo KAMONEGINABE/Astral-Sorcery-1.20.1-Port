@@ -57,6 +57,10 @@ public class ColorsAS {
     public static final Color ILLUMINATION_POWDER_2 = new Color(0xFEFF9E);
     public static final Color ILLUMINATION_POWDER_3 = new Color(16770361);
     public static final Color CELESTIAL_CRYSTAL = new Color(0x0088FF);
+    public static final Color DYE_BROWN = new Color(12022025);
+    public static final Color GEM_SKY = new Color(2449845);
+    public static final Color GEM_DAY = new Color(14699522);
+    public static final Color GEM_NIGHT = new Color(0x808080);
     public static final Color EFFECT_CRAFT_FLARE = new Color(0x5066EC);
 
     /** The crystals of the refraction table, one side after the other. */

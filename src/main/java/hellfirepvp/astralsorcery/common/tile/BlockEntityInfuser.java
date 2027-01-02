@@ -16,6 +16,7 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import hellfirepvp.astralsorcery.common.util.tile.TileInventory;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
@@ -131,7 +132,7 @@ public class BlockEntityInfuser extends BlockEntityTick {
         markForUpdate();
         level.playSound(null, worldPosition, SoundsAS.INFUSER_CRAFT_FINISH.get(), SoundSource.BLOCKS, 1F, 1F);
         PacketChannel.sendToAllTracking(new PktPlayEffect(PktPlayEffect.EffectType.INFUSION_COMPLETE,
-                worldPosition), level, worldPosition);
+                worldPosition, BuiltInRegistries.FLUID.getId(craft.getRecipe().getLiquidInput())), level, worldPosition);
         EntityFlare.spawnAmbientFlare(level, worldPosition, 3, 3);
     }
 
