@@ -365,8 +365,22 @@ public final class RenderTypesAS {
         return FACING_SPRITE.apply(texture);
     }
 
-    private static final Function<ResourceLocation, RenderType> FACING_SPRITE = Util.memoize(texture -> createType(
-            "facing_sprite",
+    /** Sprite from its own texture that covers what is behind it. */
+    @Nonnull
+    public static RenderType facingSpriteTranslucent(@Nonnull ResourceLocation texture) {
+        return FACING_SPRITE_TRANSLUCENT.apply(texture);
+    }
+
+    private static final Function<ResourceLocation, RenderType> FACING_SPRITE = Util.memoize(
+            texture -> createFacingSprite("facing_sprite", texture, ADDITIVE_TRANSPARENCY));
+    private static final Function<ResourceLocation, RenderType> FACING_SPRITE_TRANSLUCENT = Util.memoize(
+            texture -> createFacingSprite("facing_sprite_translucent", texture, NORMAL_TRANSPARENCY));
+
+    @Nonnull
+    private static RenderType createFacingSprite(@Nonnull String name, @Nonnull ResourceLocation texture,
+                                                 @Nonnull RenderStateShard.TransparencyStateShard transparency) {
+        return createType(
+            name,
             DefaultVertexFormat.POSITION_COLOR_TEX,
             VertexFormat.Mode.QUADS,
             256,
@@ -374,11 +388,12 @@ public final class RenderTypesAS {
             RenderType.CompositeState.builder()
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(transparency)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
-                    .createCompositeState(false)));
+                    .createCompositeState(false));
+    }
 
     /** Glowing item that one can see through. */
     public static final RenderType SPECTRAL_ITEM = createType(
