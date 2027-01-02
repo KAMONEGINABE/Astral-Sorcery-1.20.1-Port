@@ -6,6 +6,7 @@ import hellfirepvp.astralsorcery.common.entity.EntityFlare;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
+import hellfirepvp.astralsorcery.common.util.MiscUtils;
 import hellfirepvp.astralsorcery.common.util.block.BlockPredicate;
 import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import net.minecraft.core.BlockPos;
@@ -202,7 +203,7 @@ public class BlockEntityIlluminator extends BlockEntityTick {
         @Override
         public boolean test(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state) {
             return state.isAir() &&
-                    !level.canSeeSky(pos) &&
+                    !MiscUtils.canSeeSky(level, pos) &&
                     level.getRawBrightness(pos, 0) < 8 &&
                     level.getBrightness(LightLayer.SKY, pos) < 4;
         }
