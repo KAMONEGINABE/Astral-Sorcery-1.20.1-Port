@@ -429,12 +429,7 @@ public final class ResearchManager {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
         if (progress == null) return;
         resetPerks(player);
-        progress.setTierReached(ProgressionTier.DISCOVERY);
-        progress.setAttunedConstellation(null);
-        progress.setOnceAttuned(false);
-        progress.clearDiscoveredConstellations();
-        progress.getPerkData().clear();
-        progress.setUnlockedResearch(java.util.Collections.emptyList());
+        progress.copyFrom(new PlayerProgress());
         progress.forceGainResearch(ResearchProgression.DISCOVERY);
         sync(player);
     }

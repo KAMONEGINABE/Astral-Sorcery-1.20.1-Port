@@ -3,8 +3,6 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.test;
 
-import hellfirepvp.astralsorcery.common.perk.node.root.RootVicio;
-import hellfirepvp.astralsorcery.common.perk.node.focus.FocusPerk;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import hellfirepvp.astralsorcery.common.data.research.PerkAllocationType;
@@ -13,6 +11,7 @@ import hellfirepvp.astralsorcery.common.data.research.PlayerPerkData;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
+import hellfirepvp.astralsorcery.common.data.research.ResearchProgression;
 import hellfirepvp.astralsorcery.common.item.gem.GemAttributeHelper;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
@@ -23,10 +22,12 @@ import hellfirepvp.astralsorcery.common.perk.PerkEffectHelper;
 import hellfirepvp.astralsorcery.common.perk.PerkTree;
 import hellfirepvp.astralsorcery.common.perk.data.PerkTypeHandler;
 import hellfirepvp.astralsorcery.common.perk.node.RootPerk;
+import hellfirepvp.astralsorcery.common.perk.node.focus.FocusPerk;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyCheatDeath;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyEntityReach;
 import hellfirepvp.astralsorcery.common.perk.node.key.KeyStepAssist;
 import hellfirepvp.astralsorcery.common.perk.node.root.RootAevitas;
+import hellfirepvp.astralsorcery.common.perk.node.root.RootVicio;
 import hellfirepvp.astralsorcery.common.perk.node.socket.GemSocketMajorPerk;
 import hellfirepvp.astralsorcery.common.perk.tree.PerkTreePoint;
 import hellfirepvp.astralsorcery.common.perk.type.PerkAttributeType;
@@ -228,6 +229,20 @@ public class PerkGameTests {
                 helper.assertTrue(AlignmentChargeHandler.INSTANCE.getCurrentCharge(player, SERVER) >= max - 16, "Cost");
             });
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public void testResettingProgressLeavesNothing(GameTestHelper helper) {
+        CrystalGameTests.withPlayer(helper, ItemStack.EMPTY, player -> {
+            ResearchManager.forceMaximizeAll(player);
+            ResearchManager.togglePerkAbilities(player);
+            ResearchManager.wipeProgress(player);
+            CompoundTag left = ResearchHelper.getProgress(player, SERVER).writeToNBT();
+            PlayerProgress fresh = new PlayerProgress();
+            fresh.forceGainResearch(ResearchProgression.DISCOVERY);
+            helper.assertTrue(left.equals(fresh.writeToNBT()), "Left: " + left);
+        });
         helper.succeed();
     }
 
