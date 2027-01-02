@@ -211,6 +211,15 @@ public final class ResearchManager {
         return true;
     }
 
+    /** Saves the papers that the player keeps in their tome. */
+    public static void updateConstellationPapers(@Nonnull ServerPlayer player,
+                                                 @Nonnull List<ResourceLocation> constellations) {
+        PlayerProgress progress = PlayerProgressManager.getProgress(player);
+        if (progress == null) return;
+        progress.setStoredConstellationPapers(constellations);
+        sync(player);
+    }
+
     public static boolean setPerkData(ServerPlayer player, @Nonnull AbstractPerk perk, CompoundTag previousData, CompoundTag newData) {
         PlayerProgress progress = ResearchHelper.getProgress(player, LogicalSide.SERVER);
         if (!progress.isValid()) {
