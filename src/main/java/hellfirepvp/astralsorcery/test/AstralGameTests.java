@@ -26,6 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.player.Player;
@@ -44,6 +45,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.gametest.GameTestHolder;
 
@@ -381,7 +383,9 @@ public class AstralGameTests {
     public void testRitualKeepsRunningOnScarceStarlight(GameTestHelper helper) {
         // High above the platform, which may be underground, because the ritual needs open sky
         BlockPos center = CENTER.above(300);
-        // The world up there keeps what earlier test runs placed
+        // The world up there keeps what earlier test runs placed, and too many pigs would crush each other
+        helper.getLevel().getEntitiesOfClass(Entity.class, new AABB(helper.absolutePos(center)).inflate(8))
+                .forEach(Entity::discard);
         helper.setBlock(center, Blocks.AIR);
         helper.setBlock(center, BlocksAS.RITUAL_PEDESTAL.get());
         StructuresAS.getRitualPedestal().placeInWorld(helper.getLevel(), helper.absolutePos(center));
