@@ -4,6 +4,8 @@ import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.client.structure.AreaOfInfluencePreview;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.data.config.ClientConfig;
+import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.CapabilitiesAS;
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
@@ -13,6 +15,7 @@ import hellfirepvp.astralsorcery.common.tile.base.TileAreaOfInfluence;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import hellfirepvp.astralsorcery.common.util.world.SkyCollectionHelper;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CollectionTag;
@@ -37,6 +40,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -128,16 +132,31 @@ public class ItemResonator extends ItemAS {
         return (idx >= 0 && idx < values.length) ? values[idx] : ResonatorUpgrade.STARLIGHT;
     }
 
+    /** The mode that the resonator works in for the player, who may not have come far enough to use the selected one. */
+    @Nonnull
+    public static ResonatorUpgrade getActiveUpgrade(@Nonnull Player player, @Nonnull ItemStack stack) {
+        ResonatorUpgrade selected = getSelectedUpgrade(stack);
+        return canSwitchTo(player, stack, selected) ? selected : ResonatorUpgrade.STARLIGHT;
+    }
+
+    private static boolean canSwitchTo(@Nonnull Player player, @Nonnull ItemStack stack,
+                                       @Nonnull ResonatorUpgrade upgrade) {
+        if (upgrade == ResonatorUpgrade.STARLIGHT) return true;
+        LogicalSide side = player.level().isClientSide() ? LogicalSide.CLIENT : LogicalSide.SERVER;
+        return hasUpgrade(stack, upgrade) && ResearchHelper.getProgress(player, side).getTierReached()
+                .isThisLaterOrEqual(upgrade.requiredTier);
+    }
+
     /**
-     * Cycles to the next unlocked upgrade. Wraps around. Called on shift-right-click.
+     * Cycles to the next upgrade that the player can use. Wraps around. Called on shift-right-click.
      * Returns true if the mode changed.
      */
-    public static boolean cycleUpgrade(@Nonnull ItemStack stack) {
-        ResonatorUpgrade current = getSelectedUpgrade(stack);
+    public static boolean cycleUpgrade(@Nonnull Player player, @Nonnull ItemStack stack) {
+        ResonatorUpgrade current = getActiveUpgrade(player, stack);
         ResonatorUpgrade[] values = ResonatorUpgrade.values();
-        for (int i = 1; i <= values.length; i++) {
+        for (int i = 1; i < values.length; i++) {
             ResonatorUpgrade next = values[(current.ordinal() + i) % values.length];
-            if (hasUpgrade(stack, next)) {
+            if (canSwitchTo(player, stack, next)) {
                 getOrCreateUpgradeData(stack).putInt(TAG_SELECTED, next.ordinal());
                 return true;
             }
@@ -154,10 +173,16 @@ public class ItemResonator extends ItemAS {
     public InteractionResultHolder<ItemStack> use(@Nonnull Level level, @Nonnull Player player,
                                                   @Nonnull InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isShiftKeyDown() && !level.isClientSide()) {
-            cycleUpgrade(stack);
+        if (!level.isClientSide() && player.isShiftKeyDown() && cycleUpgrade(player, stack)) {
+            return InteractionResultHolder.success(stack);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return InteractionResultHolder.pass(stack);
+    }
+
+    @Nonnull
+    @Override
+    public String getDescriptionId(@Nonnull ItemStack stack) {
+        return "item.astralsorcery.resonator." + getSelectedUpgrade(stack).appendix;
     }
 
     /** Shows or hides the area that a block has an effect on. */
@@ -165,7 +190,8 @@ public class ItemResonator extends ItemAS {
     @Override
     public InteractionResult onItemUseFirst(@Nonnull ItemStack stack, @Nonnull UseOnContext context) {
         Level level = context.getLevel();
-        if (getSelectedUpgrade(stack) != ResonatorUpgrade.AREA_SIZE
+        Player player = context.getPlayer();
+        if (player == null || getActiveUpgrade(player, stack) != ResonatorUpgrade.AREA_SIZE
                 || !(level.getBlockEntity(context.getClickedPos()) instanceof TileAreaOfInfluence)) {
             return InteractionResult.PASS;
         }
@@ -183,7 +209,8 @@ public class ItemResonator extends ItemAS {
     @OnlyIn(Dist.CLIENT)
     public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip,
                                 @Nonnull TooltipFlag flag) {
-        ResonatorUpgrade selected = getSelectedUpgrade(stack);
+        Player player = Minecraft.getInstance().player;
+        ResonatorUpgrade selected = player == null ? getSelectedUpgrade(stack) : getActiveUpgrade(player, stack);
         for (ResonatorUpgrade upgrade : ResonatorUpgrade.values()) {
             if (hasUpgrade(stack, upgrade)) {
                 tooltip.add(Component.translatable("item.astralsorcery.resonator.upgrade." + upgrade.appendix)
@@ -197,7 +224,7 @@ public class ItemResonator extends ItemAS {
     public void inventoryTick(@Nonnull ItemStack stack, @Nonnull Level level,
                               @Nonnull Entity entity, int slot, boolean selected) {
         if (!(entity instanceof Player player) || !selected && player.getOffhandItem() != stack) return;
-        switch (getSelectedUpgrade(stack)) {
+        switch (getActiveUpgrade(player, stack)) {
             case STARLIGHT -> {
                 if (level.isClientSide()) {
                     showStarlight(level, player);
@@ -227,10 +254,10 @@ public class ItemResonator extends ItemAS {
                 strength *= strength;
                 if (noise < 0.4F || RAND.nextFloat() > strength || RAND.nextFloat() > strength) continue;
                 EffectHelper.sparkle(onSurface(pos), ColorsAS.RESONATOR_STARFIELD, 4F, 40)
-                        .setAlpha(Math.min(1F, night * strength));
+                        .setAlphaFadeInOut(night * strength);
                 if (noise >= 0.8F && RAND.nextInt(3) == 0) {
                     EffectHelper.sparkle(onSurface(pos), Color.WHITE, 0.3F, 40)
-                            .setGravity(-0.001F).setAlpha(night);
+                            .setGravity(-0.001F).setAlphaFadeInOut(night);
                 }
             }
         }
@@ -262,16 +289,18 @@ public class ItemResonator extends ItemAS {
 
     public enum ResonatorUpgrade {
         /** Base mode: shows starlight source locations and intensity. */
-        STARLIGHT("starlight"),
+        STARLIGHT("starlight", ProgressionTier.DISCOVERY),
         /** Ichosic upgrade: visualizes liquid starlight field effects. */
-        FLUID_FIELDS("liquid"),
+        FLUID_FIELDS("liquid", ProgressionTier.TRAIT_CRAFT),
         /** Domic upgrade: previews area-of-influence for multiblock machines. */
-        AREA_SIZE("structure");
+        AREA_SIZE("structure", ProgressionTier.ATTUNEMENT);
 
         public final String appendix;
+        private final ProgressionTier requiredTier;
 
-        ResonatorUpgrade(String appendix) {
+        ResonatorUpgrade(String appendix, ProgressionTier requiredTier) {
             this.appendix = appendix;
+            this.requiredTier = requiredTier;
         }
     }
 }

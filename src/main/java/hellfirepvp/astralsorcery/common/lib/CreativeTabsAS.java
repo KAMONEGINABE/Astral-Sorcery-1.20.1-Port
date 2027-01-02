@@ -8,6 +8,7 @@ import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.crystal.CrystalProperty;
 import hellfirepvp.astralsorcery.common.crystal.CrystalPropertyRegistry;
 import hellfirepvp.astralsorcery.common.item.ItemConstellationPaper;
+import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemAttunedCrystalBase;
 import net.minecraft.core.registries.Registries;
@@ -68,6 +69,10 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.HAND_TELESCOPE.get());
         output.accept(ItemsAS.CHISEL.get());
         output.accept(ItemsAS.RESONATOR.get());
+        ItemStack upgradedResonator = new ItemStack(ItemsAS.RESONATOR.get());
+        ItemResonator.applyUpgrade(upgradedResonator, ItemResonator.ResonatorUpgrade.FLUID_FIELDS);
+        ItemResonator.applyUpgrade(upgradedResonator, ItemResonator.ResonatorUpgrade.AREA_SIZE);
+        output.accept(upgradedResonator);
         output.accept(ItemsAS.TOME.get());
         output.accept(ItemsAS.PARCHMENT.get());
         output.accept(ItemsAS.ENCHANTMENT_AMULET.get());

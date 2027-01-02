@@ -7,6 +7,7 @@ import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
 import hellfirepvp.astralsorcery.common.crafting.recipe.BlockTransmutation;
 import hellfirepvp.astralsorcery.common.crafting.recipe.SimpleAltarRecipe;
+import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
@@ -29,10 +30,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -215,6 +218,30 @@ public class OriginalRecipeGameTests {
         ItemResonator.applyUpgrade(old, ItemResonator.ResonatorUpgrade.AREA_SIZE);
         helper.assertTrue(ItemResonator.hasUpgrade(old, ItemResonator.ResonatorUpgrade.FLUID_FIELDS)
                 && ItemResonator.hasUpgrade(old, ItemResonator.ResonatorUpgrade.AREA_SIZE), "Both upgrades");
+        helper.succeed();
+    }
+
+    /** A player who has not come far enough can only look for starlight. */
+    @GameTest(template = PLATFORM)
+    public void testResonatorNeedsProgress(GameTestHelper helper) {
+        ItemStack resonator = new ItemStack(ItemsAS.RESONATOR.get());
+        ItemResonator.applyUpgrade(resonator, ItemResonator.ResonatorUpgrade.FLUID_FIELDS);
+        ItemResonator.applyUpgrade(resonator, ItemResonator.ResonatorUpgrade.AREA_SIZE);
+        Player player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "resonator"));
+        PlayerProgress progress = PlayerProgressHelper.getProgressOrThrow(player);
+        helper.assertTrue(ItemResonator.getActiveUpgrade(player, resonator) == ItemResonator.ResonatorUpgrade.STARLIGHT
+                && !ItemResonator.cycleUpgrade(player, resonator), "Nothing to switch to yet");
+        progress.setTierReached(ProgressionTier.ATTUNEMENT);
+        helper.assertTrue(ItemResonator.getActiveUpgrade(player, resonator) == ItemResonator.ResonatorUpgrade.AREA_SIZE,
+                "Areas can be shown from attunement on");
+        helper.assertTrue(ItemResonator.cycleUpgrade(player, resonator) && ItemResonator.cycleUpgrade(player, resonator)
+                && ItemResonator.getActiveUpgrade(player, resonator) == ItemResonator.ResonatorUpgrade.AREA_SIZE,
+                "Liquids have to be skipped");
+        progress.setTierReached(ProgressionTier.TRAIT_CRAFT);
+        ItemResonator.cycleUpgrade(player, resonator);
+        ItemResonator.cycleUpgrade(player, resonator);
+        helper.assertTrue(ItemResonator.getActiveUpgrade(player, resonator) == ItemResonator.ResonatorUpgrade.FLUID_FIELDS,
+                "Liquids can be shown later");
         helper.succeed();
     }
 
