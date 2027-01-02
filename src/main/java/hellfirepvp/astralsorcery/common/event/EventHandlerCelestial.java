@@ -35,7 +35,7 @@ import javax.annotation.Nonnull;
 public class EventHandlerCelestial {
 
     /** Probability per tick per player of a shooting star spawn during clear nights. */
-    private static final double SHOOTING_STAR_CHANCE = 0.0003; // ~1 per 55 minutes per player
+    private static final double SHOOTING_STAR_CHANCE = 0.0003; // about one in 3 minutes per player
 
     /** Minimum altitude above player for star spawn. */
     private static final int SPAWN_HEIGHT_OFFSET = 80;
@@ -111,27 +111,13 @@ public class EventHandlerCelestial {
                 EntityTypesAS.SHOOTING_STAR.get(), level);
         star.setPos(spawnX, spawnY, spawnZ);
 
-        // Random scale and color
-        star.setStarScale(0.6f + random.nextFloat() * 0.8f);
-        star.setStarColor(getRandomStarColor(random));
-
         // Trajectory: mostly downward with slight horizontal drift
         double velX = (random.nextDouble() - 0.5) * 0.4;
         double velZ = (random.nextDouble() - 0.5) * 0.4;
-        star.initTrajectory(velX, velZ);
+        star.setDeltaMovement(velX, -0.8, velZ);
 
         level.addFreshEntity(star);
         AstralSorcery.log.debug("Spawned shooting star near player {} at ({}, {}, {})",
                 player.getName().getString(), (int) spawnX, (int) spawnY, (int) spawnZ);
-    }
-
-    private int getRandomStarColor(@Nonnull RandomSource random) {
-        return switch (random.nextInt(5)) {
-            case 0 -> 0xCCDDFF; // Blue-white (starlight)
-            case 1 -> 0xFFEECC; // Warm white (solar)
-            case 2 -> 0xAADDFF; // Light blue (aquamarine)
-            case 3 -> 0xFFCCDD; // Pink (celestial)
-            default -> 0xFFFFDD; // Pale yellow (standard)
-        };
     }
 }

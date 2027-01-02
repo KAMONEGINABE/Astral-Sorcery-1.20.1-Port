@@ -29,7 +29,6 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntityGrapplingHook;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityItemHighlighted;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityLiquidSpark;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityObservatoryHelper;
-import hellfirepvp.astralsorcery.client.render.entity.RenderEntityShootingStar;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntitySpectralTool;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
@@ -202,7 +201,7 @@ public class ClientProxy extends CommonProxy {
         event.registerEntityRenderer(EntityTypesAS.CELESTIAL_CRYSTAL.get(), RenderEntityCelestialCrystal::new);
         event.registerEntityRenderer(EntityTypesAS.OBSERVATORY_HELPER.get(), RenderEntityObservatoryHelper::new);
         event.registerEntityRenderer(EntityTypesAS.STARLING.get(), RenderEntityStarling::new);
-        event.registerEntityRenderer(EntityTypesAS.SHOOTING_STAR.get(), RenderEntityShootingStar::new);
+        event.registerEntityRenderer(EntityTypesAS.SHOOTING_STAR.get(), NoopRenderer::new);
         event.registerEntityRenderer(EntityTypesAS.FLARE.get(), RenderEntityFlare::new);
         event.registerEntityRenderer(EntityTypesAS.ILLUMINATION_SPARK.get(), NoopRenderer::new);
         event.registerEntityRenderer(EntityTypesAS.NOCTURNAL_SPARK.get(), NoopRenderer::new);

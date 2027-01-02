@@ -4,8 +4,10 @@ import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.entity.EntityCrystal;
 import hellfirepvp.astralsorcery.common.entity.EntityGrapplingHook;
 import hellfirepvp.astralsorcery.common.entity.EntityItemHighlighted;
+import hellfirepvp.astralsorcery.common.entity.EntityShootingStar;
 import hellfirepvp.astralsorcery.common.item.ItemConstellationPaper;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
+import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -102,6 +104,17 @@ public class ThrownAndDroppedGameTests {
                     && color.equals(item.getHighlightColor()), "Expected a shining paper, was " + items);
             items.forEach(Entity::discard);
             helper.succeed();
+        });
+    }
+
+    @GameTest(template = PLATFORM)
+    public void testShootingStarLeavesItems(GameTestHelper helper) {
+        items(helper).forEach(Entity::discard);
+        EntityShootingStar star = helper.spawn(EntityTypesAS.SHOOTING_STAR.get(), CENTER.above(5));
+        helper.succeedWhen(() -> {
+            List<ItemEntity> items = items(helper);
+            helper.assertTrue(star.isRemoved() && !items.isEmpty(), "Star should leave items on the ground");
+            items.forEach(Entity::discard);
         });
     }
 
