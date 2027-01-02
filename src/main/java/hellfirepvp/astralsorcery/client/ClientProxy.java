@@ -7,22 +7,22 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client;
 
-import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
 import hellfirepvp.astralsorcery.client.constellation.ConstellationRenderInfos;
 import hellfirepvp.astralsorcery.client.effect.TimeStopEffects;
-import hellfirepvp.astralsorcery.client.gateway.GatewayUIHandler;
 import hellfirepvp.astralsorcery.client.event.ClientRenderEventHandler;
 import hellfirepvp.astralsorcery.client.event.EventHandlerClientMantleTick;
 import hellfirepvp.astralsorcery.client.event.ItemHeldEffectRenderer;
 import hellfirepvp.astralsorcery.client.event.effect.LightbeamRenderHelper;
+import hellfirepvp.astralsorcery.client.gateway.GatewayUIHandler;
 import hellfirepvp.astralsorcery.client.input.KeyBindingsAS;
+import hellfirepvp.astralsorcery.client.lib.ShadersAS;
 import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelAttunementAltar;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLens;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelLensColored;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelObservatory;
-import hellfirepvp.astralsorcery.client.model.builtin.ModelTelescope;
 import hellfirepvp.astralsorcery.client.model.builtin.ModelRefractionTable;
+import hellfirepvp.astralsorcery.client.model.builtin.ModelTelescope;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityCelestialCrystal;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityFlare;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityGrapplingHook;
@@ -74,6 +74,7 @@ import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.MenuTypesAS;
+import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.model.PlayerModel;
@@ -126,6 +127,8 @@ public class ClientProxy extends CommonProxy {
 
         // Player layer registration
         modBus.addListener(this::onAddLayers);
+
+        modBus.addListener(ShadersAS::register);
 
         // Keybind registration
         modBus.addListener(KeyBindingsAS::register);

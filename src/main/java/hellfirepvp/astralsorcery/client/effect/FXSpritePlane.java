@@ -53,7 +53,7 @@ public class FXSpritePlane extends EntityVisualFX {
     @Nonnull
     @Override
     public RenderType getRenderType() {
-        return RenderTypesAS.facingSprite(texture);
+        return RenderTypesAS.facingSpriteTranslucent(texture);
     }
 
     @Override
