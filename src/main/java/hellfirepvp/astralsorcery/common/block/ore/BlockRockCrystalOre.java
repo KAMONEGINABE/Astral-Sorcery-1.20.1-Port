@@ -24,10 +24,9 @@ public class BlockRockCrystalOre extends BlockAS {
     public BlockRockCrystalOre() {
         super(Properties.of()
                 .mapColor(MapColor.STONE)
-                .strength(4.0F, 10.0F)
+                .strength(1.5F, 6.0F)
                 .sound(SoundType.STONE)
-                .requiresCorrectToolForDrops()
-                .lightLevel(state -> 4));
+                .requiresCorrectToolForDrops());
     }
 
     @Override

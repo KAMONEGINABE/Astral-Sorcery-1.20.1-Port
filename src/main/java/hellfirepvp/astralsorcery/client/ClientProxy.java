@@ -29,7 +29,6 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntityGrapplingHook;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityItemHighlighted;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityLiquidSpark;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityObservatoryHelper;
-import hellfirepvp.astralsorcery.client.render.entity.RenderEntityShootingStar;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntitySpectralTool;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
@@ -68,7 +67,9 @@ import hellfirepvp.astralsorcery.common.CommonProxy;
 import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
 import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
+import hellfirepvp.astralsorcery.common.item.ItemInfusedGlass;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
+import hellfirepvp.astralsorcery.common.item.block.ItemBlockCrystalCluster;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
@@ -79,6 +80,7 @@ import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -91,6 +93,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
+import java.util.List;
 
 /**
  * This class is part of the Astral Sorcery Mod
@@ -202,7 +205,7 @@ public class ClientProxy extends CommonProxy {
         event.registerEntityRenderer(EntityTypesAS.CELESTIAL_CRYSTAL.get(), RenderEntityCelestialCrystal::new);
         event.registerEntityRenderer(EntityTypesAS.OBSERVATORY_HELPER.get(), RenderEntityObservatoryHelper::new);
         event.registerEntityRenderer(EntityTypesAS.STARLING.get(), RenderEntityStarling::new);
-        event.registerEntityRenderer(EntityTypesAS.SHOOTING_STAR.get(), RenderEntityShootingStar::new);
+        event.registerEntityRenderer(EntityTypesAS.SHOOTING_STAR.get(), NoopRenderer::new);
         event.registerEntityRenderer(EntityTypesAS.FLARE.get(), RenderEntityFlare::new);
         event.registerEntityRenderer(EntityTypesAS.ILLUMINATION_SPARK.get(), NoopRenderer::new);
         event.registerEntityRenderer(EntityTypesAS.NOCTURNAL_SPARK.get(), NoopRenderer::new);
@@ -277,6 +280,13 @@ public class ClientProxy extends CommonProxy {
                         return ItemResonator.getSelectedUpgrade(stack).ordinal()
                                 / (float) ItemResonator.ResonatorUpgrade.values().length;
                     });
+            ItemProperties.register(ItemsAS.INFUSED_GLASS.get(), new ResourceLocation("engraved"),
+                    (stack, level, entity, seed) -> ItemInfusedGlass.getEngraving(stack) != null ? 1F : 0F);
+            for (ItemBlockCrystalCluster cluster : List.of(ItemsAS.CELESTIAL_CRYSTAL_CLUSTER_ITEM.get(),
+                    ItemsAS.GEM_CRYSTAL_CLUSTER_ITEM.get())) {
+                ItemProperties.register(cluster, new ResourceLocation("stage"),
+                        (stack, level, entity, seed) -> cluster.getStageProgress(stack));
+            }
         });
     }
 

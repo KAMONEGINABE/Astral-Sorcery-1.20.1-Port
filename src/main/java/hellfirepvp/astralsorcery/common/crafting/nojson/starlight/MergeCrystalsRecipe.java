@@ -4,6 +4,7 @@
 package hellfirepvp.astralsorcery.common.crafting.nojson.starlight;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.client.effect.StarlightCraftingEffects;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeGenItem;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
@@ -17,8 +18,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -114,5 +118,12 @@ public class MergeCrystalsRecipe extends LiquidStarlightRecipe {
 
         resultCrystal.setAttributes(resultStack, resultBuilder.build());
         ItemUtils.dropItemNaturally(level, trigger.getX(), trigger.getY(), trigger.getZ(), resultStack);
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void doClientEffectTick(@Nonnull ItemEntity trigger, @Nonnull BlockPos at) {
+        StarlightCraftingEffects.playRising(trigger.getBoundingBox().getCenter(), Color.WHITE, 0.1F, 35);
+        StarlightCraftingEffects.playDrawnIn(trigger.getBoundingBox().getCenter(), Color.WHITE, 0.15F, 0.1F);
     }
 }

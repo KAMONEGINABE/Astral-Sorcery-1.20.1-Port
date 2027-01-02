@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.CrystalEffects;
 import hellfirepvp.astralsorcery.common.auxiliary.link.LinkableTileEntity;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationTile;
@@ -99,6 +100,8 @@ public class BlockEntityCollectorCrystal extends BlockEntityTick
         if (!isClientSide()) {
             doesSeeSky();
             hasMultiblock();
+        } else {
+            CrystalEffects.playCollector(this);
         }
     }
 

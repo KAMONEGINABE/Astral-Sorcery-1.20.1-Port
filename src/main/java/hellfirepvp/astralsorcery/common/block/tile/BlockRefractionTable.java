@@ -52,10 +52,9 @@ public class BlockRefractionTable extends BlockEntityBlock implements LargeBlock
     public BlockRefractionTable() {
         super(Properties.of()
                 .mapColor(MapColor.WOOD)
-                .strength(2.0F, 6.0F)
+                .strength(2.5F, 7.0F)
                 .sound(SoundType.WOOD)
-                .noOcclusion()
-                .requiresCorrectToolForDrops());
+                .noOcclusion());
     }
 
     @Nonnull

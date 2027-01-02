@@ -200,8 +200,8 @@ public class CreativeTabsAS {
         output.accept(ItemsAS.SPECTRAL_RELAY_ITEM.get());
 
         // === Crystal Clusters ===
-        output.accept(ItemsAS.CELESTIAL_CRYSTAL_CLUSTER_ITEM.get());
-        output.accept(ItemsAS.GEM_CRYSTAL_CLUSTER_ITEM.get());
+        ItemsAS.CELESTIAL_CRYSTAL_CLUSTER_ITEM.get().createStages().forEach(output::accept);
+        ItemsAS.GEM_CRYSTAL_CLUSTER_ITEM.get().createStages().forEach(output::accept);
 
         // === Building Blocks: Marble ===
         output.accept(ItemsAS.MARBLE_RAW_ITEM.get());

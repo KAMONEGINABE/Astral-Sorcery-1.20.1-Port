@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "astralsorcery:aquamarine_sand_ore"
+    "astralsorcery:altar",
+    "astralsorcery:attunement_altar",
+    "astralsorcery:well",
+    "astralsorcery:infuser",
+    "astralsorcery:ritual_pedestal"
   ]
 }

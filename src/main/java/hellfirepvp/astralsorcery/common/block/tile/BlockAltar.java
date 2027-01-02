@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 
@@ -51,12 +52,23 @@ public class BlockAltar extends BlockEntityBlock {
 
     public static final EnumProperty<AltarType> ALTAR_TYPE = EnumProperty.create("altar_type", AltarType.class);
 
-    private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 14, 16);
+    private static final VoxelShape SHAPE_DISCOVERY = Shapes.or(
+            Block.box(2, 0, 2, 14, 2, 14),
+            Block.box(4, 2, 4, 12, 9.5, 12),
+            Block.box(0, 9.5, 0, 16, 15.5, 16));
+    private static final VoxelShape SHAPE_ATTUNEMENT = Shapes.or(
+            Block.box(0, 0, 0, 16, 2, 16),
+            Block.box(4, 2, 4, 12, 10, 12),
+            Block.box(0, 10, 0, 16, 16, 16));
+    private static final VoxelShape SHAPE_CONSTELLATION = Shapes.or(
+            Block.box(0, 0, 0, 16, 4, 16),
+            Block.box(4, 4, 4, 12, 8, 12),
+            Block.box(0, 8, 0, 16, 16, 16));
 
     public BlockAltar() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(3.0F, 15.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops()
                 .noOcclusion());
@@ -74,7 +86,11 @@ public class BlockAltar extends BlockEntityBlock {
 
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
                                @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
-        return SHAPE;
+        return switch (state.getValue(ALTAR_TYPE)) {
+            case DISCOVERY -> SHAPE_DISCOVERY;
+            case ATTUNEMENT -> SHAPE_ATTUNEMENT;
+            default -> SHAPE_CONSTELLATION;
+        };
     }
 
     @Nonnull

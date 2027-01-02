@@ -351,7 +351,11 @@ public class RitualGameTests {
         BlockPos at = helper.absolutePos(CENTER);
         AABB column = new AABB(at).inflate(5, 400, 5);
         int before = helper.getLevel().getEntitiesOfClass(Mob.class, column).size();
+        // At day nothing could appear in oceans
+        long time = helper.getLevel().getDayTime();
+        helper.getLevel().setDayTime(18000);
         run(helper, new CEffectPelotrio(), CENTER, false, 4000);
+        helper.getLevel().setDayTime(time);
         List<Mob> mobs = helper.getLevel().getEntitiesOfClass(Mob.class, column);
         helper.assertTrue(mobs.size() > before, "Mobs must appear");
         mobs.forEach(Entity::discard);

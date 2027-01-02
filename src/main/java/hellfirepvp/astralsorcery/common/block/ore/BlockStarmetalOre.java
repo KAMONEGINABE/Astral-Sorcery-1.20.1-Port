@@ -16,7 +16,7 @@ public class BlockStarmetalOre extends BlockAS {
     public BlockStarmetalOre() {
         super(Properties.of()
                 .mapColor(MapColor.STONE)
-                .strength(5.0F, 15.0F)
+                .strength(1.5F, 6.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops());
     }

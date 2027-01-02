@@ -37,6 +37,7 @@ public class FountainGameTests {
     private static final int WARM_UP_TICKS = 261;
 
     private static BlockEntityFountain build(GameTestHelper helper, Block prime) {
+        enclose(helper);
         StructuresAS.getFountain().placeInWorld(helper.getLevel(), helper.absolutePos(CENTER));
         helper.setBlock(CENTER.below(), prime);
         helper.setBlock(CENTER.above(), BlocksAS.CHALICE.get());
@@ -61,11 +62,25 @@ public class FountainGameTests {
         }
     }
 
+    /** The tests run below the ground, water from around them must not flow into the fountain. */
+    private static void enclose(GameTestHelper helper) {
+        BlockPos center = helper.absolutePos(CENTER);
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -12, -5), center.offset(5, 4, 5))) {
+            BlockPos offset = pos.subtract(center);
+            boolean wall = Math.abs(offset.getX()) == 5 || Math.abs(offset.getZ()) == 5 || offset.getY() == 4;
+            set(helper, pos, wall ? Blocks.BARRIER : Blocks.AIR);
+        }
+    }
+
     private static void clear(GameTestHelper helper) {
         BlockPos center = helper.absolutePos(CENTER);
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -6, -4), center.offset(4, 3, 4))) {
-            helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -12, -5), center.offset(5, 4, 5))) {
+            set(helper, pos, Blocks.AIR);
         }
+    }
+
+    private static void set(GameTestHelper helper, BlockPos pos, Block block) {
+        helper.getLevel().setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     /** The neromantic prime digs a hole and brings up what is hidden below the chunk. */

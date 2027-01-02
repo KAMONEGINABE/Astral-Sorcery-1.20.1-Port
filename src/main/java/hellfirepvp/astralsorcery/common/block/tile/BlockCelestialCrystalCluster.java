@@ -1,13 +1,11 @@
 package hellfirepvp.astralsorcery.common.block.tile;
 
-import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
+import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityCelestialCrystals;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -15,7 +13,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
@@ -25,7 +22,7 @@ import javax.annotation.Nullable;
  * Celestial crystal cluster — grows in stages from 0 (sprout) to 4 (full).
  * Spawns during world gen in starlight-rich cave environments.
  */
-public class BlockCelestialCrystalCluster extends BlockEntityBlock {
+public class BlockCelestialCrystalCluster extends BlockCrystalCluster {
 
     public static final IntegerProperty STAGE = IntegerProperty.create("stage", 0, 4);
 
@@ -36,13 +33,7 @@ public class BlockCelestialCrystalCluster extends BlockEntityBlock {
     private static final VoxelShape SHAPE_4 = Block.box(2, 0, 2, 14, 16, 14);
 
     public BlockCelestialCrystalCluster() {
-        super(Properties.of()
-                .mapColor(MapColor.COLOR_LIGHT_BLUE)
-                .strength(3.0F, 3.0F)
-                .sound(SoundType.GLASS)
-                .lightLevel(state -> 8)
-                .noOcclusion()
-                .requiresCorrectToolForDrops());
+        super(MapColor.COLOR_CYAN, 8);
         registerDefaultState(stateDefinition.any().setValue(STAGE, 0));
     }
 
@@ -53,8 +44,7 @@ public class BlockCelestialCrystalCluster extends BlockEntityBlock {
 
     @Nonnull
     @Override
-    public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos,
-                               @Nonnull CollisionContext context) {
+    protected VoxelShape getShape(@Nonnull BlockState state) {
         return switch (state.getValue(STAGE)) {
             case 0 -> SHAPE_0;
             case 1 -> SHAPE_1;
@@ -62,6 +52,12 @@ public class BlockCelestialCrystalCluster extends BlockEntityBlock {
             case 3 -> SHAPE_3;
             default -> SHAPE_4;
         };
+    }
+
+    @Nonnull
+    @Override
+    protected PktPlayEffect createBreakEffect(@Nonnull BlockState state, @Nonnull BlockPos pos) {
+        return new PktPlayEffect(PktPlayEffect.EffectType.CELESTIAL_CRYSTAL_BREAK, pos);
     }
 
     @Nonnull

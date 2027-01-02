@@ -1,14 +1,14 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.CrystalEffects;
 import hellfirepvp.astralsorcery.common.block.tile.BlockGemCrystalCluster;
+import hellfirepvp.astralsorcery.common.block.tile.BlockGemCrystalCluster.GrowthStageType;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
-import hellfirepvp.astralsorcery.common.lib.BlocksAS;
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
@@ -31,55 +31,40 @@ public class BlockEntityGemCrystals extends BlockEntityTick {
     @Override
     public void tick() {
         super.tick();
-        net.minecraft.world.level.Level worldLevel = getLevel();
-        if (worldLevel == null) return;
-
-        if (!worldLevel.isClientSide()) {
-            int growthLevel = getGrowthLevel();
-            if (growthLevel < 2 && doesSeeSky()) {
-                tryGrowWithChance(TICK_GROWTH_CHANCE);
-            } else if (growthLevel == 2 && worldLevel.getRandom().nextInt(4000) == 0) {
-                setGrowthLevel(growthLevel - 1);
+        Level level = getLevel();
+        if (level == null) return;
+        GrowthStageType stage = getGrowth();
+        if (level.isClientSide()) {
+            if (stage.getGrowthStage() == 2) {
+                CrystalEffects.playGrownGem(getBlockState(), getBlockPos(), stage.getDisplayColor());
             }
+        } else if (stage.getGrowthStage() < 2) {
+            if (doesSeeSky()) {
+                tryGrowWithChance(level, TICK_GROWTH_CHANCE);
+            }
+        } else if (level.getRandom().nextInt(4000) == 0) {
+            setGrowth(stage.shrink());
         }
     }
 
-    private void tryGrowWithChance(int growthChance) {
-        net.minecraft.world.level.Level worldLevel = getLevel();
-        if (worldLevel == null) return;
-        float night = DayTimeHelper.getCurrentDaytimeDistribution(worldLevel);
-        growthChance = (int) (growthChance * (1F - (0.2F * night)));
-        if (worldLevel.getRandom().nextInt(Math.max(growthChance, 1)) == 0) {
-            setGrowthLevel(getGrowthLevel() + 1);
+    private void tryGrowWithChance(@Nonnull Level level, int growthChance) {
+        float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
+        int chance = (int) (growthChance * (1F - (0.2F * night)));
+        if (level.getRandom().nextInt(Math.max(chance, 1)) == 0) {
+            setGrowth(getGrowth().grow(level));
         }
     }
 
-    /** Returns 0, 1, or 2 — the growth level within the variant type. */
-    public int getGrowthLevel() {
-        net.minecraft.world.level.Level worldLevel = getLevel();
-        if (worldLevel == null) return 0;
-        BlockGemCrystalCluster.GrowthStageType stage =
-                worldLevel.getBlockState(getBlockPos()).getValue(BlockGemCrystalCluster.STAGE);
-        return stage.ordinal() % 3;
+    @Nonnull
+    public GrowthStageType getGrowth() {
+        return getBlockState().getValue(BlockGemCrystalCluster.STAGE);
     }
 
-    /** Keeps the current variant type and sets the growth level within it. */
-    public void setGrowthLevel(int growthLvl) {
-        net.minecraft.world.level.Level worldLevel = getLevel();
-        if (worldLevel == null) return;
-        BlockGemCrystalCluster.GrowthStageType current =
-                worldLevel.getBlockState(getBlockPos()).getValue(BlockGemCrystalCluster.STAGE);
-        int typeBase = (current.ordinal() / 3) * 3;
-        int clampedLevel = Math.max(0, Math.min(2, growthLvl));
-        int targetOrdinal = typeBase + clampedLevel;
-        BlockGemCrystalCluster.GrowthStageType[] values = BlockGemCrystalCluster.GrowthStageType.values();
-        BlockState next = BlocksAS.GEM_CRYSTAL_CLUSTER.get().defaultBlockState()
-                .setValue(BlockGemCrystalCluster.STAGE, values[targetOrdinal]);
-        worldLevel.setBlock(getBlockPos(), next, 3);
-        if (clampedLevel == 2 && worldLevel instanceof ServerLevel serverLevel) {
-            PacketChannel.sendToAllTracking(
-                    new PktPlayEffect(PktPlayEffect.EffectType.CRYSTAL_FORM, getBlockPos()),
-                    serverLevel, getBlockPos());
+    public void setGrowth(@Nonnull GrowthStageType stage) {
+        Level level = getLevel();
+        if (level != null) {
+            level.setBlock(getBlockPos(), getBlockState().setValue(BlockGemCrystalCluster.STAGE, stage),
+                    Block.UPDATE_ALL);
         }
     }
 }

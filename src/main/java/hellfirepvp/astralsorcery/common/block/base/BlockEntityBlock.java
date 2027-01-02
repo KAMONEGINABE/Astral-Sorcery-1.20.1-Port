@@ -6,12 +6,14 @@ import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -47,6 +49,17 @@ public abstract class BlockEntityBlock extends BlockAS implements EntityBlock {
         }
     }
 
+    @Nonnull
+    @Override
+    public ItemStack getCloneItemStack(@Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull BlockState state) {
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
+        if (stack.getItem() instanceof CrystalAttributeItem item
+                && level.getBlockEntity(pos) instanceof CrystalAttributeTile tile) {
+            item.setAttributes(stack, tile.getAttributes());
+        }
+        return stack;
+    }
+
     /**
      * Standard ticker helper — call from your block's {@code getTicker()} to wire
      * a tickable block entity. Returns null if the BE type doesn't match (safe for
@@ -78,5 +91,12 @@ public abstract class BlockEntityBlock extends BlockAS implements EntityBlock {
             @Nonnull BlockEntityType<E> expectedType,
             @Nonnull BlockEntityTicker<? super E> ticker) {
         return expectedType == givenType ? (BlockEntityTicker<A>) ticker : null;
+    }
+
+    /** Mobs don't walk through or onto machines. */
+    @Override
+    public boolean isPathfindable(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos,
+                                  @Nonnull PathComputationType type) {
+        return false;
     }
 }

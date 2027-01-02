@@ -46,7 +46,12 @@ public class LiquidStarlightCraftingRegistry extends CustomRecipeRegistry<Liquid
         }
         Level level = itemEntity.level();
         LiquidStarlightRecipe recipe = INSTANCE.getRecipeFor(itemEntity, level, at);
-        if (recipe != null && !level.isClientSide()) {
+        if (recipe == null) {
+            return;
+        }
+        if (level.isClientSide()) {
+            recipe.doClientEffectTick(itemEntity, at);
+        } else {
             recipe.doServerCraftTick(itemEntity, level, at);
         }
     }

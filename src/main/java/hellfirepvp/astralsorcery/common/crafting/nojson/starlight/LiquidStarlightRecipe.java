@@ -5,6 +5,7 @@ package hellfirepvp.astralsorcery.common.crafting.nojson.starlight;
 
 import hellfirepvp.astralsorcery.common.crafting.nojson.CustomRecipe;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -13,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.core.BlockPos;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -44,6 +46,9 @@ public abstract class LiquidStarlightRecipe extends CustomRecipe {
 
     public abstract void doServerCraftTick(@Nonnull ItemEntity trigger, @Nonnull Level level,
                                            @Nonnull BlockPos at);
+
+    @OnlyIn(Dist.CLIENT)
+    public abstract void doClientEffectTick(@Nonnull ItemEntity trigger, @Nonnull BlockPos at);
 
     @Nonnull
     protected final List<Entity> getEntitiesInBlock(@Nonnull Level level, @Nonnull BlockPos pos) {

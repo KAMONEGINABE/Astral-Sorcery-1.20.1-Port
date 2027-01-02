@@ -4,6 +4,7 @@ import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.block.BlackMarble;
 import hellfirepvp.astralsorcery.common.block.BlockIlluminator;
 import hellfirepvp.astralsorcery.common.block.BlockInfusedWood;
+import hellfirepvp.astralsorcery.common.block.BlockInfusedWoodColumn;
 import hellfirepvp.astralsorcery.common.block.BlockInfusedWoodSlab;
 import hellfirepvp.astralsorcery.common.block.BlockInfusedWoodStairs;
 import hellfirepvp.astralsorcery.common.block.foliage.BlockGlowFlower;
@@ -106,8 +107,8 @@ public class BlocksAS {
             BLOCKS.register("infused_wood", BlockInfusedWood::new);
     public static final RegistryObject<BlockInfusedWood> INFUSED_WOOD_ARCH =
             BLOCKS.register("infused_wood_arch", BlockInfusedWood::new);
-    public static final RegistryObject<BlockInfusedWood> INFUSED_WOOD_COLUMN =
-            BLOCKS.register("infused_wood_column", BlockInfusedWood::new);
+    public static final RegistryObject<BlockInfusedWoodColumn> INFUSED_WOOD_COLUMN =
+            BLOCKS.register("infused_wood_column", BlockInfusedWoodColumn::new);
     public static final RegistryObject<BlockInfusedWood> INFUSED_WOOD_ENGRAVED =
             BLOCKS.register("infused_wood_engraved", BlockInfusedWood::new);
     public static final RegistryObject<BlockInfusedWood> INFUSED_WOOD_ENRICHED =

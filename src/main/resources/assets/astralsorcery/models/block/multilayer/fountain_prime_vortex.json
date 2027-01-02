@@ -1,4 +1,5 @@
 {
+  "parent": "block/block",
   "loader": "forge:composite",
   "children": {
     "solid": {
@@ -8,5 +9,8 @@
       "parent": "astralsorcery:block/fountain_prime_vortex_translucent",
       "render_type": "minecraft:translucent"
     }
+  },
+  "textures": {
+    "particle": "astralsorcery:block/fountain_prime_base"
   }
 }

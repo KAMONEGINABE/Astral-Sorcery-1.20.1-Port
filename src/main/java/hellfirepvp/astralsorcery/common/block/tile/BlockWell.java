@@ -49,15 +49,15 @@ public class BlockWell extends BlockEntityBlock implements LiquidStarlightOwned 
             Block.box(1, 0, 1, 15, 2, 15),    // Footing
             Block.box(3, 2, 3, 13, 4, 13),    // Stem
             Block.box(1, 4, 1, 15, 5, 15),    // Basin
-            Block.box(1, 5, 1, 2, 16, 15),
-            Block.box(14, 5, 1, 15, 16, 15),
-            Block.box(2, 5, 1, 14, 16, 2),
-            Block.box(2, 5, 14, 14, 16, 15));
+            Block.box(1, 5, 1, 2, 16, 14),
+            Block.box(14, 5, 2, 15, 16, 15),
+            Block.box(2, 5, 1, 15, 16, 2),
+            Block.box(1, 5, 14, 14, 16, 15));
 
     public BlockWell() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(3.0F, 15.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops()
                 .noOcclusion());

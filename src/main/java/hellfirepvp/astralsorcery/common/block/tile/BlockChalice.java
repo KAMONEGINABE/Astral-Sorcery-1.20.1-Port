@@ -46,8 +46,8 @@ public class BlockChalice extends BlockEntityBlock implements LiquidStarlightOwn
     public BlockChalice() {
         super(Properties.of()
                 .mapColor(MapColor.GOLD)
-                .strength(2.5F, 10.0F)
-                .sound(SoundType.METAL)
+                .strength(1.0F, 4.0F)
+                .sound(SoundType.STONE)
                 .noOcclusion());
     }
 

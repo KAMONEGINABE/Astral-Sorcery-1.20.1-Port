@@ -1,23 +1,24 @@
 package hellfirepvp.astralsorcery.common.item.tool;
 
-import net.minecraftforge.fml.LogicalSide;
-import java.util.Collections;
-import java.util.Collection;
-import java.util.UUID;
-import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
+import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.lib.PerkAttributeTypesAS;
 import hellfirepvp.astralsorcery.common.perk.modifier.DynamicAttributeModifier;
 import hellfirepvp.astralsorcery.common.perk.modifier.PerkAttributeModifier;
-import hellfirepvp.astralsorcery.common.util.object.CacheReference;
 import hellfirepvp.astralsorcery.common.perk.source.provider.equipment.EquipmentAttributeModifierProvider;
+import hellfirepvp.astralsorcery.common.perk.type.ModifierType;
 import hellfirepvp.astralsorcery.common.util.CelestialStrike;
+import hellfirepvp.astralsorcery.common.util.object.CacheReference;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.UUID;
 
 /** Calls down a celestial strike on what it hits, unless the player sneaks. */
 public class ItemInfusedCrystalSword extends ItemCrystalSword implements EquipmentAttributeModifierProvider {
@@ -32,7 +33,8 @@ public class ItemInfusedCrystalSword extends ItemCrystalSword implements Equipme
     @Override
     public boolean onLeftClickEntity(@Nonnull ItemStack stack, @Nonnull Player player, @Nonnull Entity entity) {
         if (player instanceof ServerPlayer serverPlayer && !(player instanceof FakePlayer)
-                && !player.isShiftKeyDown() && !player.getCooldowns().isOnCooldown(this)) {
+                && !player.isShiftKeyDown() && !player.getCooldowns().isOnCooldown(this)
+                && ResearchHelper.getProgress(player, LogicalSide.SERVER).doPerkAbilities()) {
             CelestialStrike.play(player, serverPlayer.serverLevel(), entity.position());
             player.getCooldowns().addCooldown(this, COOLDOWN_TICKS);
         }

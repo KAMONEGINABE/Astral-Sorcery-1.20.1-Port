@@ -12,6 +12,8 @@
     "astralsorcery:structural",
     "astralsorcery:telescope",
     "astralsorcery:tree_beacon",
-    "astralsorcery:fountain"
+    "astralsorcery:fountain",
+    "astralsorcery:refraction_table",
+    "astralsorcery:infused_wood_infused"
   ]
 }

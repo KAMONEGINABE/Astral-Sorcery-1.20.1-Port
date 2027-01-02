@@ -53,7 +53,6 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.BLACK_MARBLE_STAIRS.get())
                 // Ore and metal blocks
                 .add(BlocksAS.ROCK_CRYSTAL_ORE.get())
-                .add(BlocksAS.AQUAMARINE_ORE.get())
                 .add(BlocksAS.STARMETAL_ORE.get())
                 .add(BlocksAS.STARMETAL.get())
                 // Crystal clusters
@@ -69,12 +68,10 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.WELL.get())
                 .add(BlocksAS.LENS.get())
                 .add(BlocksAS.PRISM.get())
-                .add(BlocksAS.SPECTRAL_RELAY.get())
                 .add(BlocksAS.CHALICE.get())
                 .add(BlocksAS.OBSERVATORY.get())
                 .add(BlocksAS.INFUSER.get())
                 .add(BlocksAS.RITUAL_PEDESTAL.get())
-                .add(BlocksAS.REFRACTION_TABLE.get())
                 .add(BlocksAS.RITUAL_LINK.get())
                 .add(BlocksAS.GATEWAY.get())
                 .add(BlocksAS.ILLUMINATOR.get())
@@ -95,9 +92,20 @@ public class AstralBlockTagProvider extends BlockTagsProvider {
                 .add(BlocksAS.INFUSED_WOOD_SLAB.get())
                 .add(BlocksAS.INFUSED_WOOD_STAIRS.get())
                 .add(BlocksAS.TELESCOPE.get())
+                .add(BlocksAS.REFRACTION_TABLE.get())
+                .add(BlocksAS.INFUSED_WOOD_INFUSED.get())
                 .add(BlocksAS.STRUCTURAL.get());
 
+        tag(BlockTags.MINEABLE_WITH_SHOVEL)
+                .add(BlocksAS.AQUAMARINE_ORE.get());
+
         // ---- Tool tier requirements ----
+        tag(BlockTags.NEEDS_STONE_TOOL)
+                .add(BlocksAS.ALTAR.get())
+                .add(BlocksAS.ATTUNEMENT_ALTAR.get())
+                .add(BlocksAS.WELL.get())
+                .add(BlocksAS.INFUSER.get())
+                .add(BlocksAS.RITUAL_PEDESTAL.get());
         tag(BlockTags.NEEDS_IRON_TOOL)
                 .add(BlocksAS.ROCK_CRYSTAL_ORE.get())
                 .add(BlocksAS.STARMETAL_ORE.get())

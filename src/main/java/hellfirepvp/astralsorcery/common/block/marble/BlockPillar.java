@@ -32,16 +32,26 @@ public abstract class BlockPillar extends Block implements SimpleWaterloggedBloc
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final EnumProperty<PillarType> PILLAR_TYPE = EnumProperty.create("pillartype", PillarType.class);
 
-    private static final VoxelShape SHAPE_MIDDLE = Block.box(2, 0, 2, 14, 16, 14);
-    private static final VoxelShape SHAPE_TOP    = Shapes.or(
-            Block.box(2, 0, 2, 14, 12, 14),
-            Block.box(0, 12, 0, 16, 16, 16));
-    private static final VoxelShape SHAPE_BOTTOM = Shapes.or(
-            Block.box(2, 4, 2, 14, 16, 14),
-            Block.box(0, 0, 0, 16, 4, 16));
+    private final VoxelShape middleShape;
+    private final VoxelShape topShape;
+    private final VoxelShape bottomShape;
 
-    protected BlockPillar(@Nonnull Properties properties) {
+    /**
+     * @param columnInset distance of the column from the block's sides
+     * @param capInset    distance of the top and bottom plates from the block's sides
+     * @param capHeight   thickness of those plates
+     */
+    protected BlockPillar(@Nonnull Properties properties, int columnInset, int capInset, int capHeight) {
         super(properties);
+        int columnEnd = 16 - columnInset;
+        int capEnd = 16 - capInset;
+        this.middleShape = Block.box(columnInset, 0, columnInset, columnEnd, 16, columnEnd);
+        this.topShape = Shapes.or(
+                Block.box(columnInset, 0, columnInset, columnEnd, 16 - capHeight, columnEnd),
+                Block.box(capInset, 16 - capHeight, capInset, capEnd, 16, capEnd));
+        this.bottomShape = Shapes.or(
+                Block.box(columnInset, capHeight, columnInset, columnEnd, 16, columnEnd),
+                Block.box(capInset, 0, capInset, capEnd, capHeight, capEnd));
         registerDefaultState(stateDefinition.any()
                 .setValue(PILLAR_TYPE, PillarType.MIDDLE)
                 .setValue(WATERLOGGED, false));
@@ -57,9 +67,9 @@ public abstract class BlockPillar extends Block implements SimpleWaterloggedBloc
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
                                @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
         return switch (state.getValue(PILLAR_TYPE)) {
-            case TOP    -> SHAPE_TOP;
-            case BOTTOM -> SHAPE_BOTTOM;
-            default     -> SHAPE_MIDDLE;
+            case TOP    -> topShape;
+            case BOTTOM -> bottomShape;
+            default     -> middleShape;
         };
     }
 

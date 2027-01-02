@@ -9,8 +9,8 @@ public class BlockMarblePillar extends BlockPillar {
     public BlockMarblePillar() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(1.0F, 5.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
-                .requiresCorrectToolForDrops());
+                .requiresCorrectToolForDrops(), 2, 0, 4);
     }
 }

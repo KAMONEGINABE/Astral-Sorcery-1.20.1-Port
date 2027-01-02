@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.common.ForgeHooks;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -35,17 +36,17 @@ import javax.annotation.Nullable;
  */
 public class BlockCollectorCrystal extends BlockEntityBlock {
 
-    private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 16, 13);
+    private static final VoxelShape SHAPE = Block.box(4.5, 0, 4.5, 11.5, 16, 11.5);
 
     private final boolean celestial;
 
     public BlockCollectorCrystal(boolean celestial) {
         super(Properties.of()
                 .mapColor(celestial ? MapColor.COLOR_CYAN : MapColor.QUARTZ)
-                .strength(4.0F, 20.0F)
+                .strength(-1.0F, 3_600_000.0F)
                 .sound(SoundType.GLASS)
                 .noOcclusion()
-                .lightLevel(state -> celestial ? 11 : 7));
+                .lightLevel(state -> 11));
         this.celestial = celestial;
     }
 
@@ -62,6 +63,17 @@ public class BlockCollectorCrystal extends BlockEntityBlock {
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level,
                                @Nonnull BlockPos pos, @Nonnull CollisionContext ctx) {
         return SHAPE;
+    }
+
+    /** Only crystals placed by a player can be broken. */
+    @Override
+    public float getDestroyProgress(@Nonnull BlockState state, @Nonnull Player player,
+                                    @Nonnull BlockGetter level, @Nonnull BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof BlockEntityCollectorCrystal crystal && crystal.isPlayerMade()) {
+            int divisor = ForgeHooks.isCorrectToolForDrops(state, player) ? 30 : 100;
+            return player.getDigSpeed(state, pos) / 4.0F / divisor;
+        }
+        return super.getDestroyProgress(state, player, level, pos);
     }
 
     @Override

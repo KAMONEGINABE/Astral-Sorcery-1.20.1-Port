@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.CrystalEffects;
 import hellfirepvp.astralsorcery.common.block.ore.BlockStarmetalOre;
 import hellfirepvp.astralsorcery.common.block.tile.BlockCelestialCrystalCluster;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
@@ -7,14 +8,11 @@ import hellfirepvp.astralsorcery.common.crystal.CrystalAttributeTile;
 import hellfirepvp.astralsorcery.common.crystal.CrystalAttributes;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
-import hellfirepvp.astralsorcery.common.network.PacketChannel;
-import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.starlight.IStarlightReceiver;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -51,6 +49,13 @@ public class BlockEntityCelestialCrystals extends BlockEntityTick implements Cry
         if (!level.isClientSide()) {
             if (getGrowth() < 4 && doesSeeSky()) {
                 tryGrowWithChance(TICK_GROWTH_CHANCE);
+            }
+        } else {
+            if (level.getBlockState(getBlockPos().below()).getBlock() instanceof BlockStarmetalOre) {
+                CrystalEffects.playStarmetal(getBlockPos());
+            }
+            if (getGrowth() == 4) {
+                CrystalEffects.playGrownCelestial(getBlockPos());
             }
         }
     }
@@ -102,11 +107,6 @@ public class BlockEntityCelestialCrystals extends BlockEntityTick implements Cry
         BlockState next = BlocksAS.CELESTIAL_CRYSTAL_CLUSTER.get().defaultBlockState()
                 .setValue(BlockCelestialCrystalCluster.STAGE, stage);
         level.setBlock(getBlockPos(), next, 3);
-        if (stage == 4 && level instanceof ServerLevel serverLevel) {
-            PacketChannel.sendToAllTracking(
-                    new PktPlayEffect(PktPlayEffect.EffectType.CRYSTAL_FORM, getBlockPos()),
-                    serverLevel, getBlockPos());
-        }
     }
 
     @Override

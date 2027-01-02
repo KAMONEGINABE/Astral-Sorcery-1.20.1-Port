@@ -26,7 +26,7 @@ public class BlockInfusedWood extends BlockAS {
     public static Properties defaultProperties() {
         return Properties.of()
                 .mapColor(MapColor.WOOD)
-                .strength(1.5F, 4.0F)
+                .strength(2.5F, 7.0F)
                 .sound(SoundType.WOOD);
     }
 }
