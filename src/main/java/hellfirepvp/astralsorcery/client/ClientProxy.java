@@ -55,6 +55,7 @@ import hellfirepvp.astralsorcery.client.screen.ScreenAltarConstellation;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarDiscovery;
 import hellfirepvp.astralsorcery.client.screen.ScreenAltarRadiance;
 import hellfirepvp.astralsorcery.client.screen.ScreenObservatory;
+import hellfirepvp.astralsorcery.client.screen.ScreenTome;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournal;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalConstellationOverview;
 import hellfirepvp.astralsorcery.client.screen.journal.ScreenJournalPerkTree;
@@ -262,6 +263,7 @@ public class ClientProxy extends CommonProxy {
             MenuScreens.register(MenuTypesAS.ALTAR_ATTUNEMENT.get(), ScreenAltarAttunement::new);
             MenuScreens.register(MenuTypesAS.ALTAR_CONSTELLATION.get(), ScreenAltarConstellation::new);
             MenuScreens.register(MenuTypesAS.ALTAR_RADIANCE.get(), ScreenAltarRadiance::new);
+            MenuScreens.register(MenuTypesAS.TOME.get(), ScreenTome::new);
             MenuScreens.register(MenuTypesAS.OBSERVATORY.get(), ScreenObservatory::new);
 
             // Resonator model override: selects starlight/liquid/structure model based on active upgrade

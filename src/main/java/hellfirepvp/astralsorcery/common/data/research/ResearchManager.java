@@ -5,6 +5,8 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
+import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncModifierSource;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkActivity;
@@ -12,9 +14,12 @@ import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
 import hellfirepvp.astralsorcery.common.perk.PerkEffectHelper;
 import hellfirepvp.astralsorcery.common.perk.PerkTree;
 import hellfirepvp.astralsorcery.common.perk.node.RootPerk;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
@@ -46,21 +51,28 @@ public final class ResearchManager {
     public static boolean grantTier(@Nonnull ServerPlayer player, @Nonnull ProgressionTier tier) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
         if (progress == null) return false;
-        if (progress.isAtLeast(tier)) {
-            grantEligibleProgressions(progress);
-            return false;
+        boolean advanced = !progress.isAtLeast(tier);
+        if (advanced) {
+            progress.setTierReached(tier);
+            player.sendSystemMessage(Component.translatable("astralsorcery.progress.gain.progress.chat")
+                    .withStyle(ChatFormatting.BLUE));
         }
-        progress.setTierReached(tier);
-        grantEligibleProgressions(progress);
-        return true;
+        for (ResearchProgression gained : grantEligibleProgressions(progress)) {
+            player.sendSystemMessage(Component.translatable("astralsorcery.progress.gain.research.chat", gained.getName())
+                    .withStyle(ChatFormatting.AQUA));
+        }
+        return advanced;
     }
 
     /**
      * Grants all {@link ResearchProgression} entries the player is now eligible for
      * based on their current tier and already-unlocked progressions.
      * Called automatically by {@link #grantTier} and on player login.
+     *
+     * @return the ones that are new
      */
-    public static void grantEligibleProgressions(@Nonnull PlayerProgress progress) {
+    public static List<ResearchProgression> grantEligibleProgressions(@Nonnull PlayerProgress progress) {
+        List<ResearchProgression> gained = new ArrayList<>();
         boolean changed = true;
         while (changed) {
             changed = false;
@@ -71,15 +83,17 @@ public final class ResearchManager {
                         .allMatch(progress::hasResearch);
                 if (preMet) {
                     progress.forceGainResearch(prog);
+                    gained.add(prog);
                     changed = true;
                 }
             }
         }
+        return gained;
     }
 
     /**
      * Called on player login to ensure they have DISCOVERY research and any
-     * progressions they have already earned through their tier.
+     * progressions they have already earned through their tier. Gives them a tome the first time.
      */
     public static void onPlayerLogin(@Nonnull ServerPlayer player) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
@@ -87,6 +101,10 @@ public final class ResearchManager {
         // Always grant DISCOVERY — every player starts here
         progress.forceGainResearch(ResearchProgression.DISCOVERY);
         grantEligibleProgressions(progress);
+        if (CommonConfig.CONFIG.giveJournalOnJoin.get() && !progress.didReceiveTome()
+                && player.getInventory().add(new ItemStack(ItemsAS.TOME.get()))) {
+            progress.setTomeReceived(true);
+        }
         sync(player);
     }
 
@@ -198,6 +216,15 @@ public final class ResearchManager {
         if (progress == null || !progress.memorizeConstellation(constellationKey)) return false;
         sync(player);
         return true;
+    }
+
+    /** Saves the papers that the player keeps in their tome. */
+    public static void updateConstellationPapers(@Nonnull ServerPlayer player,
+                                                 @Nonnull List<ResourceLocation> constellations) {
+        PlayerProgress progress = PlayerProgressManager.getProgress(player);
+        if (progress == null) return;
+        progress.setStoredConstellationPapers(constellations);
+        sync(player);
     }
 
     public static boolean setPerkData(ServerPlayer player, @Nonnull AbstractPerk perk, CompoundTag previousData, CompoundTag newData) {

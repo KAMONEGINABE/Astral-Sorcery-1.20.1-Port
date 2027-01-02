@@ -10,6 +10,7 @@ import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -42,18 +43,23 @@ public class PlayerProgress {
     private static final String TAG_SEEN = "seenConstellations";
     private static final String TAG_UNLOCKED_RESEARCH = "unlockedResearch";
     private static final String TAG_PERKS = "perkData";
+    private static final String TAG_TOME = "tomeReceived";
+    private static final String TAG_PAPERS = "storedConstellationPapers";
     private static final String TAG_PERK_ABILITIES = "usePerkAbilities";
 
 
     @Nonnull
     private ProgressionTier tierReached = ProgressionTier.DISCOVERY;
     private boolean onceAttuned = false;
+    private boolean tomeReceived = false;
     @Nullable
     private ResourceLocation attunedConstellation = null;
     @Nonnull
     private final Set<ResourceLocation> discoveredConstellations = new HashSet<>();
     /** Constellations known from a paper, in the order they were seen. Contains all discovered ones. */
     private final Set<ResourceLocation> seenConstellations = new LinkedHashSet<>();
+    /** Constellations of the papers that the player keeps in their tome. */
+    private final List<ResourceLocation> storedConstellationPapers = new ArrayList<>();
 
     // Perk system fields
     @Nonnull
@@ -162,6 +168,25 @@ public class PlayerProgress {
         return seenConstellations.add(constellation);
     }
 
+    @Nonnull
+    public List<ResourceLocation> getStoredConstellationPapers() {
+        return Collections.unmodifiableList(storedConstellationPapers);
+    }
+
+    public void setStoredConstellationPapers(@Nonnull Collection<ResourceLocation> constellations) {
+        storedConstellationPapers.clear();
+        storedConstellationPapers.addAll(constellations);
+    }
+
+    /** Whether the player got the tome that everyone starts with. */
+    public boolean didReceiveTome() {
+        return tomeReceived;
+    }
+
+    public void setTomeReceived(boolean received) {
+        this.tomeReceived = received;
+    }
+
     // ---- Perks ----
 
     @Nonnull
@@ -224,6 +249,7 @@ public class PlayerProgress {
         CompoundTag tag = new CompoundTag();
         tag.putInt(TAG_TIER, tierReached.ordinal());
         tag.putBoolean(TAG_ATTUNED, onceAttuned);
+        tag.putBoolean(TAG_TOME, tomeReceived);
         if (attunedConstellation != null) {
             tag.putString(TAG_CONSTELLATION, attunedConstellation.toString());
         }
@@ -238,6 +264,12 @@ public class PlayerProgress {
             seen.add(StringTag.valueOf(rl.toString()));
         }
         tag.put(TAG_SEEN, seen);
+
+        ListTag papers = new ListTag();
+        for (ResourceLocation rl : storedConstellationPapers) {
+            papers.add(StringTag.valueOf(rl.toString()));
+        }
+        tag.put(TAG_PAPERS, papers);
         CompoundTag perks = new CompoundTag();
         perkData.save(perks);
         tag.put(TAG_PERKS, perks);
@@ -263,6 +295,7 @@ public class PlayerProgress {
         this.tierReached = (tierOrd >= 0 && tierOrd < tiers.length)
                 ? tiers[tierOrd] : ProgressionTier.DISCOVERY;
         this.onceAttuned = tag.getBoolean(TAG_ATTUNED);
+        this.tomeReceived = tag.getBoolean(TAG_TOME);
         this.attunedConstellation = tag.contains(TAG_CONSTELLATION)
                 ? ResourceLocation.tryParse(tag.getString(TAG_CONSTELLATION))
                 : null;
@@ -282,6 +315,13 @@ public class PlayerProgress {
             if (rl != null) seenConstellations.add(rl);
         }
         this.seenConstellations.addAll(this.discoveredConstellations);
+
+        this.storedConstellationPapers.clear();
+        ListTag papers = tag.getList(TAG_PAPERS, Tag.TAG_STRING);
+        for (int i = 0; i < papers.size(); i++) {
+            ResourceLocation rl = ResourceLocation.tryParse(papers.getString(i));
+            if (rl != null) storedConstellationPapers.add(rl);
+        }
         this.perkData.load(this, tag.getCompound(TAG_PERKS), side);
         this.usePerkAbilities = !tag.contains(TAG_PERK_ABILITIES) || tag.getBoolean(TAG_PERK_ABILITIES);
         this.unlockedResearch.clear();
@@ -294,12 +334,14 @@ public class PlayerProgress {
         }
     }
 
-    /** What can be passed on with a scroll: everything but the attunement and the perks. */
+    /** What can be passed on with a scroll: everything but the attunement, the perks and the stored papers. */
     @Nonnull
     public CompoundTag writeKnowledge() {
         CompoundTag tag = writeToNBT();
         tag.remove(TAG_CONSTELLATION);
         tag.remove(TAG_PERKS);
+        tag.remove(TAG_PAPERS);
+        tag.remove(TAG_TOME);
         tag.remove(TAG_PERK_ABILITIES);
         return tag;
     }
@@ -321,11 +363,13 @@ public class PlayerProgress {
     public void copyFrom(@Nonnull PlayerProgress other) {
         this.tierReached = other.tierReached;
         this.onceAttuned = other.onceAttuned;
+        this.tomeReceived = other.tomeReceived;
         this.attunedConstellation = other.attunedConstellation;
         this.discoveredConstellations.clear();
         this.discoveredConstellations.addAll(other.discoveredConstellations);
         this.seenConstellations.clear();
         this.seenConstellations.addAll(other.seenConstellations);
+        setStoredConstellationPapers(List.copyOf(other.storedConstellationPapers));
         this.perkData.copyFrom(other.perkData);
         this.usePerkAbilities = other.usePerkAbilities;
         setUnlockedResearch(List.copyOf(other.unlockedResearch));

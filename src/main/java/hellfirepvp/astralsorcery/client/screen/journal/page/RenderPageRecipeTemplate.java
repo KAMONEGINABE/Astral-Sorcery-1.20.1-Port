@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.client.screen.journal.page;
 
+import hellfirepvp.astralsorcery.common.crafting.helper.ingredient.FluidIngredient;
 import hellfirepvp.astralsorcery.client.ClientScheduler;
 import hellfirepvp.astralsorcery.client.resource.AbstractRenderableTexture;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
@@ -13,6 +14,7 @@ import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.data.research.ResearchNode;
 import hellfirepvp.astralsorcery.client.util.IngredientHelper;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,6 +24,7 @@ import net.minecraft.util.Tuple;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -93,23 +96,18 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
     }
 
     protected boolean handleBookLookupClick(double mouseX, double mouseY) {
-        ResearchNode currentNode = this.node;
         for (Map.Entry<Rectangle, Tuple<ItemStack, Ingredient>> entry : thisFrameInputStacks.entrySet()) {
             if (entry.getKey().contains(mouseX, mouseY)) {
-                ItemStack stack = entry.getValue().getA();
-                BookLookupInfo info = BookLookupRegistry.findPage(stack);
-                if (info != null && info.canSee(ResearchHelper.getClientProgress())
-                        && !info.getResearchNode().equals(currentNode)) {
+                BookLookupInfo info = findOtherPage(entry.getValue().getA());
+                if (info != null) {
                     info.openGui();
                     return true;
                 }
             }
         }
         if (thisFrameOutputStack != null && thisFrameOutputStack.getA().contains(mouseX, mouseY)) {
-            ItemStack stack = thisFrameOutputStack.getB();
-            BookLookupInfo info = BookLookupRegistry.findPage(stack);
-            if (info != null && info.canSee(ResearchHelper.getClientProgress())
-                    && !info.getResearchNode().equals(currentNode)) {
+            BookLookupInfo info = findOtherPage(thisFrameOutputStack.getB());
+            if (info != null) {
                 info.openGui();
                 return true;
             }
@@ -145,6 +143,9 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
         for (Map.Entry<Rectangle, Tuple<ItemStack, Ingredient>> entry : thisFrameInputStacks.entrySet()) {
             if (entry.getKey().contains(mouseX, mouseY)) {
                 addItemTooltip(entry.getValue().getA(), tooltip);
+                if (Minecraft.getInstance().options.advancedItemTooltips) {
+                    addIngredientTooltip(entry.getValue().getB(), tooltip);
+                }
                 break;
             }
         }
@@ -158,12 +159,37 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
             if (Minecraft.getInstance().options.renderDebug) {
                 tooltip.add(Component.empty());
                 tooltip.add(Component.translatable("astralsorcery.misc.recipename", recipeName.toString())
-                        .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE, net.minecraft.ChatFormatting.ITALIC));
+                        .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
             }
         }
         if (!tooltip.isEmpty()) {
             graphics.renderComponentTooltip(Minecraft.getInstance().font, tooltip, mouseX, mouseY);
         }
+    }
+
+    private static void addIngredientTooltip(Ingredient ingredient, List<Component> out) {
+        IngredientHelper.guessTag(ingredient).ifPresent(tag -> {
+            out.add(Component.empty());
+            out.add(Component.translatable("astralsorcery.misc.input.tag", tag.location().toString())
+                    .withStyle(ChatFormatting.GRAY));
+        });
+        if (ingredient instanceof FluidIngredient fluidIngredient) {
+            fluidIngredient.getFluids().stream().map(FluidStack::getDisplayName)
+                    .reduce((a, b) -> Component.translatable("astralsorcery.misc.input.fluid.chain", a, b))
+                    .ifPresent(fluids -> {
+                        out.add(Component.empty());
+                        out.add(Component.translatable("astralsorcery.misc.input.fluid", fluids)
+                                .withStyle(ChatFormatting.GRAY));
+                    });
+        }
+    }
+
+    /** @return the page that explains the item, if the player can open it from here */
+    @Nullable
+    private BookLookupInfo findOtherPage(ItemStack stack) {
+        BookLookupInfo info = BookLookupRegistry.findPage(stack);
+        return info != null && info.canSee(ResearchHelper.getClientProgress()) && !info.getResearchNode().equals(node)
+                ? info : null;
     }
 
     private void addItemTooltip(ItemStack stack, List<Component> out) {
@@ -173,7 +199,11 @@ public abstract class RenderPageRecipeTemplate implements RenderablePage {
             out.addAll(stack.getTooltipLines(Minecraft.getInstance().player, flag));
         } catch (Exception ignored) {
             out.add(Component.translatable("astralsorcery.misc.tooltipError")
-                    .withStyle(net.minecraft.ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED));
+        }
+        if (findOtherPage(stack) != null) {
+            out.add(Component.empty());
+            out.add(Component.translatable("astralsorcery.misc.craftInformation").withStyle(ChatFormatting.GRAY));
         }
     }
 

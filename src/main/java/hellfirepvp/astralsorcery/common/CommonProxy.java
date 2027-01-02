@@ -83,6 +83,7 @@ import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fluids.DispenseFluidContainer;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 
 import javax.annotation.Nonnull;
@@ -225,6 +226,7 @@ public class CommonProxy {
         event.enqueueWork(() -> {
             PacketChannel.init();
             DataAS.init();
+            DispenserBlock.registerBehavior(ItemsAS.BUCKET_LIQUID_STARLIGHT.get(), DispenseFluidContainer.getInstance());
             DispenserBlock.registerBehavior(ItemsAS.ILLUMINATION_POWDER.get(), ItemsAS.ILLUMINATION_POWDER.get());
             DispenserBlock.registerBehavior(ItemsAS.NOCTURNAL_POWDER.get(), ItemsAS.NOCTURNAL_POWDER.get());
             DataSerializersAS.init();
