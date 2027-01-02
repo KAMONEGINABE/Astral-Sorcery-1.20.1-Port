@@ -202,12 +202,6 @@ public class PlayerPerkData {
         this.perkExp = Math.max(exp, 0.0);
     }
 
-    void clear() {
-        this.perkExp = 0;
-        this.freePointTokens.clear();
-        this.perks.clear();
-    }
-
     void copyFrom(PlayerPerkData other) {
         this.perkExp = other.perkExp;
         this.freePointTokens = new HashSet<>(other.freePointTokens);

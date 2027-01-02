@@ -162,11 +162,6 @@ public class PlayerProgress {
         return seenConstellations.add(constellation);
     }
 
-    public void clearDiscoveredConstellations() {
-        discoveredConstellations.clear();
-        seenConstellations.clear();
-    }
-
     // ---- Perks ----
 
     @Nonnull
