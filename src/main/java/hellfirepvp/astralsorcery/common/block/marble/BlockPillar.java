@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -95,6 +97,14 @@ public abstract class BlockPillar extends Block implements SimpleWaterloggedBloc
             return state.setValue(PILLAR_TYPE, getPillarType(level, pos));
         }
         return state;
+    }
+
+    /** Mobs walk around pillars, although they don't fill their block. */
+    @Nullable
+    @Override
+    public BlockPathTypes getBlockPathType(@Nonnull BlockState state, @Nonnull BlockGetter level,
+                                           @Nonnull BlockPos pos, @Nullable Mob mob) {
+        return BlockPathTypes.BLOCKED;
     }
 
     @Nonnull

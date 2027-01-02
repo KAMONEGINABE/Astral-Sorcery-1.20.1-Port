@@ -127,7 +127,7 @@ public final class LiquidEffects {
                     .setMotion(direction.x * (0.01 + RAND.nextFloat() * 0.015),
                             direction.y * (0.1 + RAND.nextFloat() * 0.015),
                             direction.z * (0.01 + RAND.nextFloat() * 0.015))
-                    .setGravity(0.003F).setAlpha(alpha);
+                    .setGravity(0.003F).setAlphaMultiplier(alpha);
         }));
     }
 

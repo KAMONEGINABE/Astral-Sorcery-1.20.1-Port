@@ -2,6 +2,7 @@ package hellfirepvp.astralsorcery.common.crafting.nojson.fountain;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.common.auxiliary.TimeStopController;
+import hellfirepvp.astralsorcery.common.lib.TagsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityFountain;
 import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import hellfirepvp.astralsorcery.common.util.entity.EntityUtils;
@@ -62,7 +63,8 @@ public class FountainEffectVortex extends FountainEffect<Unit> {
     @Nonnull
     private static List<LivingEntity> getTargets(@Nonnull ServerLevel level, @Nonnull AABB box) {
         return level.getEntitiesOfClass(LivingEntity.class, box,
-                entity -> entity.isAlive() && !(entity instanceof Player));
+                entity -> entity.isAlive() && !(entity instanceof Player)
+                        && !entity.getType().is(TagsAS.EntityTypes.TECHNICAL));
     }
 
     private static void hold(@Nonnull ServerLevel level, @Nonnull LivingEntity entity, float size,

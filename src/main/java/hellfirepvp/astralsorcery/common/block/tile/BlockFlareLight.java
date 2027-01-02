@@ -8,7 +8,6 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -32,7 +31,8 @@ public class BlockFlareLight extends BlockAS {
         super(Properties.of()
                 .mapColor(MapColor.NONE)
                 .strength(0.0F)
-                .sound(SoundType.GLASS)
+                .replaceable()
+                .noParticlesOnBreak()
                 .noCollission()
                 .lightLevel(state -> 15)
                 .noOcclusion());

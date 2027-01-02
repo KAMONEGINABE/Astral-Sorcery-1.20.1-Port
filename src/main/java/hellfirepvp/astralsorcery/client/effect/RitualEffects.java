@@ -60,12 +60,12 @@ public final class RitualEffects {
         if (RAND.nextInt(chance) == 0) {
             Vec3 from = corner.add(0.5, 0.05, 0.5).add(spread(0.05));
             EffectHelper.lightbeam(from, from.add(0, 6, 0), Color.WHITE, 1.5F, 64)
-                    .setAlpha(0.5F + 0.4F * night);
+                    .setAlphaMultiplier(0.5F + 0.4F * night);
         }
         if (!activeMirrors.isEmpty() && DayTimeHelper.isNight(level) && RAND.nextInt(chance * 2) == 0) {
             Vec3 from = corner.add(0.5, -0.6, 0.5).add(spread(2).multiply(1, 0.5, 1));
             EffectHelper.lightbeam(from, from.add(0, 5 + RAND.nextInt(3), 0), color, 1.3F, 64)
-                    .setAlpha(0.8F * night);
+                    .setAlphaMultiplier(0.8F * night);
         }
         Vec3 ground = corner.add(0.5, 0.02, 0.5).add(horizontalDirection().scale(RAND.nextFloat() * 4));
         EffectHelper.sparkle(ground, color, 0.3F + RAND.nextFloat() * 0.15F, 25 + RAND.nextInt(15))
@@ -85,7 +85,7 @@ public final class RitualEffects {
         if (link != null && RAND.nextBoolean()) {
             EffectHelper.sparkleTo(corner.add(RAND.nextFloat() * 0.5 + 0.25, 0.1, RAND.nextFloat() * 0.5 + 0.25),
                     corner.add(ANCHOR), direction().add(0, 2, 0).normalize().scale(0.1), 0.1, Color.WHITE,
-                    0.2F + RAND.nextFloat() * 0.15F, 30 + RAND.nextInt(50)).setAlpha(0.7F);
+                    0.2F + RAND.nextFloat() * 0.15F, 30 + RAND.nextInt(50)).setAlphaFadeInOut(0.7F);
         }
         if (pedestal.getTicksExisted() % 32 == 0) {
             connectMirrors(pedestal, corner);

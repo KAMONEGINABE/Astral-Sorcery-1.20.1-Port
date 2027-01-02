@@ -328,8 +328,7 @@ public final class EffectHelper {
         EffectProperties props = EffectProperties.create()
                 .setColor(color)
                 .setScale(scale)
-                .setMaxAge(maxAge)
-                .setAlphaFadeOut();
+                .setMaxAge(maxAge);
         props.applyTo(cube);
         EffectManager.getInstance().spawn(cube);
         return cube;

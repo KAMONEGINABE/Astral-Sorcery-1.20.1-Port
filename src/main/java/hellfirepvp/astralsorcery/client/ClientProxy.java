@@ -274,8 +274,8 @@ public class ClientProxy extends CommonProxy {
             ItemProperties.register(ItemsAS.RESONATOR.get(),
                     hellfirepvp.astralsorcery.AstralSorcery.key("upgrade"),
                     (stack, level, entity, seed) -> {
-                        if (!(entity instanceof Player)) return 0f;
-                        return ItemResonator.getSelectedUpgrade(stack).ordinal()
+                        if (!(entity instanceof Player player)) return 0f;
+                        return ItemResonator.getActiveUpgrade(player, stack).ordinal()
                                 / (float) ItemResonator.ResonatorUpgrade.values().length;
                     });
             ItemProperties.register(ItemsAS.INFUSED_GLASS.get(), new ResourceLocation("engraved"),

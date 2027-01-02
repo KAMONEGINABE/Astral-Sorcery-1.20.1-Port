@@ -275,7 +275,7 @@ public class BlockEntityTreeBeacon extends BlockEntityTick implements IStarlight
             float night = DayTimeHelper.getCurrentDaytimeDistribution(level) * 0.8F;
             Vec3 at = Vec3.atBottomCenterOf(worldPosition)
                     .add(randomOffset(0.05F), 0.05 + randomOffset(0.05F), randomOffset(0.05F));
-            EffectHelper.lightbeam(at, at.add(0, 7, 0), color, 1.5F, 64).setAlpha(0.5F + 0.5F * night);
+            EffectHelper.lightbeam(at, at.add(0, 7, 0), color, 1.5F, 64).setAlphaMultiplier(0.5F + 0.5F * night);
         }
     }
 
