@@ -7,6 +7,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.RelayEffects;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.item.ItemGlassLens;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
@@ -98,6 +99,7 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
         super.tick();
 
         if (isClientSide()) {
+            playEffects();
             return;
         }
 
@@ -130,6 +132,16 @@ public class BlockEntitySpectralRelay extends BlockEntityTick {
                     provideStarlight(altar);
                 }
             });
+        }
+    }
+
+    private void playEffects() {
+        Level level = getLevel();
+        if (level == null || !hasMultiblock() || !hasGlassLens()) return;
+        RelayEffects.playStructure(getBlockPos(), level.getRandom());
+        BlockPos altar = altarPos;
+        if (altar != null && doesSeeSky()) {
+            RelayEffects.playToAltar(getBlockPos(), altar, level.getRandom());
         }
     }
 

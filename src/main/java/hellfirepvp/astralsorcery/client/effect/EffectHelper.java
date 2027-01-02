@@ -7,8 +7,10 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.client.effect;
 
+import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.client.resource.AbstractRenderableTexture;
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -218,8 +220,14 @@ public final class EffectHelper {
         for (Color color : colors) {
             Vec3 at = color == colors[0] ? pos
                     : pos.add(random.nextFloat() - random.nextFloat(), 0, random.nextFloat() - random.nextFloat());
-            lightbeam(at.add(0, -4, 0), at.add(0, 16 + random.nextFloat() * 2, 0), color, 3F, 25);
+            lightbeam(at.add(0, -4, 0), at.add(0, 16 + random.nextFloat() * 2, 0), color, 7.5F, 25);
         }
+        ResourceLocation smoke = AstralSorcery.key("textures/misc/smoke_" + (1 + random.nextInt(4)) + ".png");
+        FXSpritePlane plane = new FXSpritePlane(pos.add(0, 0.1, 0), smoke, 1, 1, () -> true)
+                .setRotation(random.nextFloat() * 360F);
+        plane.setScale(17F).setMaxAge(30 + random.nextInt(10))
+                .setAlphaController(fx -> fx.setAlpha(0.4F * (1F - fx.getAgeProgress())));
+        EffectManager.getInstance().spawn(plane);
         for (int i = 0; i < 43; i++) {
             Vec3 to = pos.add((random.nextDouble() - random.nextDouble()) * 9, random.nextDouble() * 5,
                     (random.nextDouble() - random.nextDouble()) * 9);
