@@ -73,7 +73,8 @@ public class AttunementEffects {
 
         if (random.nextBoolean()) {
             EffectHelper.sparkle(atAltar(random.nextFloat() * 15 - 7.5, 0.01, random.nextFloat() * 15 - 7.5),
-                    Color.WHITE, 0.3F + random.nextFloat() * 0.1F, 40).setAlpha(0.7F);
+                    Color.WHITE, 0.3F + random.nextFloat() * 0.1F, 40)
+                    .setAlphaFadeInOut(0.7F);
         }
         float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
         boolean active = altar.isActive();
@@ -285,7 +286,8 @@ public class AttunementEffects {
                 Vec3 around = side.scale(Math.cos(angle)).add(axis.normalize().cross(side).scale(Math.sin(angle)));
                 EffectHelper.sparkle(target.add(around.scale(1 + ring * 0.4)),
                         random.nextBoolean() ? color : Color.WHITE, 0.2F + random.nextFloat() * 0.05F,
-                        60 + random.nextInt(20)).setAlpha(0.6F);
+                        60 + random.nextInt(20))
+                        .setAlphaMultiplier(0.6F);
             }
         }
         if (tick >= 600 && tick % 10 == 0) {
@@ -357,7 +359,8 @@ public class AttunementEffects {
     private void rise(@Nonnull Vec3 from, @Nonnull Color color, float scale, double speed, float alpha, int maxAge) {
         Vec3 motion = new Vec3(random.nextFloat() - 0.5, 3, random.nextFloat() - 0.5).normalize().scale(speed);
         EffectHelper.sparkle(from, color, scale, maxAge).setGravity(-0.0005F)
-                .setMotion(motion.x, motion.y, motion.z).setAlpha(alpha);
+                .setMotion(motion.x, motion.y, motion.z)
+                .setAlphaMultiplier(alpha);
     }
 
     /** A place on the block, next to the middle of its bottom. */

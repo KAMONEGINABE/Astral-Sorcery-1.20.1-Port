@@ -54,6 +54,7 @@ public abstract class EntityVisualFX {
     private float scaleX = 1.0f;
     private float scaleY = 1.0f;
     private float alpha = 1.0f;
+    private float alphaMultiplier = 1.0f;
     @Nonnull
     private Color color = Color.WHITE;
     private float gravity = 0.0f;
@@ -231,7 +232,7 @@ public abstract class EntityVisualFX {
 
     public float getScaleX() { return scaleX; }
     public float getScaleY() { return scaleY; }
-    public float getAlpha() { return alpha; }
+    public float getAlpha() { return alpha * alphaMultiplier; }
     @Nonnull
     public Color getColor() { return color; }
 
@@ -253,6 +254,20 @@ public abstract class EntityVisualFX {
     public EntityVisualFX setAlpha(float alpha) {
         this.alpha = Math.max(0, Math.min(1, alpha));
         return this;
+    }
+
+    /** Applies on top of the alpha, whose controller would overwrite any value set once. */
+    @Nonnull
+    public EntityVisualFX setAlphaMultiplier(float alphaMultiplier) {
+        this.alphaMultiplier = Math.max(0, Math.min(1, alphaMultiplier));
+        return this;
+    }
+
+    /** Fades in until half of the lifetime has passed, and out again. */
+    @Nonnull
+    public EntityVisualFX setAlphaFadeInOut(float maxAlpha) {
+        return setAlphaMultiplier(maxAlpha)
+                .setAlphaController(fx -> fx.setAlpha(1F - Math.abs(1F - 2F * fx.getAgeProgress())));
     }
 
     @Nonnull
