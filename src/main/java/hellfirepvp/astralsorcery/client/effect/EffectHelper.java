@@ -10,6 +10,9 @@ package hellfirepvp.astralsorcery.client.effect;
 import hellfirepvp.astralsorcery.AstralSorcery;
 import hellfirepvp.astralsorcery.client.resource.AbstractRenderableTexture;
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
@@ -285,6 +288,17 @@ public final class EffectHelper {
     // =========================================================================
     // Blocks
     // =========================================================================
+
+    /** The fragments of a block together with some sparks. */
+    public static void blockEffect(@Nonnull ClientLevel level, @Nonnull BlockPos pos, @Nonnull BlockState state) {
+        level.addDestroyBlockEffect(pos, state);
+        for (int i = 0; i < 6; i++) {
+            Vec3 motion = Vector3.random().multiply(0.045F).toVec3();
+            sparkle(Vec3.atCenterOf(pos).add((RAND.nextFloat() - 0.5) * 0.2, (RAND.nextFloat() - 0.5) * 0.2,
+                            (RAND.nextFloat() - 0.5) * 0.2), Color.WHITE, 0.25F + RAND.nextFloat() * 0.1F, 40)
+                    .setMotion(motion.x, motion.y, motion.z);
+        }
+    }
 
     /** A tumbling, shrinking block that is visible through everything. */
     @Nonnull

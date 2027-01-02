@@ -19,6 +19,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -64,6 +65,11 @@ public class PktPlayEffect {
         this.position = position;
         this.auxData = auxData;
         this.target = target;
+    }
+
+    @Nonnull
+    public static PktPlayEffect blockEffect(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+        return new PktPlayEffect(EffectType.BLOCK_EFFECT, pos, Block.getId(state));
     }
 
     @Nonnull
@@ -144,6 +150,7 @@ public class PktPlayEffect {
                 }
             }
             case BEAM_BREAK -> level.addDestroyBlockEffect(pkt.position, Block.stateById(pkt.auxData));
+            case BLOCK_EFFECT -> EffectHelper.blockEffect(level, pkt.position, Block.stateById(pkt.auxData));
             case MELT_BLOCK -> {
                 for (int i = 0; i < 5; i++) {
                     level.addParticle(ParticleTypes.FLAME, pkt.position.getX() + level.random.nextFloat(),
@@ -223,6 +230,9 @@ public class PktPlayEffect {
 
         /** The beam of a lens works on breaking the block state of the data. */
         BEAM_BREAK,
+
+        /** The block state of the data was placed or broken by magic. */
+        BLOCK_EFFECT,
 
         /** The beam of a lens melts a block. */
         MELT_BLOCK,

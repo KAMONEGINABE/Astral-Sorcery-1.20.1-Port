@@ -6,6 +6,7 @@ import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInf
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityChalice;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
+import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,7 @@ import net.minecraftforge.fluids.FluidType;
 import javax.annotation.Nonnull;
 import java.awt.Color;
 import java.util.Random;
+import java.util.function.Function;
 
 /**
  * Particles of liquids that move around.
@@ -92,10 +94,23 @@ public final class LiquidEffects {
     public static void playLine(@Nonnull Vec3 from, @Nonnull Vec3 to, @Nonnull FluidStack fluid) {
         if (fluid.isEmpty()) return;
         Color color = RenderingFluidUtils.getParticleColor(fluid);
+        for (int i = 0; i < 2; i++) {
+            along(from, to, 0.1F + RAND.nextFloat() * 0.2F, at -> EffectHelper.sparkle(at, color.brighter(),
+                    0.15F + RAND.nextFloat() * 0.25F, 20 + RAND.nextInt(35)));
+        }
+        along(from, to, 0.25F + RAND.nextFloat() * 0.2F, at -> {
+            float size = 0.2F + RAND.nextFloat() * 0.05F;
+            return EffectHelper.cube(at, color, size, 4F + RAND.nextFloat() * 6F, 10 + RAND.nextInt(15))
+                    .setScaleController(fx -> fx.setScale(size * (1F - fx.getAgeProgress())));
+        });
+    }
+
+    private static void along(@Nonnull Vec3 from, @Nonnull Vec3 to, double step,
+                              @Nonnull Function<Vec3, EntityVisualFX> spawner) {
         double length = from.distanceTo(to);
-        for (double at = 0; at < length; at += 0.1 + RAND.nextFloat() * 0.1) {
-            EffectHelper.sparkleFloating(from.lerp(to, at / length).add(randomOffset(0.05)), color,
-                    0.15F + RAND.nextFloat() * 0.2F, 20 + RAND.nextInt(35));
+        for (double at = 0; at < length; at += step) {
+            Vec3 motion = Vector3.random().multiply(0.01F).toVec3();
+            spawner.apply(from.lerp(to, at / length)).setMotion(motion.x, motion.y, motion.z);
         }
     }
 

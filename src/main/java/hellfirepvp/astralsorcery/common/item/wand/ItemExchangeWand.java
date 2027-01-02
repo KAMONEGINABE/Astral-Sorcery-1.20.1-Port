@@ -2,20 +2,22 @@ package hellfirepvp.astralsorcery.common.item.wand;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import com.mojang.blaze3d.vertex.PoseStack;
 import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import hellfirepvp.astralsorcery.common.item.base.AlignmentChargeConsumer;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.item.base.ItemBlockStorage;
+import hellfirepvp.astralsorcery.common.item.base.client.ItemHeldRender;
+import hellfirepvp.astralsorcery.common.item.base.client.ItemOverlayRender;
+import hellfirepvp.astralsorcery.common.network.PacketChannel;
+import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
 import hellfirepvp.astralsorcery.common.util.MapStream;
 import hellfirepvp.astralsorcery.common.util.PlayerUtils;
 import hellfirepvp.astralsorcery.common.util.RayTraceUtils;
-import hellfirepvp.astralsorcery.common.util.data.RandomUtils;
 import hellfirepvp.astralsorcery.common.util.block.BlockDiscoverer;
 import hellfirepvp.astralsorcery.common.util.block.BlockUtils;
+import hellfirepvp.astralsorcery.common.util.data.RandomUtils;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
-import com.mojang.blaze3d.vertex.PoseStack;
-import hellfirepvp.astralsorcery.common.item.base.client.ItemHeldRender;
-import hellfirepvp.astralsorcery.common.item.base.client.ItemOverlayRender;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -107,12 +109,15 @@ public class ItemExchangeWand extends ItemAS implements ItemBlockStorage, Alignm
             }
             if (!canExtract) continue;
 
+            BlockState previous = level.getBlockState(placePos);
             if ((player.isCreative() || ItemUtils.consumeFromPlayerInventory(player, stack, extractable, true)) &&
                     AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, COST_PER_EXCHANGE, false) &&
                     serverPlayer.gameMode.destroyBlock(placePos) &&
                     PlayerUtils.canPlayerPlaceBlockPos(player, stateToPlace, placePos, Direction.UP) &&
                     (player.isCreative() || ItemUtils.consumeFromPlayerInventory(player, stack, extractable, false))) {
                 level.setBlock(placePos, stateToPlace, Block.UPDATE_ALL);
+                PacketChannel.sendToAllTracking(PktPlayEffect.blockEffect(placePos, previous),
+                        serverPlayer.serverLevel(), placePos);
             }
         }
         return InteractionResult.SUCCESS;
