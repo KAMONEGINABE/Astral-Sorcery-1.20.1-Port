@@ -55,9 +55,6 @@ public final class ClientConfig {
     /** Sky renderer star brightness multiplier. */
     public final ForgeConfigSpec.DoubleValue starBrightness;
 
-    /** Whether to render the constellation glow effect on attuned players. */
-    public final ForgeConfigSpec.BooleanValue renderPlayerGlow;
-
     // ========================================================================
     // UI / HUD
     // ========================================================================
@@ -113,9 +110,6 @@ public final class ClientConfig {
         starBrightness = builder
                 .comment("Star brightness multiplier in the custom sky")
                 .defineInRange("brightness", 1.0, 0.1, 3.0);
-        renderPlayerGlow = builder
-                .comment("Render glowing star particles around attuned players")
-                .define("playerGlow", true);
         builder.pop();
 
         // --- UI ---

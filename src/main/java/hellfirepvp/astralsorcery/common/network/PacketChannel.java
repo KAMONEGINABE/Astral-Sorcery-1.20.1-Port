@@ -26,7 +26,6 @@ import hellfirepvp.astralsorcery.common.network.play.server.PktLiquidLine;
 import hellfirepvp.astralsorcery.common.network.play.server.PktOreScan;
 import hellfirepvp.astralsorcery.common.network.play.server.PktParticleEvent;
 import hellfirepvp.astralsorcery.common.network.play.server.PktPlayEffect;
-import hellfirepvp.astralsorcery.common.network.play.server.PktSyncAttunement;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncBlockEntity;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConfig;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncConstellation;
@@ -189,11 +188,6 @@ public class PacketChannel {
                 PktSyncGatewayList::encode,
                 PktSyncGatewayList::decode,
                 PktSyncGatewayList::handle);
-
-        register(PktSyncAttunement.class,
-                PktSyncAttunement::encode,
-                PktSyncAttunement::decode,
-                PktSyncAttunement::handle);
 
         register(PktSyncResearch.class,
                 PktSyncResearch::encode,

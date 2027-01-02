@@ -32,7 +32,6 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntityObservatoryHel
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityShootingStar;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntitySpectralTool;
 import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
-import hellfirepvp.astralsorcery.client.render.layer.LayerStarryGlow;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayItemEffects;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayPerkExperience;
@@ -76,9 +75,6 @@ import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.MenuTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.world.entity.player.Player;
@@ -125,7 +121,6 @@ public class ClientProxy extends CommonProxy {
         modBus.addListener(this::onRegisterLayerDefinitions);
 
         // Player layer registration
-        modBus.addListener(this::onAddLayers);
 
         // Keybind registration
         modBus.addListener(KeyBindingsAS::register);
@@ -228,21 +223,6 @@ public class ClientProxy extends CommonProxy {
         event.registerLayerDefinition(ModelLensColored.LAYER, ModelLensColored::createLayerDefinition);
         event.registerLayerDefinition(hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle.LAYER,
                 hellfirepvp.astralsorcery.client.model.armor.ModelArmorMantle::createBodyLayer);
-    }
-
-    /**
-     * Register player render layers (starry glow effect for attuned players).
-     */
-    @SuppressWarnings("unchecked")
-    private void onAddLayers(@Nonnull EntityRenderersEvent.AddLayers event) {
-        for (String skin : event.getSkins()) {
-            LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer =
-                    (LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>)
-                            (LivingEntityRenderer<?, ?>) event.getSkin(skin);
-            if (renderer != null) {
-                renderer.addLayer(new LayerStarryGlow(renderer));
-            }
-        }
     }
 
     private void onRegisterOverlays(@Nonnull RegisterGuiOverlaysEvent event) {
