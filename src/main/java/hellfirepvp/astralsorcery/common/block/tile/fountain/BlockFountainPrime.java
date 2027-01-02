@@ -1,26 +1,38 @@
 package hellfirepvp.astralsorcery.common.block.tile.fountain;
 
-import net.minecraft.resources.ResourceLocation;
+import hellfirepvp.astralsorcery.common.block.marble.BlockMarble;
+import hellfirepvp.astralsorcery.common.block.tile.BlockFountain;
+import hellfirepvp.astralsorcery.common.crafting.nojson.fountain.FountainEffect;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
 
-/**
- * Abstract base for fountain prime blocks. A prime block placed directly below
- * the fountain block determines which FountainEffect is active.
- */
+/** Hangs below an evershifting fountain and decides what it does. */
 public abstract class BlockFountainPrime extends Block {
 
     protected BlockFountainPrime() {
-        super(BlockBehaviour.Properties.of()
-                .strength(1.5f, 10.0f)
-                .sound(SoundType.AMETHYST)
-                .lightLevel(s -> 4)
-                .requiresCorrectToolForDrops());
+        super(BlockMarble.defaultProperties().noOcclusion());
     }
 
     @Nonnull
-    public abstract ResourceLocation getEffectId();
+    public abstract FountainEffect<?> getEffect();
+
+    @Nonnull
+    @Override
+    public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction facing,
+                                  @Nonnull BlockState facingState, @Nonnull LevelAccessor level,
+                                  @Nonnull BlockPos pos, @Nonnull BlockPos facingPos) {
+        return canSurvive(state, level, pos) ? state : Blocks.AIR.defaultBlockState();
+    }
+
+    @Override
+    public boolean canSurvive(@Nonnull BlockState state, @Nonnull LevelReader level, @Nonnull BlockPos pos) {
+        return level.getBlockState(pos.above()).getBlock() instanceof BlockFountain;
+    }
 }

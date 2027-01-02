@@ -1,33 +1,33 @@
 package hellfirepvp.astralsorcery.common.crafting.nojson.fountain;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.auxiliary.TimeStopController;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityFountain;
 import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import hellfirepvp.astralsorcery.common.util.entity.EntityUtils;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.Unit;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 import java.util.List;
 
-/**
- * Fountain effect that pulls living entities (non-players) into a capture zone
- * 4 blocks below the fountain, holding them suspended there.
- *
- * <p>Capture zone: 5×5×5 centered at fountain.pos.below(4).
- * Pull zone: capture zone expanded by 14 blocks in all directions.
- * Entities in capture zone are frozen. Entities in pull zone are drawn inward.</p>
- */
-public class FountainEffectVortex extends FountainEffect<VortexContext> {
+/** Pulls in everything that lives nearby and holds it in place below the fountain. */
+public class FountainEffectVortex extends FountainEffect<Unit> {
 
-    private static final int CAPTURE_RADIUS = 2;
-    private static final int PULL_EXTRA = 14;
+    /** How far below the middle of the fountain the vortex is. */
+    public static final double DEPTH = 4;
+
+    private static final double CAPTURE_SIZE = 5;
+    private static final double PULL_RANGE = 14;
+    private static final float CAPACITY = 125F;
 
     public FountainEffectVortex() {
         super(AstralSorcery.key("effect_vortex"));
@@ -35,50 +35,77 @@ public class FountainEffectVortex extends FountainEffect<VortexContext> {
 
     @Nonnull
     @Override
-    public VortexContext createContext(@Nonnull BlockEntityFountain fountain) {
-        return new VortexContext();
+    public Unit createContext(@Nonnull BlockEntityFountain fountain) {
+        return Unit.INSTANCE;
     }
 
     @Override
-    public void tick(@Nonnull BlockEntityFountain fountain, @Nonnull VortexContext context,
-                      int operationTick, @Nonnull OperationSegment segment) {
-        if (segment != OperationSegment.RUNNING) return;
-        Level level = fountain.getLevel();
-        if (!(level instanceof ServerLevel)) return;
+    public void tickRunning(@Nonnull ServerLevel level, @Nonnull BlockEntityFountain fountain, @Nonnull Unit context) {
+        Vec3 center = Vec3.atCenterOf(fountain.getBlockPos()).subtract(0, DEPTH, 0);
+        AABB captureBox = AABB.ofSize(center, CAPTURE_SIZE, CAPTURE_SIZE, CAPTURE_SIZE);
+        List<LivingEntity> captured = getTargets(level, captureBox);
+        float density = 0F;
+        for (LivingEntity entity : captured) {
+            float size = entity.getBbHeight() * entity.getBbWidth() * entity.getBbWidth();
+            density += size;
+            hold(level, entity, size, center);
+        }
+        fountain.consumeLiquidStarlight(Mth.ceil(density / CAPACITY / 3F));
 
-        BlockPos pos = fountain.getBlockPos();
-        double cx = pos.getX() + 0.5;
-        double cy = pos.getY() - 4.0;
-        double cz = pos.getZ() + 0.5;
+        List<LivingEntity> pulled = getTargets(level, captureBox.inflate(PULL_RANGE));
+        pulled.removeAll(captured);
+        for (LivingEntity entity : pulled) {
+            pull(level, entity, center);
+        }
+    }
 
-        AABB captureBox = new AABB(cx - CAPTURE_RADIUS, cy - CAPTURE_RADIUS, cz - CAPTURE_RADIUS,
-                cx + CAPTURE_RADIUS, cy + CAPTURE_RADIUS, cz + CAPTURE_RADIUS);
-        AABB pullBox = captureBox.inflate(PULL_EXTRA);
-        Vector3 target = new Vector3(cx, cy, cz);
+    @Nonnull
+    private static List<LivingEntity> getTargets(@Nonnull ServerLevel level, @Nonnull AABB box) {
+        return level.getEntitiesOfClass(LivingEntity.class, box,
+                entity -> entity.isAlive() && !(entity instanceof Player));
+    }
 
-        List<LivingEntity> inCapture = level.getEntitiesOfClass(LivingEntity.class, captureBox,
-                e -> e.isAlive() && !(e instanceof Player));
-        for (LivingEntity entity : inCapture) {
+    private static void hold(@Nonnull ServerLevel level, @Nonnull LivingEntity entity, float size,
+                             @Nonnull Vec3 center) {
+        TimeStopController.INSTANCE.freeze(entity);
+        if (size <= CAPACITY) {
             entity.setDeltaMovement(Vec3.ZERO);
-            entity.hurtMarked = true;
+            return;
         }
-
-        List<LivingEntity> inPull = level.getEntitiesOfClass(LivingEntity.class, pullBox,
-                e -> e.isAlive() && !(e instanceof Player) && !inCapture.contains(e));
-        for (LivingEntity entity : inPull) {
-            EntityUtils.applyVortexMotion(
-                    () -> new Vector3(entity.getX(), entity.getY(), entity.getZ()),
-                    v -> entity.setDeltaMovement(entity.getDeltaMovement().add(v.getX(), v.getY(), v.getZ())),
-                    target, CAPTURE_RADIUS + PULL_EXTRA, 1.0);
-            entity.hurtMarked = true;
+        Vec3 held = center.subtract(0, 1, 0);
+        if (entity.distanceToSqr(held) >= 0.4) {
+            entity.absMoveTo(held.x, held.y, held.z, entity.getYRot(), entity.getXRot());
+        }
+        if (entity instanceof EnderDragon) {
+            // Its parts only follow when it moves itself, and it must not tear down anything while it does
+            GameRules.BooleanValue griefing = level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING);
+            boolean allowed = griefing.get();
+            griefing.set(false, null);
+            entity.aiStep();
+            griefing.set(allowed, null);
         }
     }
 
-    @Override
-    public void transition(@Nonnull BlockEntityFountain fountain, @Nonnull VortexContext context,
-                            @Nonnull OperationSegment prev, @Nonnull OperationSegment next) {}
-
-    @Override
-    public void onReplace(@Nonnull BlockEntityFountain fountain, @Nonnull VortexContext context,
-                           @Nullable FountainEffect<?> newEffect) {}
+    private static void pull(@Nonnull ServerLevel level, @Nonnull LivingEntity entity, @Nonnull Vec3 center) {
+        TimeStopController.INSTANCE.freeze(entity);
+        EntityUtils.applyVortexMotion(() -> new Vector3(entity.position()), motion -> {
+            if (entity instanceof EnderDragon) {
+                entity.teleportTo(entity.getX() + motion.getX(), entity.getY() + motion.getY(),
+                        entity.getZ() + motion.getZ());
+                entity.setDeltaMovement(Vec3.ZERO);
+            } else {
+                entity.setDeltaMovement(entity.getDeltaMovement()
+                        .add(motion.getX(), motion.getY() * 2.5, motion.getZ()));
+                entity.hurtMarked = true;
+            }
+        }, new Vector3(center), 48, 3);
+        if (entity.distanceToSqr(center) <= 16) {
+            double horizontal = Math.max(0, (CAPTURE_SIZE - entity.getBbWidth()) / 2);
+            double vertical = Math.max(0, (CAPTURE_SIZE - entity.getBbHeight()) / 2);
+            RandomSource random = level.getRandom();
+            entity.absMoveTo(center.x + Mth.nextDouble(random, -horizontal, horizontal),
+                    center.y + Mth.nextDouble(random, -vertical, vertical),
+                    center.z + Mth.nextDouble(random, -horizontal, horizontal), entity.getYRot(), entity.getXRot());
+        }
+    }
 }

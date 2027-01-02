@@ -43,6 +43,9 @@ public class OverlayAlignmentCharge implements IGuiOverlay {
 
     private static final int BAR_WIDTH   = 194;
     private static final int BAR_HEIGHT  = 54;
+    /** The textures show the whole bar in every frame of their animation. */
+    private static final int COLUMNS = 4;
+    private static final int ROWS = 8;
     private static final int FADE_TICKS  = 15;
     private static final float FADE_STEP = 1f / FADE_TICKS;
 
@@ -119,13 +122,17 @@ public class OverlayAlignmentCharge implements IGuiOverlay {
         int chargedWidth = (int) (BAR_WIDTH * percFilled);
         int usageWidth   = (int) (BAR_WIDTH * usagePerc);
 
+        int frame = gui.getGuiTicks() % (COLUMNS * ROWS);
+        int frameLeft = frame % COLUMNS * BAR_WIDTH;
+        int frameTop = frame / COLUMNS * BAR_HEIGHT;
+
         RenderSystem.enableBlend();
 
         // Colored (filled) portion
         if (chargedWidth > 0) {
             RenderSystem.setShaderColor(1f, 1f, 1f, alphaReveal);
-            graphics.blit(TEX_CHARGE, offsetLeft, offsetTop, 0, 0,
-                    chargedWidth, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
+            graphics.blit(TEX_CHARGE, offsetLeft, offsetTop, frameLeft, frameTop,
+                    chargedWidth, BAR_HEIGHT, BAR_WIDTH * COLUMNS, BAR_HEIGHT * ROWS);
         }
 
         // Usage / missing portion
@@ -134,8 +141,8 @@ public class OverlayAlignmentCharge implements IGuiOverlay {
             RenderSystem.setShaderColor(c.getRed() / 255f, c.getGreen() / 255f, c.getBlue() / 255f, alphaReveal);
             graphics.blit(TEX_CHARGE_COLORLESS,
                     offsetLeft + chargedWidth, offsetTop,
-                    chargedWidth, 0,
-                    usageWidth, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
+                    frameLeft + chargedWidth, frameTop,
+                    usageWidth, BAR_HEIGHT, BAR_WIDTH * COLUMNS, BAR_HEIGHT * ROWS);
         }
 
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);

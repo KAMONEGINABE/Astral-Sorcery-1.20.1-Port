@@ -68,6 +68,7 @@ public class ColorsAS {
 
     public static final Color DYE_ORANGE = new Color(0xFF8C1D);
     public static final Color DEFAULT_GENERIC_PARTICLE = new Color(60, 0, 255);
+    public static final Color RESONATOR_STARFIELD = new Color(0x00063A);
     public static final Color EFFECT_BLUE_LIGHT = new Color(0x5D98D8);
     public static final Color EFFECT_BLUE_DARK = new Color(0x005ABE);
 

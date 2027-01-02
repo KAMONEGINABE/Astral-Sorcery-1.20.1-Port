@@ -3,6 +3,10 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.event;
 
+import hellfirepvp.astralsorcery.common.lib.CapabilitiesAS;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.level.ChunkEvent;
 import hellfirepvp.astralsorcery.common.item.ItemTome;
 import hellfirepvp.astralsorcery.common.item.crystal.ItemCrystalBase;
 import net.minecraft.core.BlockPos;
@@ -62,4 +66,16 @@ public final class EventHandlerMisc {
         }
     }
 
+
+    /** Decides which liquid is hidden below a chunk when it loads for the first time. */
+    @SubscribeEvent
+    public static void onChunkLoad(@Nonnull ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        chunk.getCapability(CapabilitiesAS.CHUNK_FLUID()).ifPresent(entry -> {
+            if (!entry.isInitialized()) {
+                entry.generate(level.getSeed() ^ (long) chunk.getPos().x << 32 ^ chunk.getPos().z);
+                chunk.setUnsaved(true);
+            }
+        });
+    }
 }

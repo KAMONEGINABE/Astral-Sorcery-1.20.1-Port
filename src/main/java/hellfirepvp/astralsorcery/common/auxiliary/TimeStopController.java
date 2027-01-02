@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -28,13 +29,18 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Keeps track of the areas in which the time is stopped. They don't outlast a restart. */
 public final class TimeStopController {
 
     public static final TimeStopController INSTANCE = new TimeStopController();
 
+    private static final int FREEZE_TICKS = 20;
+
     private final Map<ResourceKey<Level>, List<TimeStopZone>> zones = new HashMap<>();
+
+    private final Map<LivingEntity, Long> frozen = new WeakHashMap<>();
 
     private TimeStopController() {}
 
@@ -61,8 +67,19 @@ public final class TimeStopController {
         return zones.getOrDefault(dimension, List.of());
     }
 
+    /** Stops the time of a single entity. Has to be repeated to last longer than a second. */
+    public void freeze(@Nonnull LivingEntity entity) {
+        frozen.put(entity, entity.level().getGameTime() + FREEZE_TICKS);
+    }
+
+    private boolean isFrozen(@Nonnull LivingEntity entity) {
+        Long until = frozen.get(entity);
+        return until != null && entity.level().getGameTime() < until && TimeStopZone.canBeStopped(entity);
+    }
+
     public boolean isStopped(@Nonnull LivingEntity entity) {
-        if (zones.isEmpty() || entity.level().isClientSide()) return false;
+        if (entity.level().isClientSide()) return false;
+        if (!frozen.isEmpty() && isFrozen(entity)) return true;
         for (TimeStopZone zone : getZones(entity.level().dimension())) {
             if (zone.contains(entity.position()) && zone.affects(entity)) return true;
         }
@@ -77,6 +94,13 @@ public final class TimeStopController {
             }
         }
         return false;
+    }
+
+    @SubscribeEvent
+    public void onKnockBack(@Nonnull LivingKnockBackEvent event) {
+        if (isStopped(event.getEntity())) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

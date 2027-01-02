@@ -78,6 +78,7 @@ import hellfirepvp.astralsorcery.common.util.collision.CollisionManager;
 import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
 import hellfirepvp.astralsorcery.common.world.WorldGenerationAS;
 import hellfirepvp.astralsorcery.common.world.structure.StructureTypesAS;
+import hellfirepvp.astralsorcery.common.tile.BlockEntityTreeBeacon;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -198,6 +199,7 @@ public class CommonProxy {
 
         // Misc: lectern+tome journal open, crystal toss tracking
         forgeBus.register(EventHandlerMisc.class);
+        forgeBus.addListener(BlockEntityTreeBeacon::onTreeGrow);
 
         // Event helpers: register event listeners and tick handlers
         EventHelperDamageCancelling.attachListeners(forgeBus);

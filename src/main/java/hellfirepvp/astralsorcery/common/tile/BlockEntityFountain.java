@@ -1,8 +1,10 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.FountainEffects;
 import hellfirepvp.astralsorcery.common.block.tile.fountain.BlockFountainPrime;
 import hellfirepvp.astralsorcery.common.crafting.nojson.FountainEffectRegistry;
 import hellfirepvp.astralsorcery.common.crafting.nojson.fountain.FountainEffect;
+import hellfirepvp.astralsorcery.common.fluid.FluidLiquidStarlight;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.StructuresAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
@@ -11,7 +13,8 @@ import hellfirepvp.astralsorcery.common.util.tile.PrecisionSingleFluidTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -23,134 +26,103 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * Block entity for the Fountain.
- * Consumes liquid starlight for area effects determined by the BlockFountainPrime
- * block placed directly below the fountain. The effect progresses through
- * STARTUP â†’ PREPARATION â†’ RUNNING phases.
+ * The evershifting fountain. Runs on liquid starlight from the chalice above it, and does what the
+ * {@link BlockFountainPrime} below it says.
  */
 public class BlockEntityFountain extends BlockEntityTick {
 
     private static final int CAPACITY_MB = 16000;
+    private static final int STARLIGHT_CAPACITY_MB = 12800;
+    private static final int STARLIGHT_DRAW_INTERVAL = 100;
+    private static final int STARLIGHT_DRAW_MB = 400;
 
-    @Nonnull
-    private final PrecisionSingleFluidTank tank;
-    private final LazyOptional<IFluidHandler> fluidCap;
-
+    private final PrecisionSingleFluidTank tank = new PrecisionSingleFluidTank(CAPACITY_MB);
+    private final LazyOptional<IFluidHandler> fluidCap = LazyOptional.of(() -> new TankWrapper(tank));
 
     @Nullable
     private FountainEffect<?> currentEffect = null;
+    /** Only there on the server. */
     @Nullable
-    private Object currentContext = null;
-    @Nonnull
-    private FountainEffect.OperationSegment currentSegment = FountainEffect.OperationSegment.INACTIVE;
+    private Object effectContext = null;
     private int operationTick = 0;
+    private int liquidStarlight = 0;
+    private int ticksUntilDraw = 0;
 
     public BlockEntityFountain(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(BlockEntityTypesAS.FOUNTAIN.get(), pos, state);
-        this.tank = new PrecisionSingleFluidTank(CAPACITY_MB);
-        this.fluidCap = LazyOptional.of(() -> new TankWrapper(tank));
+        this.tank.addUpdateFunction(this::markForUpdate);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (isClientSide()) return;
-
-        Level level = getLevel();
-        if (level == null) return;
-
-        if (!hasMultiblock()) {
-            clearEffect();
-            return;
-        }
-
-        // Detect which prime block is below the fountain
-        BlockState primeState = level.getBlockState(worldPosition.below());
-        FountainEffect<?> detectedEffect = null;
-        if (primeState.getBlock() instanceof BlockFountainPrime prime) {
-            detectedEffect = FountainEffectRegistry.getEffect(prime.getEffectId());
-        }
-
-        // If the prime changed, reset effect state
-        if (detectedEffect != currentEffect) {
-            if (currentEffect != null && currentContext != null) {
-                uncheckedOnReplace(currentEffect, currentContext, detectedEffect);
+        if (getLevel() instanceof ServerLevel level) {
+            if (hasMultiblock()) {
+                operate(level);
             }
-            currentEffect = detectedEffect;
-            currentContext = detectedEffect != null ? detectedEffect.createContext(this) : null;
-            currentSegment = detectedEffect != null
-                    ? FountainEffect.OperationSegment.STARTUP
-                    : FountainEffect.OperationSegment.INACTIVE;
+        } else if (isClientSide()) {
+            FountainEffects.tick(this);
+        }
+    }
+
+    private void operate(@Nonnull ServerLevel level) {
+        FountainEffect<?> effect = level.getBlockState(worldPosition.below()).getBlock()
+                instanceof BlockFountainPrime prime ? prime.getEffect() : null;
+        drawLiquidStarlight(level, effect != null);
+        if (effect != null && !consumeLiquidStarlight(1)) {
+            effect = null;
+        }
+        if (effect != currentEffect) {
+            currentEffect = effect;
+            effectContext = null;
             operationTick = 0;
             markForUpdate();
         }
+        if (effect == null) return;
+        if (getSegment() != FountainEffect.OperationSegment.RUNNING) {
+            operationTick++;
+            markForUpdate();
+        }
+        if (getSegment() == FountainEffect.OperationSegment.RUNNING) {
+            run(level, effect);
+        }
+    }
 
-        if (currentEffect == null || currentContext == null) return;
+    @SuppressWarnings("unchecked")
+    private <C> void run(@Nonnull ServerLevel level, @Nonnull FountainEffect<C> effect) {
+        if (effectContext == null) {
+            effectContext = effect.createContext(this);
+        }
+        effect.tickRunning(level, this, (C) effectContext);
+    }
 
-        FluidStack stored = tank.getFluid();
-        if (stored.isEmpty()) {
-            clearEffect();
+    private void drawLiquidStarlight(@Nonnull ServerLevel level, boolean needed) {
+        if (--ticksUntilDraw > 0) return;
+        ticksUntilDraw = STARLIGHT_DRAW_INTERVAL;
+        if (!needed || liquidStarlight >= STARLIGHT_CAPACITY_MB
+                || !(level.getBlockEntity(worldPosition.above()) instanceof BlockEntityChalice chalice)
+                || !(chalice.getTank().getFluid().getFluid() instanceof FluidLiquidStarlight)) {
             return;
         }
-        tank.drain(1, IFluidHandler.FluidAction.EXECUTE);
-
-        // Advance segment when its duration is reached
-        if (currentSegment.duration > 0 && operationTick >= currentSegment.duration) {
-            FountainEffect.OperationSegment next = nextSegment(currentSegment);
-            uncheckedTransition(currentEffect, currentContext, currentSegment, next);
-            currentSegment = next;
-            operationTick = 0;
-        }
-
-        // Tick counter only advances during timed phases
-        if (currentSegment == FountainEffect.OperationSegment.STARTUP
-                || currentSegment == FountainEffect.OperationSegment.PREPARATION) {
-            operationTick++;
-        }
-
-        uncheckedTick(currentEffect, currentContext);
-        markForUpdate();
+        liquidStarlight += chalice.getTank().drain(STARLIGHT_DRAW_MB, IFluidHandler.FluidAction.EXECUTE).getAmount();
+        setChanged();
     }
 
-    private void clearEffect() {
-        if (currentEffect != null && currentContext != null) {
-            uncheckedOnReplace(currentEffect, currentContext, null);
-        }
-        currentEffect = null;
-        currentContext = null;
-        currentSegment = FountainEffect.OperationSegment.INACTIVE;
-        operationTick = 0;
+    /** @return false if there wasn't enough, in which case nothing is left */
+    public boolean consumeLiquidStarlight(int amount) {
+        boolean enough = liquidStarlight >= amount;
+        liquidStarlight = enough ? liquidStarlight - amount : 0;
+        setChanged();
+        return enough;
     }
-
-    @SuppressWarnings("unchecked")
-    private <C> void uncheckedTick(FountainEffect<C> effect, Object context) {
-        effect.tick(this, (C) context, operationTick, currentSegment);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <C> void uncheckedTransition(FountainEffect<C> effect, Object context,
-                                          FountainEffect.OperationSegment prev,
-                                          FountainEffect.OperationSegment next) {
-        effect.transition(this, (C) context, prev, next);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <C> void uncheckedOnReplace(FountainEffect<C> effect, Object context,
-                                         @Nullable FountainEffect<?> newEffect) {
-        effect.onReplace(this, (C) context, newEffect);
-    }
-
-    private FountainEffect.OperationSegment nextSegment(FountainEffect.OperationSegment current) {
-        return switch (current) {
-            case INACTIVE, STARTUP -> FountainEffect.OperationSegment.PREPARATION;
-            case PREPARATION, RUNNING -> FountainEffect.OperationSegment.RUNNING;
-        };
-    }
-
 
     @Nonnull
     public PrecisionSingleFluidTank getTank() {
         return tank;
+    }
+
+    public int getLiquidStarlight() {
+        return liquidStarlight;
     }
 
     @Nullable
@@ -158,9 +130,14 @@ public class BlockEntityFountain extends BlockEntityTick {
         return currentEffect;
     }
 
+    public int getOperationTick() {
+        return operationTick;
+    }
+
     @Nonnull
-    public FountainEffect.OperationSegment getCurrentSegment() {
-        return currentSegment;
+    public FountainEffect.OperationSegment getSegment() {
+        return currentEffect == null ? FountainEffect.OperationSegment.INACTIVE
+                : FountainEffect.OperationSegment.at(operationTick);
     }
 
     @Nonnull
@@ -171,7 +148,7 @@ public class BlockEntityFountain extends BlockEntityTick {
 
     @Nonnull
     @Override
-    public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
+    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, @Nullable Direction side) {
         if (cap == ForgeCapabilities.FLUID_HANDLER) {
             return fluidCap.cast();
         }
@@ -187,32 +164,23 @@ public class BlockEntityFountain extends BlockEntityTick {
     @Override
     public void readCustomNBT(@Nonnull CompoundTag compound) {
         super.readCustomNBT(compound);
-        this.tank.readNBT(compound.getCompound("tank"));
+        tank.readNBT(compound.getCompound("tank"));
+        operationTick = compound.getInt("tickActiveFountainEffect");
+        liquidStarlight = compound.getInt("mbLiquidStarlight");
+        currentEffect = compound.contains("currentEffect")
+                ? FountainEffectRegistry.getEffect(ResourceLocation.tryParse(compound.getString("currentEffect")))
+                : null;
     }
 
     @Override
     public void writeCustomNBT(@Nonnull CompoundTag compound) {
         super.writeCustomNBT(compound);
         compound.put("tank", tank.writeNBT());
-    }
-
-    @Override
-    public void readSaveNBT(@Nonnull CompoundTag compound) {
-        super.readSaveNBT(compound);
-        this.operationTick = compound.getInt("operationTick");
-        String segName = compound.getString("segment");
-        try {
-            this.currentSegment = FountainEffect.OperationSegment.valueOf(segName);
-        } catch (IllegalArgumentException e) {
-            this.currentSegment = FountainEffect.OperationSegment.INACTIVE;
+        compound.putInt("tickActiveFountainEffect", operationTick);
+        compound.putInt("mbLiquidStarlight", liquidStarlight);
+        if (currentEffect != null) {
+            compound.putString("currentEffect", currentEffect.getId().toString());
         }
-    }
-
-    @Override
-    public void writeSaveNBT(@Nonnull CompoundTag compound) {
-        super.writeSaveNBT(compound);
-        compound.putInt("operationTick", operationTick);
-        compound.putString("segment", currentSegment.name());
     }
 
     private static class TankWrapper implements IFluidHandler {

@@ -111,7 +111,7 @@ public class BlockGeometry {
     }
 
     @Nonnull
-    public static List<BlockPos> getVerticalCone(@Nonnull BlockPos offset, int flatRadius) {
+    public static List<BlockPos> getVerticalCone(@Nonnull BlockPos offset, int flatRadius, int bottom) {
         List<BlockPos> out = new ArrayList<>();
 
         int lX = offset.getX() - flatRadius;
@@ -119,10 +119,10 @@ public class BlockGeometry {
         int lZ = offset.getZ() - flatRadius;
         int hZ = offset.getZ() + flatRadius;
 
-        for (int yy = offset.getY(); yy > 0; yy--) {
+        for (int yy = offset.getY(); yy > bottom; yy--) {
             for (int xx = lX; xx <= hX; xx++) {
                 for (int zz = lZ; zz <= hZ; zz++) {
-                    float perc = (float) yy / offset.getY();
+                    float perc = (float) (yy - bottom) / (offset.getY() - bottom);
                     float dstAllowed = flatRadius * perc;
                     double dX = offset.getX() - xx;
                     double dZ = offset.getZ() - zz;

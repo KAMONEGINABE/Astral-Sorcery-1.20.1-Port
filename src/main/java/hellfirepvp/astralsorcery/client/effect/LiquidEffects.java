@@ -1,13 +1,17 @@
 package hellfirepvp.astralsorcery.client.effect;
 
 import hellfirepvp.astralsorcery.client.util.RenderingFluidUtils;
+import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
 import hellfirepvp.astralsorcery.common.crafting.recipe.infusion.ActiveLiquidInfusionRecipe;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityChalice;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityInfuser;
-import hellfirepvp.astralsorcery.common.lib.ColorsAS;
-import net.minecraft.util.RandomSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -83,6 +87,23 @@ public final class LiquidEffects {
             EffectHelper.sparkleFloating(from.lerp(to, at / length).add(randomOffset(0.05)), color,
                     0.15F + RAND.nextFloat() * 0.2F, 20 + RAND.nextInt(35));
         }
+    }
+
+    /** Sprays drops of a liquid out of the ground for a while. */
+    public static void playFountain(@Nonnull BlockPos pos, @Nonnull Fluid fluid) {
+        Color color = RenderingFluidUtils.getParticleColor(new FluidStack(fluid, FluidType.BUCKET_VOLUME));
+        Vec3 at = Vec3.atLowerCornerOf(pos);
+        ClientLevel level = Minecraft.getInstance().level;
+        float alpha = level == null ? 1F : DayTimeHelper.getCurrentDaytimeDistribution(level);
+        EffectManager.getInstance().spawn(new FXSource(at, 40 + RAND.nextInt(30), age -> {
+            Vec3 direction = new Vec3(RAND.nextFloat() - 0.5, RAND.nextFloat() * 4, RAND.nextFloat() - 0.5).normalize();
+            EffectHelper.cube(at, color, 0.1F + RAND.nextFloat() * 0.05F, 4F + RAND.nextFloat() * 6F,
+                            40 + RAND.nextInt(40))
+                    .setMotion(direction.x * (0.01 + RAND.nextFloat() * 0.015),
+                            direction.y * (0.1 + RAND.nextFloat() * 0.015),
+                            direction.z * (0.01 + RAND.nextFloat() * 0.015))
+                    .setGravity(0.003F).setAlpha(alpha);
+        }));
     }
 
     private static void pull(@Nonnull Vec3 from, @Nonnull Vec3 to, @Nonnull Color color, float scale, int ticks) {
