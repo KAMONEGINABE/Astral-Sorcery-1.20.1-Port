@@ -1,4 +1,5 @@
 {
+  "parent": "block/block",
   "loader": "forge:composite",
   "children": {
     "solid": {
@@ -8,5 +9,8 @@
       "parent": "astralsorcery:block/celestial_crystal_cluster_2_translucent",
       "render_type": "minecraft:translucent"
     }
+  },
+  "textures": {
+    "particle": "astralsorcery:block/crystal/celestial_cluster_stage_3"
   }
 }

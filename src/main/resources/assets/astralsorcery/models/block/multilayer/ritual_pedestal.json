@@ -1,4 +1,5 @@
 {
+  "parent": "block/block",
   "loader": "forge:composite",
   "textures": {
     "particle": "astralsorcery:block/ritual_pedestal"

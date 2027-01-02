@@ -67,6 +67,7 @@ import hellfirepvp.astralsorcery.common.CommonProxy;
 import hellfirepvp.astralsorcery.common.block.tile.BlockPrism;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
 import hellfirepvp.astralsorcery.common.data.research.ProgressionTier;
+import hellfirepvp.astralsorcery.common.item.ItemInfusedGlass;
 import hellfirepvp.astralsorcery.common.item.ItemResonator;
 import hellfirepvp.astralsorcery.common.item.block.ItemBlockCrystalCluster;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
@@ -279,6 +280,8 @@ public class ClientProxy extends CommonProxy {
                         return ItemResonator.getSelectedUpgrade(stack).ordinal()
                                 / (float) ItemResonator.ResonatorUpgrade.values().length;
                     });
+            ItemProperties.register(ItemsAS.INFUSED_GLASS.get(), new ResourceLocation("engraved"),
+                    (stack, level, entity, seed) -> ItemInfusedGlass.getEngraving(stack) != null ? 1F : 0F);
             for (ItemBlockCrystalCluster cluster : List.of(ItemsAS.CELESTIAL_CRYSTAL_CLUSTER_ITEM.get(),
                     ItemsAS.GEM_CRYSTAL_CLUSTER_ITEM.get())) {
                 ItemProperties.register(cluster, new ResourceLocation("stage"),
