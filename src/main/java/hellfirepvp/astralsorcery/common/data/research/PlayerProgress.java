@@ -43,6 +43,7 @@ public class PlayerProgress {
     private static final String TAG_SEEN = "seenConstellations";
     private static final String TAG_UNLOCKED_RESEARCH = "unlockedResearch";
     private static final String TAG_PERKS = "perkData";
+    private static final String TAG_TOME = "tomeReceived";
     private static final String TAG_PAPERS = "storedConstellationPapers";
     private static final String TAG_PERK_ABILITIES = "usePerkAbilities";
 
@@ -50,6 +51,7 @@ public class PlayerProgress {
     @Nonnull
     private ProgressionTier tierReached = ProgressionTier.DISCOVERY;
     private boolean onceAttuned = false;
+    private boolean tomeReceived = false;
     @Nullable
     private ResourceLocation attunedConstellation = null;
     @Nonnull
@@ -176,6 +178,15 @@ public class PlayerProgress {
         storedConstellationPapers.addAll(constellations);
     }
 
+    /** Whether the player got the tome that everyone starts with. */
+    public boolean didReceiveTome() {
+        return tomeReceived;
+    }
+
+    public void setTomeReceived(boolean received) {
+        this.tomeReceived = received;
+    }
+
     // ---- Perks ----
 
     @Nonnull
@@ -238,6 +249,7 @@ public class PlayerProgress {
         CompoundTag tag = new CompoundTag();
         tag.putInt(TAG_TIER, tierReached.ordinal());
         tag.putBoolean(TAG_ATTUNED, onceAttuned);
+        tag.putBoolean(TAG_TOME, tomeReceived);
         if (attunedConstellation != null) {
             tag.putString(TAG_CONSTELLATION, attunedConstellation.toString());
         }
@@ -283,6 +295,7 @@ public class PlayerProgress {
         this.tierReached = (tierOrd >= 0 && tierOrd < tiers.length)
                 ? tiers[tierOrd] : ProgressionTier.DISCOVERY;
         this.onceAttuned = tag.getBoolean(TAG_ATTUNED);
+        this.tomeReceived = tag.getBoolean(TAG_TOME);
         this.attunedConstellation = tag.contains(TAG_CONSTELLATION)
                 ? ResourceLocation.tryParse(tag.getString(TAG_CONSTELLATION))
                 : null;
@@ -328,6 +341,7 @@ public class PlayerProgress {
         tag.remove(TAG_CONSTELLATION);
         tag.remove(TAG_PERKS);
         tag.remove(TAG_PAPERS);
+        tag.remove(TAG_TOME);
         tag.remove(TAG_PERK_ABILITIES);
         return tag;
     }
@@ -349,6 +363,7 @@ public class PlayerProgress {
     public void copyFrom(@Nonnull PlayerProgress other) {
         this.tierReached = other.tierReached;
         this.onceAttuned = other.onceAttuned;
+        this.tomeReceived = other.tomeReceived;
         this.attunedConstellation = other.attunedConstellation;
         this.discoveredConstellations.clear();
         this.discoveredConstellations.addAll(other.discoveredConstellations);

@@ -54,6 +54,9 @@ public final class CommonConfig {
     /** Whether collector crystals can collect starlight during the day (reduced). */
     public final ForgeConfigSpec.BooleanValue allowDaytimeCollection;
 
+    /** Whether players get a tome when they join for the first time. */
+    public final ForgeConfigSpec.BooleanValue giveJournalOnJoin;
+
     /** Whether beams of colored lenses affect players. */
     public final ForgeConfigSpec.BooleanValue coloredLensesAffectPlayers;
 
@@ -147,6 +150,12 @@ public final class CommonConfig {
     // ========================================================================
 
     private CommonConfig(@Nonnull ForgeConfigSpec.Builder builder) {
+        builder.push("general");
+        giveJournalOnJoin = builder
+                .comment("If set to true, players get a journal when they join the server for the first time")
+                .define("giveJournalOnJoin", true);
+        builder.pop();
+
         // --- Starlight Network ---
         builder.push("starlight_network");
         maxNetworkRange = builder

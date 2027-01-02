@@ -110,6 +110,22 @@ public class TomeGameTests {
     }
 
     @GameTest(template = PLATFORM)
+    public void testNewPlayersGetOneTome(GameTestHelper helper) {
+        CrystalGameTests.withPlayer(helper, ItemStack.EMPTY, player -> {
+            ResearchManager.onPlayerLogin(player);
+            ResearchManager.onPlayerLogin(player);
+            int tomes = player.getInventory().countItem(ItemsAS.TOME.get());
+            helper.assertTrue(tomes == 1, "Tomes: " + tomes);
+            PlayerProgress progress = ResearchHelper.getProgress(player);
+            helper.assertTrue(progress.hasResearch(ResearchProgression.DISCOVERY), "Must know the first research");
+            PlayerProgress loaded = new PlayerProgress();
+            loaded.readFromNBT(progress.writeToNBT());
+            helper.assertTrue(loaded.didReceiveTome(), "Must be saved");
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
     public void testNewTierTellsWhatWasLearned(GameTestHelper helper) {
         PlayerProgress progress = new PlayerProgress();
         ResearchManager.grantEligibleProgressions(progress);

@@ -3,7 +3,7 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.event;
 
-import hellfirepvp.astralsorcery.common.data.research.PlayerProgressManager;
+import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkTree;
 import hellfirepvp.astralsorcery.common.perk.PerkAttributeHelper;
@@ -52,7 +52,7 @@ public class EventHandlerPerks {
     public void onPlayerLogin(@Nonnull PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             PacketChannel.sendToPlayer(PktSyncPerkTree.create(), player);
-            PlayerProgressManager.syncProgress(player);
+            ResearchManager.onPlayerLogin(player);
             PerkEffectHelper.onPlayerConnectEvent(player);
         }
     }

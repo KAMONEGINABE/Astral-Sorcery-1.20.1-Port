@@ -5,6 +5,8 @@ import hellfirepvp.astralsorcery.common.block.tile.BlockAltar;
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
 import hellfirepvp.astralsorcery.common.constellation.IMajorConstellation;
+import hellfirepvp.astralsorcery.common.data.config.CommonConfig;
+import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncModifierSource;
 import hellfirepvp.astralsorcery.common.network.play.server.PktSyncPerkActivity;
@@ -17,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
@@ -90,7 +93,7 @@ public final class ResearchManager {
 
     /**
      * Called on player login to ensure they have DISCOVERY research and any
-     * progressions they have already earned through their tier.
+     * progressions they have already earned through their tier. Gives them a tome the first time.
      */
     public static void onPlayerLogin(@Nonnull ServerPlayer player) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
@@ -98,6 +101,10 @@ public final class ResearchManager {
         // Always grant DISCOVERY — every player starts here
         progress.forceGainResearch(ResearchProgression.DISCOVERY);
         grantEligibleProgressions(progress);
+        if (CommonConfig.CONFIG.giveJournalOnJoin.get() && !progress.didReceiveTome()
+                && player.getInventory().add(new ItemStack(ItemsAS.TOME.get()))) {
+            progress.setTomeReceived(true);
+        }
         sync(player);
     }
 
