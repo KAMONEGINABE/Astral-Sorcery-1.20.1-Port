@@ -2,15 +2,12 @@ package hellfirepvp.astralsorcery.client;
 
 import hellfirepvp.astralsorcery.common.constellation.ConstellationRegistry;
 import hellfirepvp.astralsorcery.common.constellation.IConstellation;
-import hellfirepvp.astralsorcery.common.constellation.IWeakConstellation;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.item.ItemConstellationPaper;
 import hellfirepvp.astralsorcery.common.item.ItemEnchantmentAmulet;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
-import hellfirepvp.astralsorcery.common.item.block.ItemBlockCollectorCrystal;
 import hellfirepvp.astralsorcery.common.item.lens.ItemColoredLens;
 import hellfirepvp.astralsorcery.common.item.wand.ItemIlluminationWand;
-import hellfirepvp.astralsorcery.common.lib.BlocksAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.util.ColorUtils;
 import net.minecraft.resources.ResourceLocation;
@@ -38,8 +35,6 @@ final class ItemColorsAS {
     private ItemColorsAS() {}
 
     static void register(@Nonnull RegisterColorHandlersEvent.Item event) {
-        event.register(ItemColorsAS::collectorCrystal,
-                BlocksAS.COLLECTOR_CRYSTAL.get(), BlocksAS.CELESTIAL_COLLECTOR_CRYSTAL.get());
         event.register(ItemColorsAS::coloredLens, itemsOfType(ItemColoredLens.class));
         event.register(ItemColorsAS::mantle, itemsOfType(ItemMantle.class));
         event.register(ItemColorsAS::constellationPaper, ItemsAS.CONSTELLATION_PAPER.get());
@@ -53,12 +48,6 @@ final class ItemColorsAS {
                 .map(RegistryObject::get)
                 .filter(type::isInstance)
                 .toArray(ItemLike[]::new);
-    }
-
-    private static int collectorCrystal(@Nonnull ItemStack stack, int tintIndex) {
-        if (tintIndex != 0 || !(stack.getItem() instanceof ItemBlockCollectorCrystal item)) return NO_TINT;
-        IWeakConstellation cst = item.getAttunedConstellation(stack);
-        return cst != null ? cst.getConstellationColor().getRGB() : NO_TINT;
     }
 
     private static int coloredLens(@Nonnull ItemStack stack, int tintIndex) {
