@@ -10,31 +10,26 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
+import java.awt.Color;
 
-/** Random lightbeams rising from around the altar base while crafting. */
+/** Beams of light that rise around the altar. */
 @OnlyIn(Dist.CLIENT)
 public class EffectAltarDefaultLightbeams extends AltarRecipeEffect {
 
     @Override
-    public void onTick(@Nonnull BlockEntityAltar altar,
-                        @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
-        if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE) return;
-        if (RAND.nextInt(8) != 0) return;
-        Vec3 center = altarCenter(altar);
-        double reach = Math.max(1.5, pillarReach(altar.getAltarType()) * 0.85);
-        Vec3 from = new Vec3(
-                center.x + (RAND.nextDouble() - 0.5) * reach * 2,
-                center.y - 0.6,
-                center.z + (RAND.nextDouble() - 0.5) * reach * 2);
-        Vec3 to = from.add(0, 5 + RAND.nextFloat() * 3, 0);
-        EffectHelper.lightbeamStarlight(from, to, 40 + RAND.nextInt(30));
+    public void onTick(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
+        if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE || RAND.nextInt(8) != 0) return;
+
+        float range = (float) pillarReach(altar.getAltarType()) * 0.85F;
+        Vec3 from = Vec3.atBottomCenterOf(altar.getBlockPos()).add(randomOffset(range), -0.6, randomOffset(range));
+        EffectHelper.lightbeam(from, from.add(0, 5F + RAND.nextFloat() * 3F, 0), Color.WHITE, 1F,
+                40 + RAND.nextInt(30));
     }
 
     @Override
-    public void onRender(@Nonnull BlockEntityAltar altar,
-                          @Nonnull ActiveSimpleAltarRecipe.CraftState state,
-                          @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
-                          float partialTick, int packedLight) {}
+    public void onRender(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state,
+                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
+                         float partialTick, int packedLight) {}
 
     @Override
     public void onCraftingFinish(@Nonnull BlockEntityAltar altar, boolean isChaining) {}

@@ -10,29 +10,38 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nonnull;
-import java.awt.Color;
 
-/** Orbiting sparkles tracing the edge of the altar's outer ring. */
+/** Two lights that run along the edge of the altar structure. */
 @OnlyIn(Dist.CLIENT)
-public class EffectFocusEdge extends AltarRecipeEffect {
+public class EffectFocusEdge extends AltarRecipeEffect implements IFocusEffect {
 
-    private static final Color EDGE_COLOR = new Color(200, 220, 255);
-
-    @Override
-    public void onTick(@Nonnull BlockEntityAltar altar,
-                        @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
-        if (state != ActiveSimpleAltarRecipe.CraftState.ACTIVE) return;
-        if (RAND.nextInt(3) != 0) return;
-        Vec3 center = altarCenter(altar).add(0, 0.1, 0);
-        float radius = (float) Math.max(1.2, pillarReach(altar.getAltarType()) * 0.9);
-        EffectHelper.orbitalRingFX(center, EDGE_COLOR, radius, 1, 0.07f, 40);
+    private void playEdge(@Nonnull ActiveSimpleAltarRecipe craft, @Nonnull Vec3 pos) {
+        fadingParticle(pos, getFocusColor(craft, RAND), 0.1F + RAND.nextFloat() * 0.5F).setMaxAge(50);
+        if (RAND.nextInt(12) == 0) {
+            EffectHelper.lightbeam(pos, pos.add(0, 3F + RAND.nextFloat() * 2F, 0), getFocusColor(craft, RAND),
+                    1F, 48);
+        }
     }
 
     @Override
-    public void onRender(@Nonnull BlockEntityAltar altar,
-                          @Nonnull ActiveSimpleAltarRecipe.CraftState state,
-                          @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
-                          float partialTick, int packedLight) {}
+    public void onTick(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state) {
+        ActiveSimpleAltarRecipe craft = altar.getActiveRecipe();
+        if (craft == null || state != ActiveSimpleAltarRecipe.CraftState.ACTIVE) return;
+
+        double reach = pillarReach(altar.getAltarType());
+        double length = reach * 2 + 1;
+        float done = getClientTick() % 200L / 200F;
+        Vec3 corner = Vec3.atLowerCornerOf(altar.getBlockPos()).add(-reach, 0.1, -reach);
+        double x = Math.min(1F, done * 2F) * length;
+        double z = Math.min(1F, 2F - done * 2F) * length;
+        playEdge(craft, corner.add(x, 0, z));
+        playEdge(craft, corner.add(length - x, 0, length - z));
+    }
+
+    @Override
+    public void onRender(@Nonnull BlockEntityAltar altar, @Nonnull ActiveSimpleAltarRecipe.CraftState state,
+                         @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource bufferSource,
+                         float partialTick, int packedLight) {}
 
     @Override
     public void onCraftingFinish(@Nonnull BlockEntityAltar altar, boolean isChaining) {}

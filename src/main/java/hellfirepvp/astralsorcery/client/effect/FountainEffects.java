@@ -59,7 +59,7 @@ public final class FountainEffects {
             AbstractRenderableTexture texture =
                     isVortex ? TexturesAS.TEX_FOUNTAIN_VORTEX : TexturesAS.TEX_FOUNTAIN_LIQUID;
             plane = new FXSpritePlane(Vec3.atCenterOf(pos), texture.getKey(), isVortex ? 5 : 4, 8,
-                    () -> isShown(fountain, effect, OperationSegment.STARTUP)).setScale(5.5F);
+                    () -> isShown(fountain, effect, OperationSegment.STARTUP)).setRotation(45F).setScale(5.5F);
             EffectManager.getInstance().spawn(plane);
         }
         plane.setAlpha(OperationSegment.STARTUP.getPercent(fountain.getOperationTick()));

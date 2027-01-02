@@ -4,7 +4,6 @@ import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import hellfirepvp.astralsorcery.common.entity.EntityGrapplingHook;
 import hellfirepvp.astralsorcery.common.item.base.AlignmentChargeConsumer;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
-import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -45,7 +44,7 @@ public class ItemGrappleWand extends ItemAS implements AlignmentChargeConsumer {
         }
         if (!player.getCooldowns().isOnCooldown(this) &&
                 AlignmentChargeHandler.INSTANCE.drainCharge(player, LogicalSide.SERVER, COST_PER_GRAPPLE, false)) {
-            level.addFreshEntity(new EntityGrapplingHook(EntityTypesAS.GRAPPLING_HOOK.get(), level, player));
+            level.addFreshEntity(new EntityGrapplingHook(level, player));
             player.getCooldowns().addCooldown(this, 40);
         }
         return InteractionResultHolder.consume(held);

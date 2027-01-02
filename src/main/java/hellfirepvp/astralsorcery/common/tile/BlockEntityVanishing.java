@@ -1,5 +1,6 @@
 package hellfirepvp.astralsorcery.common.tile;
 
+import hellfirepvp.astralsorcery.client.effect.LightEffects;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
@@ -36,7 +37,12 @@ public class BlockEntityVanishing extends BlockEntityTick {
         Level level = getLevel();
         if (level == null) return;
 
-        if (!level.isClientSide() && getTicksExisted() % 5 == 0) {
+        if (level.isClientSide()) {
+            LightEffects.playVanishing(getBlockPos(), level.getRandom());
+            return;
+        }
+
+        if (getTicksExisted() % 5 == 0) {
             boolean removeBlock = true;
 
             List<Player> players = level.getEntitiesOfClass(Player.class,

@@ -17,6 +17,7 @@ import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -97,7 +98,10 @@ public abstract class ItemCrystalBase extends ItemAS implements CrystalAttribute
                 location.getX(), location.getY(), location.getZ(), stack);
         crystal.load(location.saveWithoutId(new CompoundTag()));
         crystal.lifespan = Integer.MAX_VALUE;
-        crystal.setHighlightColor(getItemEntityColor().getRGB() & 0xFFFFFF);
+        crystal.applyColor(getItemEntityColor());
+        if (location instanceof ItemEntity item) {
+            crystal.setReplacedEntity(item);
+        }
         return crystal;
     }
 }

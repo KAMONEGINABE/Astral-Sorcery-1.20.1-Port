@@ -72,7 +72,7 @@ public class RenderRefractionTable implements BlockEntityRenderer<BlockEntityRef
         float alpha = tile.getRunProgress() * 0.8F;
         float min = 0.5F - HALO_SIZE / 2F;
         float max = 0.5F + HALO_SIZE / 2F;
-        VertexConsumer buffer = buffers.getBuffer(RenderTypesAS.facingSprite(TexturesAS.TEX_HALO_INFUSION.getKey()));
+        VertexConsumer buffer = buffers.getBuffer(RenderTypesAS.facingSpriteTranslucent(TexturesAS.TEX_HALO_INFUSION.getKey()));
         Matrix4f matrix = poseStack.last().pose();
         RenderingUtils.vertex(buffer, matrix, min, 0.8F, max, 1, 1, 1, alpha, u, v + size);
         RenderingUtils.vertex(buffer, matrix, max, 0.8F, max, 1, 1, 1, alpha, u + size, v + size);

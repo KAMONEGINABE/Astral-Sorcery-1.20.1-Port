@@ -137,28 +137,11 @@ public final class RenderTypesAS {
     // =========================================================================
 
     /**
-     * Generic particle rendering: textured quads with additive blending,
+     * Generic particle rendering: textured quads,
      * no depth write, no culling. Used by most AS particle effects.
      */
     public static final RenderType EFFECT_FX_GENERIC_PARTICLE = createType(
             "effect_fx_generic_particle",
-            DefaultVertexFormat.POSITION_COLOR_TEX,
-            VertexFormat.Mode.QUADS,
-            256,
-            false, true,
-            RenderType.CompositeState.builder()
-                    .setShaderState(Shaders.POSITION_COLOR_TEX)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            TEX_PARTICLE_SMALL, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .setCullState(NO_CULL)
-                    .setLightmapState(LIGHTMAP_DISABLED)
-                    .createCompositeState(false));
-
-    /** Like the generic particle, but it can also be darker than what is behind it. */
-    public static final RenderType EFFECT_FX_DARK_PARTICLE = createType(
-            "effect_fx_dark_particle",
             DefaultVertexFormat.POSITION_COLOR_TEX,
             VertexFormat.Mode.QUADS,
             256,
@@ -184,7 +167,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_PARTICLE_SMALL, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setDepthTestState(SEE_THROUGH)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
@@ -204,7 +187,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_PARTICLE_LARGE, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
@@ -248,7 +231,7 @@ public final class RenderTypesAS {
                     .createCompositeState(false));
 
     /**
-     * Lightning effect: jagged line segments with additive blending.
+     * Lightning effect: jagged line segments.
      */
     public static final RenderType EFFECT_FX_LIGHTNING = createType(
             "effect_fx_lightning",
@@ -260,7 +243,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_LIGHTNING, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
@@ -279,7 +262,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_BURST, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
@@ -322,7 +305,7 @@ public final class RenderTypesAS {
                     .createCompositeState(false));
 
     /**
-     * Halo/glow rendering: large additive quads behind crystals and altars.
+     * Halo/glow rendering: large quads behind crystals and altars.
      */
     public static final RenderType EFFECT_FX_HALO = createType(
             "effect_fx_halo",
@@ -334,7 +317,7 @@ public final class RenderTypesAS {
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(
                             TEX_HALO, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(NORMAL_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
@@ -365,8 +348,22 @@ public final class RenderTypesAS {
         return FACING_SPRITE.apply(texture);
     }
 
-    private static final Function<ResourceLocation, RenderType> FACING_SPRITE = Util.memoize(texture -> createType(
-            "facing_sprite",
+    /** Sprite from its own texture that covers what is behind it. */
+    @Nonnull
+    public static RenderType facingSpriteTranslucent(@Nonnull ResourceLocation texture) {
+        return FACING_SPRITE_TRANSLUCENT.apply(texture);
+    }
+
+    private static final Function<ResourceLocation, RenderType> FACING_SPRITE = Util.memoize(
+            texture -> createFacingSprite("facing_sprite", texture, ADDITIVE_TRANSPARENCY));
+    private static final Function<ResourceLocation, RenderType> FACING_SPRITE_TRANSLUCENT = Util.memoize(
+            texture -> createFacingSprite("facing_sprite_translucent", texture, NORMAL_TRANSPARENCY));
+
+    @Nonnull
+    private static RenderType createFacingSprite(@Nonnull String name, @Nonnull ResourceLocation texture,
+                                                 @Nonnull RenderStateShard.TransparencyStateShard transparency) {
+        return createType(
+            name,
             DefaultVertexFormat.POSITION_COLOR_TEX,
             VertexFormat.Mode.QUADS,
             256,
@@ -374,11 +371,12 @@ public final class RenderTypesAS {
             RenderType.CompositeState.builder()
                     .setShaderState(Shaders.POSITION_COLOR_TEX)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(transparency)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .setLightmapState(LIGHTMAP_DISABLED)
-                    .createCompositeState(false)));
+                    .createCompositeState(false));
+    }
 
     /** Glowing item that one can see through. */
     public static final RenderType SPECTRAL_ITEM = createType(
@@ -630,7 +628,7 @@ public final class RenderTypesAS {
     // =========================================================================
 
     /**
-     * Creates a render type for a specific texture with additive blending.
+     * Creates a render type for a specific texture.
      * Used when different effects need the same state but a different texture.
      *
      * @param texture the texture resource location
@@ -648,7 +646,7 @@ public final class RenderTypesAS {
                         .setShaderState(Shaders.POSITION_COLOR_TEX)
                         .setTextureState(new RenderStateShard.TextureStateShard(
                                 texture, false, false))
-                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setTransparencyState(NORMAL_TRANSPARENCY)
                         .setWriteMaskState(COLOR_WRITE)
                         .setCullState(NO_CULL)
                         .setLightmapState(LIGHTMAP_DISABLED)
@@ -736,7 +734,7 @@ public final class RenderTypesAS {
     private static class Shaders extends RenderStateShard {
         private Shaders() { super("as_dummy", () -> {}, () -> {}); }
 
-        static final ShaderStateShard POSITION_COLOR_TEX = POSITION_COLOR_TEX_SHADER;
+        static final ShaderStateShard POSITION_COLOR_TEX = new ShaderStateShard(ShadersAS::getPositionColorTex);
         static final ShaderStateShard POSITION_COLOR = POSITION_COLOR_SHADER;
         static final ShaderStateShard POSITION_COLOR_TEX_LIGHTMAP = POSITION_COLOR_TEX_LIGHTMAP_SHADER;
         static final ShaderStateShard RENDERTYPE_TRANSLUCENT = RENDERTYPE_TRANSLUCENT_SHADER;

@@ -15,6 +15,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import hellfirepvp.astralsorcery.common.entity.EntityItemExplosionResistant;
+import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -112,6 +115,30 @@ public class ItemConstellationPaper extends ItemAS {
     @OnlyIn(Dist.CLIENT)
     private static void openScreenClient(@Nonnull IConstellation cst) {
         hellfirepvp.astralsorcery.client.screen.ClientScreenHandler.openConstellationPaperScreen(cst);
+    }
+
+    @Override
+    public boolean hasCustomEntity(ItemStack stack) {
+        return true;
+    }
+
+    /** Dropped papers withstand explosions and shine in the color of their constellation. */
+    @Nonnull
+    @Override
+    public Entity createEntity(Level level, Entity location, ItemStack stack) {
+        EntityItemExplosionResistant paper = new EntityItemExplosionResistant(
+                EntityTypesAS.ITEM_EXPLOSION_RESISTANT.get(), level,
+                location.getX(), location.getY(), location.getZ(), stack);
+        paper.load(location.saveWithoutId(new CompoundTag()));
+        ResourceLocation key = getConstellation(stack);
+        IConstellation constellation = key == null ? null : ConstellationRegistry.getConstellation(key);
+        if (constellation != null) {
+            paper.applyColor(constellation.getConstellationColor());
+        }
+        if (location instanceof ItemEntity item) {
+            paper.setReplacedEntity(item);
+        }
+        return paper;
     }
 
     @Override

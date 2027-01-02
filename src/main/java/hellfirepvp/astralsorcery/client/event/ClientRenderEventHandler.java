@@ -128,10 +128,8 @@ public class ClientRenderEventHandler {
         // Dynamic perk-engraved attribute modifiers (stored in item NBT)
         DynamicModifierHelper.addModifierTooltip(stack, tooltip);
 
-        // Dynamic enchantments (Prism/Amulet) — guard against REAL NBT enchantments only.
-        // isEnchanted() is patched by MixinItemStack to return true for dynamic-only items,
-        // which would skip this block entirely. getEnchantmentTags() reads raw NBT.
-        if (stack.getEnchantmentTags().isEmpty()) {
+        // Items with a tag get these lines from MixinItemStackTooltip
+        if (!stack.hasTag()) {
             Map<Enchantment, Integer> dynamic = EnchantmentHelper.getEnchantments(stack);
             if (!dynamic.isEmpty()) {
                 List<Component> enchLines = new ArrayList<>();

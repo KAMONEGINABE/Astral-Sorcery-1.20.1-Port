@@ -38,7 +38,7 @@ public class RenderEntityFlare extends EntityRenderer<EntityFlare> {
             float u = (float) (frame % COLUMNS) / COLUMNS;
             int row = frame / COLUMNS;
             float v = (float) row / ROWS;
-            RenderingUtils.renderFacingQuad(buffers.getBuffer(RenderTypesAS.facingSprite(TEXTURE)), poseStack,
+            RenderingUtils.renderFacingQuad(buffers.getBuffer(RenderTypesAS.facingSpriteTranslucent(TEXTURE)), poseStack,
                     0, entity.getBbHeight() / 2, 0, SIZE, u, v, u + 1F / COLUMNS, v + 1F / ROWS, 1F, 1F, 1F, 1F);
         }
         super.render(entity, entityYaw, partialTick, poseStack, buffers, packedLight);

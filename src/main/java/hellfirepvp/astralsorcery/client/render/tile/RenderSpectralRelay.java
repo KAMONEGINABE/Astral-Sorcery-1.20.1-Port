@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
@@ -33,15 +34,11 @@ public class RenderSpectralRelay implements BlockEntityRenderer<BlockEntitySpect
         ItemStack stack = relay.getInventory().getStackInSlot(0);
         if (stack.isEmpty()) return;
 
-        float ticksExisted = relay.getTicksExisted() + partialTick;
-        float bob   = (float) Math.sin(ticksExisted * 0.07) * 0.05f;
-        float yRot  = (ticksExisted * 2.5f) % 360f;
-
+        // Moves like a dropped item
+        float age = relay.getTicksExisted() + partialTick;
         poseStack.pushPose();
-        poseStack.translate(0.5, 0.55 + bob, 0.5);
-        poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
-        poseStack.scale(0.5f, 0.5f, 0.5f);
-
+        poseStack.translate(0.5, 0.325 + Mth.sin(age / 10F) * 0.1, 0.5);
+        poseStack.mulPose(Axis.YP.rotation(age / 20F));
         Minecraft.getInstance().getItemRenderer().renderStatic(
                 stack, ItemDisplayContext.GROUND,
                 packedLight, packedOverlay,

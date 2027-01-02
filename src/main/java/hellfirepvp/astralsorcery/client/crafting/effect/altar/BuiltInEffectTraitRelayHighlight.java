@@ -3,10 +3,12 @@ package hellfirepvp.astralsorcery.client.crafting.effect.altar;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
+import hellfirepvp.astralsorcery.client.util.ColorizationHelper;
 import hellfirepvp.astralsorcery.client.util.TranslucentBufferSource;
 import hellfirepvp.astralsorcery.common.crafting.helper.CraftingFocusStack;
 import hellfirepvp.astralsorcery.common.crafting.helper.WrappedIngredient;
 import hellfirepvp.astralsorcery.common.crafting.recipe.ActiveSimpleAltarRecipe;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityAltar;
 import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
 import net.minecraft.client.Minecraft;
@@ -16,6 +18,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -30,7 +33,6 @@ import java.util.List;
 @OnlyIn(Dist.CLIENT)
 public class BuiltInEffectTraitRelayHighlight extends AltarRecipeEffect {
 
-    private static final Color RELAY_COLOR = new Color(200, 220, 255);
     private static final int BEAM_INTERVAL = 35;
     private static final float GHOST_ALPHA = 0.5F;
 
@@ -39,16 +41,38 @@ public class BuiltInEffectTraitRelayHighlight extends AltarRecipeEffect {
         ActiveSimpleAltarRecipe craft = altar.getActiveRecipe();
         if (craft == null) return;
 
+        List<WrappedIngredient> inputs = craft.getRecipe().getRelayInputs();
         for (CraftingFocusStack stack : craft.getFocusStacks()) {
-            Vec3 relay = Vec3.atBottomCenterOf(stack.getRealPosition());
-            if (altar.getTicksExisted() % BEAM_INTERVAL == 0) {
-                EffectHelper.lightbeam(altarCenter(altar).add(0, 4, 0), relay.add(0, 0.1, 0),
-                        RELAY_COLOR, 0.8F, BEAM_INTERVAL);
+            if (stack.getStackIndex() >= inputs.size()) continue;
+            BlockEntitySpectralRelay relay = altar.getRelay(stack.getRealPosition());
+            if (relay == null) continue;
+
+            WrappedIngredient input = inputs.get(stack.getStackIndex());
+            ItemStack held = relay.getHeldItem();
+            boolean isFilled = !held.isEmpty() && input.getIngredient().test(held);
+            Color color = ColorizationHelper.getColor(isFilled ? held : input.getRandomMatchingStack(getClientTick()))
+                    .orElse(ColorsAS.CELESTIAL_CRYSTAL);
+            Vec3 pos = Vec3.atBottomCenterOf(stack.getRealPosition());
+            if (getClientTick() % BEAM_INTERVAL == 0) {
+                EffectHelper.lightbeam(Vec3.atBottomCenterOf(altar.getBlockPos())
+                        .add(focusRelayOffset(altar.getAltarType())), pos.add(0, 0.1, 0), color, 0.8F, 40);
             }
-            if (RAND.nextBoolean()) {
-                EffectHelper.sparkleFloating(relay.add(RAND.nextFloat() - 0.5, 0, RAND.nextFloat() - 0.5),
-                        RELAY_COLOR, 0.2F + RAND.nextFloat() * 0.1F, 30 + RAND.nextInt(50));
+            playRelayParticles(pos, color);
+            if (isFilled && RAND.nextInt(4) == 0) {
+                fadingParticle(Vec3.atLowerCornerOf(altar.getBlockPos())
+                        .add(RAND.nextInt(7) - 3, 0.02, RAND.nextInt(7) - 3), color, 0.15F + RAND.nextFloat() * 0.2F);
             }
+        }
+    }
+
+    private static void playRelayParticles(@Nonnull Vec3 relay, @Nonnull Color color) {
+        if (RAND.nextBoolean()) return;
+        Vec3 pos = relay.add(RAND.nextFloat() - 0.5, 0, RAND.nextFloat() - 0.5);
+        if (RAND.nextInt(3) == 0) {
+            particle(pos, Color.WHITE, 0.1F + RAND.nextFloat() * 0.1F).setMaxAge(30 + RAND.nextInt(50));
+        } else {
+            particle(pos, color, 0.2F + RAND.nextFloat() * 0.1F).setGravity(-0.0015F)
+                    .setMaxAge(30 + RAND.nextInt(50));
         }
     }
 
