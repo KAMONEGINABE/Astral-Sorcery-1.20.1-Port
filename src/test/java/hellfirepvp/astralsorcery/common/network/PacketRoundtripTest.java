@@ -194,7 +194,7 @@ class PacketRoundtripTest {
 
     @Test
     void testPktSyncStarlightChargeRoundtrip() {
-        PktSyncStarlightCharge original = new PktSyncStarlightCharge(0.75f, 100.0f, true);
+        PktSyncStarlightCharge original = new PktSyncStarlightCharge(0.75f, 100.0f);
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktSyncStarlightCharge.encode(original, buf);
@@ -202,14 +202,13 @@ class PacketRoundtripTest {
 
         assertEquals(0.75f, decoded.getChargeLevel(), 0.001f);
         assertEquals(100.0f, decoded.getMaxCharge(), 0.001f);
-        assertTrue(decoded.isCharging());
 
         buf.release();
     }
 
     @Test
     void testPktSyncStarlightChargeZero() {
-        PktSyncStarlightCharge original = new PktSyncStarlightCharge(0.0f, 50.0f, false);
+        PktSyncStarlightCharge original = new PktSyncStarlightCharge(0.0f, 50.0f);
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktSyncStarlightCharge.encode(original, buf);
@@ -217,14 +216,13 @@ class PacketRoundtripTest {
 
         assertEquals(0.0f, decoded.getChargeLevel(), 0.001f);
         assertEquals(50.0f, decoded.getMaxCharge(), 0.001f);
-        assertFalse(decoded.isCharging());
 
         buf.release();
     }
 
     @Test
     void testPktSyncStarlightChargeFull() {
-        PktSyncStarlightCharge original = new PktSyncStarlightCharge(1.0f, 200.0f, false);
+        PktSyncStarlightCharge original = new PktSyncStarlightCharge(1.0f, 200.0f);
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         PktSyncStarlightCharge.encode(original, buf);
@@ -232,7 +230,6 @@ class PacketRoundtripTest {
 
         assertEquals(1.0f, decoded.getChargeLevel(), 0.001f);
         assertEquals(200.0f, decoded.getMaxCharge(), 0.001f);
-        assertFalse(decoded.isCharging());
 
         buf.release();
     }

@@ -8,22 +8,20 @@
 package hellfirepvp.astralsorcery.common.cmd;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import hellfirepvp.astralsorcery.common.capability.PlayerProgressHelper;
+import hellfirepvp.astralsorcery.common.cmd.sub.CommandAttune;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandConstellation;
+import hellfirepvp.astralsorcery.common.cmd.sub.CommandExp;
+import hellfirepvp.astralsorcery.common.cmd.sub.CommandReset;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandMaximizeAll;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandProgress;
 import hellfirepvp.astralsorcery.common.cmd.sub.CommandSerialize;
 import hellfirepvp.astralsorcery.common.data.research.PlayerPerkData;
 import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
-import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.starlight.WorldNetworkHandler;
-import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -53,9 +51,9 @@ public class CommandAstralSorcery {
 
         var root = Commands.literal("astralsorcery")
                 .then(buildProgress())
-                .then(buildReset())
-                .then(buildAttune())
-                .then(buildExp())
+                .then(CommandReset.register())
+                .then(CommandAttune.register())
+                .then(CommandExp.register())
                 .then(buildNetwork())
                 .then(CommandConstellation.register())
                 .then(CommandMaximizeAll.register())
@@ -100,68 +98,6 @@ public class CommandAstralSorcery {
 
                     return 1;
                 });
-    }
-
-    // ---- /astralsorcery reset [player] ----
-
-    @Nonnull
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildReset() {
-        return Commands.literal("reset")
-                .requires(src -> src.hasPermission(2))
-                .executes(ctx -> doReset(ctx.getSource(), ctx.getSource().getPlayerOrException()))
-                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
-                        .executes(ctx -> doReset(ctx.getSource(),
-                                net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"))));
-    }
-
-    private static int doReset(CommandSourceStack src, ServerPlayer target) {
-        hellfirepvp.astralsorcery.common.data.research.ResearchManager.wipeProgress(target);
-        src.sendSuccess(() -> Component.literal("Wiped " + target.getGameProfile().getName() + "'s Astral Sorcery progress."), true);
-        return 1;
-    }
-
-    // ---- /astralsorcery attune <constellation> [player] ----
-
-    @Nonnull
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildAttune() {
-        return Commands.literal("attune")
-                .requires(src -> src.hasPermission(2))
-                .then(Commands.argument("constellation", ResourceLocationArgument.id())
-                        .executes(ctx -> doAttune(ctx.getSource(),
-                                ctx.getSource().getPlayerOrException(),
-                                ResourceLocationArgument.getId(ctx, "constellation")))
-                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
-                                .executes(ctx -> doAttune(ctx.getSource(),
-                                        net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"),
-                                        ResourceLocationArgument.getId(ctx, "constellation")))));
-    }
-
-    private static int doAttune(CommandSourceStack src, ServerPlayer target, ResourceLocation constellation) {
-        hellfirepvp.astralsorcery.common.data.research.ResearchManager.attuneTo(target, constellation);
-        src.sendSuccess(() -> Component.literal("Attuned " + target.getGameProfile().getName() + " to " + constellation), true);
-        return 1;
-    }
-
-    // ---- /astralsorcery exp <player> <exp> ----
-
-    @Nonnull
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildExp() {
-        return Commands.literal("exp")
-                .requires(src -> src.hasPermission(2))
-                .then(Commands.argument("player", EntityArgument.player())
-                        .then(Commands.argument("exp", LongArgumentType.longArg(0))
-                                .executes(ctx -> doExp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
-                                        LongArgumentType.getLong(ctx, "exp")))));
-    }
-
-    private static int doExp(CommandSourceStack src, ServerPlayer target, long exp) {
-        if (!ResearchManager.setExp(target, exp)) {
-            src.sendFailure(Component.literal("Failed! Player specified doesn't seem to have a research progress!"));
-            return 0;
-        }
-        src.sendSuccess(() -> Component.literal("Success! Player exp has been set to " + exp)
-                .withStyle(ChatFormatting.GREEN), true);
-        return 1;
     }
 
     // ---- /astralsorcery network ----

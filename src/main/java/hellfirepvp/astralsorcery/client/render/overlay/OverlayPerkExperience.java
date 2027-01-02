@@ -9,6 +9,7 @@ import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.item.base.PerkExperienceRevealer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -43,8 +44,11 @@ public class OverlayPerkExperience implements IGuiOverlay {
     private static final int FRAME_Y      =  5;
     private static final int FRAME_WIDTH  = 32;
     private static final int FRAME_HEIGHT = 128;
-    private static final int BAR_Y_OFFSET = 27;   // bar top within frame
+    private static final float BAR_Y      = 27.5F; // bar top on the screen
     private static final int BAR_HEIGHT   = 78;   // bar drawable area
+    private static final int TEXT_CENTER_X = 15;
+    private static final int TEXT_Y        = 94;
+    private static final float TEXT_SCALE  = 1.2F;
 
     private static final int FADE_TICKS  = 15;
     private static final float FADE_STEP = 1f / FADE_TICKS;
@@ -59,7 +63,7 @@ public class OverlayPerkExperience implements IGuiOverlay {
     public void tick() {
         Player player = Minecraft.getInstance().player;
         if (player != null) {
-            for (ItemStack stack : player.getAllSlots()) {
+            for (ItemStack stack : player.getHandSlots()) {
                 if (!stack.isEmpty() && stack.getItem() instanceof PerkExperienceRevealer revealer
                         && revealer.shouldReveal(stack)) {
                     revealExperience(20);
@@ -110,23 +114,28 @@ public class OverlayPerkExperience implements IGuiOverlay {
         // Bar fill (bottom-up): take the bottom `barHeight` pixels of the texture
         if (barHeight > 0) {
             int vOffset = BAR_HEIGHT - barHeight;
-            int barScreenY = FRAME_Y + BAR_Y_OFFSET + vOffset;
             RenderSystem.setShaderColor(1f, 0.9f, 0f, visibilityReveal * 0.9f);
-            graphics.blit(TEX_BAR, FRAME_X, barScreenY, 0, vOffset,
+            graphics.pose().pushPose();
+            graphics.pose().translate(0F, BAR_Y, 0F);
+            graphics.blit(TEX_BAR, FRAME_X, vOffset, 0, vOffset,
                     FRAME_WIDTH, barHeight, FRAME_WIDTH, BAR_HEIGHT);
+            graphics.pose().popPose();
         }
 
         // Level number
         String levelStr = String.valueOf(level);
-        int textX = FRAME_X + FRAME_WIDTH / 2 - Minecraft.getInstance().font.width(levelStr) / 2 + 2;
-        int textY = FRAME_Y + BAR_Y_OFFSET + BAR_HEIGHT + 6;
-        int alpha  = (int) (255f * visibilityReveal);
-        int color  = (alpha << 24) | 0x00DDDDDD;
-        if (visibilityReveal > 1e-4f) {
-            graphics.drawString(Minecraft.getInstance().font, levelStr, textX, textY, color, false);
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        int alpha = (int) (255f * visibilityReveal);
+        // The font renderer draws nearly transparent colors fully opaque
+        if (alpha > 3) {
+            Font font = Minecraft.getInstance().font;
+            graphics.pose().pushPose();
+            graphics.pose().translate(TEXT_CENTER_X - font.width(levelStr) / 2F, TEXT_Y, 0F);
+            graphics.pose().scale(TEXT_SCALE, TEXT_SCALE, 1F);
+            graphics.drawString(font, levelStr, 0, 0, (alpha << 24) | 0x00DDDDDD, true);
+            graphics.pose().popPose();
         }
 
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
     }
 }

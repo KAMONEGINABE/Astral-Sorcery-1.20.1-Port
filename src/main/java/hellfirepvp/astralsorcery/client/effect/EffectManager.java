@@ -9,6 +9,7 @@ package hellfirepvp.astralsorcery.client.effect;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import hellfirepvp.astralsorcery.common.data.config.ClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -23,6 +24,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * Central manager for all Astral Sorcery client-side visual effects.
@@ -39,6 +41,7 @@ import java.util.Map;
 public final class EffectManager {
 
     private static final EffectManager INSTANCE = new EffectManager();
+    private static final Random RAND = new Random();
 
     /** Monotonically-increasing client tick counter. Used by sprite-sheet animation. */
     private static long clientTick = 0;
@@ -77,10 +80,26 @@ public final class EffectManager {
         if (properties != null) {
             properties.applyTo(effect);
         }
+        if (!mayAccept(effect)) {
+            effect.setDead();
+            return effect;
+        }
         synchronized (pendingAdd) {
             pendingAdd.add(effect);
         }
         return effect;
+    }
+
+    /** What an effect source spawns counts, not the source itself. */
+    private static boolean mayAccept(@Nonnull EntityVisualFX effect) {
+        if (effect instanceof FXSource) {
+            return true;
+        }
+        ClientConfig.ParticleAmount amount = ClientConfig.CONFIG.particleAmount.get();
+        if (!Minecraft.useFancyGraphics()) {
+            amount = amount.less();
+        }
+        return amount.shouldSpawn(RAND);
     }
 
     /**

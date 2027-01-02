@@ -6,7 +6,6 @@ package hellfirepvp.astralsorcery.common.network.play.server;
 import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.Minecraft;
-import hellfirepvp.astralsorcery.client.ClientStarlightCache;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -27,24 +26,20 @@ public class PktSyncStarlightCharge {
     private final float chargeLevel;
     /** Maximum charge capacity (can grow with perks). */
     private final float maxCharge;
-    /** Whether the player is currently gaining starlight. */
-    private final boolean isCharging;
 
-    public PktSyncStarlightCharge(float chargeLevel, float maxCharge, boolean isCharging) {
+    public PktSyncStarlightCharge(float chargeLevel, float maxCharge) {
         this.chargeLevel = chargeLevel;
         this.maxCharge = maxCharge;
-        this.isCharging = isCharging;
     }
 
     public static void encode(@Nonnull PktSyncStarlightCharge pkt, @Nonnull FriendlyByteBuf buf) {
         buf.writeFloat(pkt.chargeLevel);
         buf.writeFloat(pkt.maxCharge);
-        buf.writeBoolean(pkt.isCharging);
     }
 
     @Nonnull
     public static PktSyncStarlightCharge decode(@Nonnull FriendlyByteBuf buf) {
-        return new PktSyncStarlightCharge(buf.readFloat(), buf.readFloat(), buf.readBoolean());
+        return new PktSyncStarlightCharge(buf.readFloat(), buf.readFloat());
     }
 
     public static void handle(@Nonnull PktSyncStarlightCharge pkt,
@@ -59,10 +54,8 @@ public class PktSyncStarlightCharge {
         if (player != null) {
             AlignmentChargeHandler.INSTANCE.receiveCharge(player, pkt.chargeLevel, pkt.maxCharge);
         }
-        ClientStarlightCache.update(pkt.chargeLevel, pkt.maxCharge, pkt.isCharging);
     }
 
     public float getChargeLevel() { return chargeLevel; }
     public float getMaxCharge() { return maxCharge; }
-    public boolean isCharging() { return isCharging; }
 }

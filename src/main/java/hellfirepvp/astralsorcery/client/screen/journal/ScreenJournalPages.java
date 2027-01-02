@@ -3,9 +3,11 @@ package hellfirepvp.astralsorcery.client.screen.journal;
 import hellfirepvp.astralsorcery.client.lib.TexturesAS;
 import hellfirepvp.astralsorcery.client.screen.base.NavigationArrowScreen;
 import hellfirepvp.astralsorcery.client.util.RenderingDrawUtils;
+import hellfirepvp.astralsorcery.client.util.sound.ClientSoundHelper;
 import hellfirepvp.astralsorcery.common.data.journal.JournalPage;
 import hellfirepvp.astralsorcery.common.data.journal.RenderablePage;
 import hellfirepvp.astralsorcery.common.data.research.ResearchNode;
+import hellfirepvp.astralsorcery.common.lib.SoundsAS;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -213,10 +215,12 @@ public class ScreenJournalPages extends ScreenJournal implements NavigationArrow
         }
         if (rectPrev != null && rectPrev.contains(mouseX, mouseY)) {
             this.currentPageOffset--;
+            ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
             return true;
         }
         if (rectNext != null && rectNext.contains(mouseX, mouseY)) {
             this.currentPageOffset++;
+            ClientSoundHelper.playSoundClient(SoundsAS.GUI_JOURNAL_PAGE.get(), 1F, 1F);
             return true;
         }
 

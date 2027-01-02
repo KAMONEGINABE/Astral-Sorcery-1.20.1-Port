@@ -161,7 +161,6 @@ public class AlignmentChargeHandler {
 
         current = Math.min(current + regenPerTick, max);
         currentCharge.computeIfAbsent(side, s -> new HashMap<>()).put(player.getUUID(), current);
-        PacketChannel.sendToPlayer(new PktSyncStarlightCharge(current, max, regenPerTick > 0 && current < max),
-                player);
+        PacketChannel.sendToPlayer(new PktSyncStarlightCharge(current, max), player);
     }
 }

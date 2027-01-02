@@ -7,9 +7,12 @@
  ******************************************************************************/
 package hellfirepvp.astralsorcery.common.data.config;
 
+import net.minecraft.world.level.Level;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import javax.annotation.Nonnull;
+import java.util.List;
+import java.util.Random;
 
 /**
  * Client-only config (not synced, affects visual/audio settings only).
@@ -29,113 +32,75 @@ public final class ClientConfig {
         SPEC = builder.build();
     }
 
-    // ========================================================================
-    // Particle Effects
-    // ========================================================================
+    /** How close the camera has to be to the start of a starlight beam for it to render. */
+    public final ForgeConfigSpec.DoubleValue maxEffectRenderDistance;
 
-    /** Overall particle density multiplier (0 = off, 1 = normal, 2 = double). */
-    public final ForgeConfigSpec.DoubleValue particleDensity;
-
-    /** Maximum concurrent particles before culling (performance). */
-    public final ForgeConfigSpec.IntValue maxParticles;
+    public final ForgeConfigSpec.EnumValue<ParticleAmount> particleAmount;
 
     /** Whether to render starlight beam effects between network nodes. */
     public final ForgeConfigSpec.BooleanValue renderStarlightBeams;
 
-    /** Whether to render constellation lines in the sky at night. */
-    public final ForgeConfigSpec.BooleanValue renderConstellations;
+    public final ForgeConfigSpec.IntValue minYFosicDisplay;
 
-    // ========================================================================
-    // Sky Rendering
-    // ========================================================================
+    public final ForgeConfigSpec.ConfigValue<List<? extends String>> dimensionsWithSkyRendering;
 
-    /** Whether the custom sky renderer is enabled. */
-    public final ForgeConfigSpec.BooleanValue customSkyRenderer;
-
-    /** Sky renderer star brightness multiplier. */
-    public final ForgeConfigSpec.DoubleValue starBrightness;
-
-    // ========================================================================
-    // UI / HUD
-    // ========================================================================
-
-    /** Whether to show the starlight charge indicator on the HUD. */
-    public final ForgeConfigSpec.BooleanValue showStarlightHUD;
-
-    /** HUD position X offset from default. */
-    public final ForgeConfigSpec.IntValue hudOffsetX;
-
-    /** HUD position Y offset from default. */
-    public final ForgeConfigSpec.IntValue hudOffsetY;
-
-    /** Whether to show constellation name labels in the sky. */
-    public final ForgeConfigSpec.BooleanValue showConstellationLabels;
-
-    // ========================================================================
-    // Performance
-    // ========================================================================
-
-    /** Distance at which block entity special renderers stop rendering. */
-    public final ForgeConfigSpec.IntValue besrRenderDistance;
-
-    /** Whether to use batched rendering for particle effects (faster). */
-    public final ForgeConfigSpec.BooleanValue batchedParticles;
-
-    // ========================================================================
-    // Constructor
-    // ========================================================================
+    public final ForgeConfigSpec.ConfigValue<List<? extends String>> dimensionsWithOnlyConstellationRendering;
 
     private ClientConfig(@Nonnull ForgeConfigSpec.Builder builder) {
-        // --- Particles ---
-        builder.push("particles");
-        particleDensity = builder
-                .comment("Overall particle density (0 = off, 1 = normal, 2 = double)")
-                .defineInRange("density", 1.0, 0.0, 3.0);
-        maxParticles = builder
-                .comment("Maximum number of concurrent particles (performance)")
-                .defineInRange("maxParticles", 4000, 100, 20000);
+        builder.push("rendering");
+        maxEffectRenderDistance = builder
+                .comment("Defines how close you have to be to a starlight beam in order for it to render.")
+                .defineInRange("maxEffectRenderDistance", 64.0, 1.0, 512.0);
+        particleAmount = builder
+                .comment("Sets the amount of particles/effects. Fast graphics lower it by another step.")
+                .defineEnum("particleAmount", ParticleAmount.ALL);
         renderStarlightBeams = builder
                 .comment("Render starlight beam effects between linked blocks")
                 .define("renderBeams", true);
-        renderConstellations = builder
-                .comment("Render constellation line patterns in the night sky")
-                .define("renderConstellations", true);
+        minYFosicDisplay = builder
+                .comment("Defines the minimum y-level the fosic resonator will display the fosic field on.")
+                .defineInRange("minYFosicDisplay", 0, -64, 320);
+        dimensionsWithSkyRendering = builder
+                .comment("Whitelist of dimension ID's that will have special astral sorcery sky rendering")
+                .defineList("skyRenderingEnabled", List.of(Level.OVERWORLD.location().toString()),
+                        String.class::isInstance);
+        dimensionsWithOnlyConstellationRendering = builder
+                .comment("If a dimension is listed here as well, the sky renderer will only render constellations "
+                        + "on top of the existing sky.")
+                .defineList("skyRenderingConstellations", List.of(), String.class::isInstance);
         builder.pop();
+    }
 
-        // --- Sky ---
-        builder.push("sky");
-        customSkyRenderer = builder
-                .comment("Enable the custom Astral Sorcery sky renderer")
-                .define("customRenderer", true);
-        starBrightness = builder
-                .comment("Star brightness multiplier in the custom sky")
-                .defineInRange("brightness", 1.0, 0.1, 3.0);
-        builder.pop();
+    /** Whether the night sky of the dimension shows constellations. */
+    public boolean hasConstellations(@Nonnull Level level) {
+        return dimensionsWithSkyRendering.get().contains(level.dimension().location().toString());
+    }
 
-        // --- UI ---
-        builder.push("ui");
-        showStarlightHUD = builder
-                .comment("Show starlight level indicator on the HUD")
-                .define("starlightHUD", true);
-        hudOffsetX = builder
-                .comment("HUD X offset from default position (pixels)")
-                .defineInRange("offsetX", 0, -500, 500);
-        hudOffsetY = builder
-                .comment("HUD Y offset from default position (pixels)")
-                .defineInRange("offsetY", 0, -500, 500);
-        showConstellationLabels = builder
-                .comment("Show constellation name labels when viewing through telescope/observatory")
-                .define("constellationLabels", true);
-        builder.pop();
+    /** Whether all of the sky of the dimension is rendered by this mod. */
+    public boolean hasAstralSky(@Nonnull Level level) {
+        return hasConstellations(level)
+                && !dimensionsWithOnlyConstellationRendering.get().contains(level.dimension().location().toString());
+    }
 
-        // --- Performance ---
-        builder.push("performance");
-        besrRenderDistance = builder
-                .comment("Block entity renderer maximum render distance (blocks)")
-                .defineInRange("besrDistance", 64, 16, 256);
-        batchedParticles = builder
-                .comment("Use batched rendering for particles (faster, may cause issues on some GPUs)")
-                .define("batchedParticles", true);
-        builder.pop();
+    public enum ParticleAmount {
+        NONE(0),
+        MINIMAL(10),
+        LOWERED(4),
+        ALL(1);
+
+        private final int chance;
+
+        ParticleAmount(int chance) {
+            this.chance = chance;
+        }
+
+        public boolean shouldSpawn(@Nonnull Random random) {
+            return chance > 0 && random.nextInt(chance) == 0;
+        }
+
+        @Nonnull
+        public ParticleAmount less() {
+            return values()[Math.max(ordinal() - 1, 0)];
+        }
     }
 }

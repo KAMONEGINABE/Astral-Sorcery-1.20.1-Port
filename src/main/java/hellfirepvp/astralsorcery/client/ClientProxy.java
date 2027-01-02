@@ -34,7 +34,6 @@ import hellfirepvp.astralsorcery.client.render.entity.RenderEntityStarling;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayAlignmentCharge;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayItemEffects;
 import hellfirepvp.astralsorcery.client.render.overlay.OverlayPerkExperience;
-import hellfirepvp.astralsorcery.client.render.overlay.OverlayStarlightGauge;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderAttunementAltar;
 import hellfirepvp.astralsorcery.client.render.tile.RenderChalice;
@@ -233,7 +232,6 @@ public class ClientProxy extends CommonProxy {
     }
 
     private void onRegisterOverlays(@Nonnull RegisterGuiOverlaysEvent event) {
-        event.registerAboveAll("starlight_gauge", OverlayStarlightGauge.INSTANCE);
         event.registerAboveAll("alignment_charge", OverlayAlignmentCharge.INSTANCE);
         event.registerAboveAll("perk_experience", OverlayPerkExperience.INSTANCE);
         event.registerAboveAll("item_effects", OverlayItemEffects.INSTANCE);

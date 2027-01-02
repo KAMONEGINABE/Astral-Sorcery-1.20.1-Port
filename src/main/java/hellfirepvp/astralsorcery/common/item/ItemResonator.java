@@ -3,6 +3,7 @@ package hellfirepvp.astralsorcery.common.item;
 import hellfirepvp.astralsorcery.client.effect.EffectHelper;
 import hellfirepvp.astralsorcery.client.structure.AreaOfInfluencePreview;
 import hellfirepvp.astralsorcery.common.constellation.world.DayTimeHelper;
+import hellfirepvp.astralsorcery.common.data.config.ClientConfig;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.CapabilitiesAS;
 import hellfirepvp.astralsorcery.common.lib.ColorsAS;
@@ -216,10 +217,11 @@ public class ItemResonator extends ItemAS {
     private static void showStarlight(@Nonnull Level level, @Nonnull Player player) {
         float night = DayTimeHelper.getCurrentDaytimeDistribution(level);
         if (night <= 1.0E-4F) return;
+        int minY = ClientConfig.CONFIG.minYFosicDisplay.get();
         for (int x = player.getBlockX() - STARLIGHT_RANGE; x <= player.getBlockX() + STARLIGHT_RANGE; x++) {
             for (int z = player.getBlockZ() - STARLIGHT_RANGE; z <= player.getBlockZ() + STARLIGHT_RANGE; z++) {
                 if (RAND.nextInt(6) != 0) continue;
-                BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
+                BlockPos pos = new BlockPos(x, Math.max(minY, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)), z);
                 float noise = SkyCollectionHelper.getSkyNoiseDistributionClient(level.dimension(), pos).orElse(0F);
                 float strength = (noise - 0.4F) * 1.65F;
                 strength *= strength;
