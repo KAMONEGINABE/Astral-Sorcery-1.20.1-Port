@@ -57,7 +57,7 @@ public class LightbeamRenderHelper {
         ClientLevel level = mc.level;
         if (level == null) return;
 
-        double maxDistSq = ClientConfig.CONFIG.besrRenderDistance.get();
+        double maxDistSq = ClientConfig.CONFIG.maxEffectRenderDistance.get();
         maxDistSq = maxDistSq * maxDistSq;
 
         final Entity view = renderView;

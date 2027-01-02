@@ -21,9 +21,11 @@ import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import javax.annotation.Nonnull;
@@ -37,13 +39,28 @@ public class AstralSkyRenderer {
 
     @SubscribeEvent
     public void onRenderLevelStage(@Nonnull RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || !ClientConfig.CONFIG.customSkyRenderer.get()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) {
             return;
         }
         ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && level.dimensionType().hasSkyLight()) {
+        if (level != null && level.effects().skyType() == DimensionSpecialEffects.SkyType.NORMAL
+                && ClientConfig.CONFIG.hasConstellations(level)) {
             renderConstellations(level, event.getPoseStack(), event.getPartialTick());
         }
+    }
+
+    /** The fog gets dark together with the sky. */
+    @SubscribeEvent
+    public void onFogColor(@Nonnull ViewportEvent.ComputeFogColor event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL
+                || !ClientConfig.CONFIG.hasAstralSky(level)) {
+            return;
+        }
+        float brightness = AstralSky.getEclipseBrightness(level);
+        event.setRed(event.getRed() * brightness);
+        event.setGreen(event.getGreen() * brightness);
+        event.setBlue(event.getBlue() * brightness);
     }
 
     private void renderConstellations(@Nonnull ClientLevel level, @Nonnull PoseStack poseStack, float partialTick) {
