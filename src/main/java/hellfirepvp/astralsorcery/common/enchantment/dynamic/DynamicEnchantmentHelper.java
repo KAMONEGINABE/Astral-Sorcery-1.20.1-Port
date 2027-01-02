@@ -105,7 +105,7 @@ public class DynamicEnchantmentHelper {
                 if (ench == null || ench.isCurse()) {
                     continue;
                 }
-                if (!ench.canEnchant(stack)) {
+                if (!ench.canApplyAtEnchantingTable(stack)) {
                     continue;
                 }
                 ResourceLocation enchKey = ForgeRegistries.ENCHANTMENTS.getKey(ench);

@@ -24,6 +24,7 @@
     ],
     "client": [
         "client.MixinClientWorld",
+        "client.MixinItemStackTooltip",
         "client.MouseHandlerAccessor"
     ],
     "server": [],
