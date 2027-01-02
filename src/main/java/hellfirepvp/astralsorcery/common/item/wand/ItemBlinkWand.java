@@ -1,24 +1,24 @@
 package hellfirepvp.astralsorcery.common.item.wand;
 
 import com.google.common.collect.Iterables;
+import hellfirepvp.astralsorcery.client.effect.EffectHelper;
+import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
+import hellfirepvp.astralsorcery.common.event.helper.EventHelperDamageCancelling;
 import hellfirepvp.astralsorcery.common.item.armor.ItemMantle;
+import hellfirepvp.astralsorcery.common.item.base.AlignmentChargeConsumer;
+import hellfirepvp.astralsorcery.common.item.base.ItemAS;
+import hellfirepvp.astralsorcery.common.lib.ColorsAS;
 import hellfirepvp.astralsorcery.common.lib.ConstellationsAS;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.server.PktShootEntity;
-import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
-import hellfirepvp.astralsorcery.client.effect.EffectManager;
-import hellfirepvp.astralsorcery.client.effect.EffectProperties;
-import hellfirepvp.astralsorcery.client.effect.FXParticle;
-import hellfirepvp.astralsorcery.common.auxiliary.charge.AlignmentChargeHandler;
-import hellfirepvp.astralsorcery.common.event.helper.EventHelperDamageCancelling;
-import hellfirepvp.astralsorcery.common.item.base.AlignmentChargeConsumer;
-import hellfirepvp.astralsorcery.common.item.base.ItemAS;
-import hellfirepvp.astralsorcery.common.util.data.RandomUtils;
-import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
 import hellfirepvp.astralsorcery.common.util.RaytraceAssist;
 import hellfirepvp.astralsorcery.common.util.block.BlockUtils;
+import hellfirepvp.astralsorcery.common.util.data.RandomUtils;
 import hellfirepvp.astralsorcery.common.util.data.Vector3;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
+import hellfirepvp.astralsorcery.common.util.tick.ServerScheduler;
+import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -28,6 +28,7 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -36,6 +37,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +62,14 @@ public class ItemBlinkWand extends ItemAS implements AlignmentChargeConsumer {
 
     public ItemBlinkWand() {
         super(defaultProperties().stacksTo(1));
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip,
+                                @Nonnull TooltipFlag flag) {
+        tooltip.add(getBlinkMode(stack).getDisplay().copy().withStyle(ChatFormatting.GOLD));
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 
     @Override
@@ -177,38 +187,76 @@ public class ItemBlinkWand extends ItemAS implements AlignmentChargeConsumer {
     private void playUseParticles(@Nonnull ItemStack stack, @Nonnull LivingEntity entity, float usagePercent) {
         if (!(entity instanceof Player player)) return;
         if (player.getCooldowns().isOnCooldown(this)) return;
-        if (getBlinkMode(stack) != BlinkMode.LAUNCH) return;
+        if (getBlinkMode(stack) == BlinkMode.LAUNCH) {
+            playLaunchParticles(player, usagePercent);
+        } else {
+            playTargetParticles(player, usagePercent);
+        }
+    }
 
-        Vec3 lookVec = entity.getLookAngle();
-        Vector3 look = new Vector3(lookVec.x, lookVec.y, lookVec.z).normalize().multiply(20);
-        Vector3 pos = Vector3.atEntityCorner(entity).addY(entity.getEyeHeight());
+    @OnlyIn(Dist.CLIENT)
+    private static void playLaunchParticles(@Nonnull Player player, float usagePercent) {
+        Vector3 look = new Vector3(player.getLookAngle()).normalize().multiply(20);
+        Vector3 pos = Vector3.atEntityCorner(player).addY(player.getEyeHeight());
         Vector3 motion = look.clone().normalize().multiply(-0.8F + RAND.nextFloat() * -0.5F);
         Vector3 perp = look.clone().perpendicular().normalize();
 
-        int particleCount = Math.round(usagePercent * 6);
-        int maxAge = (stack.getUseDuration() - entity.getUseItemRemainingTicks()) + 10;
-        for (int i = 0; i < particleCount; i++) {
-            float dst   = i == 0 ? RAND.nextFloat() * 0.4F : 0.2F + RAND.nextFloat() * 0.4F;
+        for (int i = 0; i < Math.round(usagePercent * 6); i++) {
+            float distance = i == 0 ? RAND.nextFloat() * 0.4F : 0.2F + RAND.nextFloat() * 0.4F;
             float speed = i == 0 ? 0.005F : 0.5F + RAND.nextFloat() * 0.5F;
-            double angleRad = Math.toRadians(RAND.nextFloat() * 360.0);
-
-            Vector3 angle = perp.clone().rotate(angleRad, look).normalize();
+            Vector3 angle = perp.clone().rotate(Math.toRadians(RAND.nextFloat() * 360F), look).normalize();
             Vector3 at = pos.clone()
                     .add(look.clone().multiply(0.7F + RAND.nextFloat() * 0.3F))
-                    .add(angle.clone().multiply(dst));
-            Vector3 mot = motion.clone()
+                    .add(angle.clone().multiply(distance));
+            Vector3 particleMotion = motion.clone()
                     .add(angle.clone().multiply(0.1F + RAND.nextFloat() * 0.15F))
                     .multiply(speed);
+            EffectHelper.sparkle(at.toVec3(), RAND.nextBoolean() ? Color.WHITE : ColorsAS.CONSTELLATION_VICIO,
+                            0.3F + RAND.nextFloat() * 0.3F, 20 + RAND.nextInt(15))
+                    .setAlphaController(fx -> fx.setAlpha(usagePercent * (1F - fx.getAgeProgress())))
+                    .setMotion(particleMotion.getX(), particleMotion.getY(), particleMotion.getZ());
+        }
+    }
 
-            FXParticle p = new FXParticle(at.getX(), at.getY(), at.getZ());
-            EffectProperties props = EffectProperties.create()
-                    .setColor(new Color(140, 100, 230))
-                    .setScale(0.15F + RAND.nextFloat() * 0.15F)
-                    .setMaxAge(maxAge)
-                    .setMotion(mot.getX(), mot.getY(), mot.getZ())
-                    .setAlphaFadeOut();
-            props.applyTo(p);
-            EffectManager.getInstance().spawn(p);
+    /** Shows where the wand would bring the player: green at a wall, red at the end of its reach. */
+    @OnlyIn(Dist.CLIENT)
+    private static void playTargetParticles(@Nonnull Player player, float usagePercent) {
+        Level level = player.level();
+        Vector3 origin = Vector3.atEntityCorner(player).addY(0.5F);
+        Vector3 target = new Vector3(player.getLookAngle()).normalize().multiply(40F).add(origin);
+        List<Vector3> line = new ArrayList<>();
+        boolean clearLine = new RaytraceAssist(origin, target).forEachStep(at -> {
+            BlockPos pos = at.toBlockPos();
+            return ChunkUtils.executeWithChunk(level, pos, () -> {
+                if (BlockUtils.isReplaceable(level, pos) && BlockUtils.isReplaceable(level, pos.above())) {
+                    line.add(at);
+                    return true;
+                }
+                return false;
+            }, false);
+        });
+        for (int i = 0; i < line.size(); i++) {
+            boolean last = i == line.size() - 1;
+            if (!last && RAND.nextInt(300) != 0) {
+                continue;
+            }
+            Color color = RAND.nextInt(3) == 0 ? Color.WHITE : ColorsAS.CONSTELLATION_VICIO;
+            float scale = 0.4F + RAND.nextFloat() * 0.2F;
+            float speed = RAND.nextFloat() * 0.02F;
+            int age = 20 + RAND.nextInt(15);
+            if (last) {
+                scale *= 1.5F;
+                speed *= 4F;
+                age = (int) (age * 0.7F);
+                color = clearLine ? ColorsAS.CONSTELLATION_EVORSIO : ColorsAS.CONSTELLATION_AEVITAS;
+                if (RAND.nextInt(5) == 0) {
+                    color = Color.WHITE;
+                }
+            }
+            Vector3 motion = Vector3.random().normalize().multiply(speed);
+            EffectHelper.sparkle(line.get(i).toVec3(), color, scale, age)
+                    .setAlphaController(fx -> fx.setAlpha(usagePercent * (1F - fx.getAgeProgress())))
+                    .setMotion(motion.getX(), motion.getY(), motion.getZ());
         }
     }
 

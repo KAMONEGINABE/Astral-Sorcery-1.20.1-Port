@@ -15,6 +15,7 @@
         "MixinLivingEntity",
         "MixinServerGamePacketListener",
         "MixinWorld",
+        "accessor.AreaEffectCloudAccessor",
         "accessor.CombatTrackerAccessor",
         "accessor.FloatingTicksAccessor",
         "accessor.MobEffectInstanceAccessor",

@@ -44,6 +44,12 @@ public class EnchantmentNightVision extends EnchantmentPlayerTick {
         return 1;
     }
 
+    /** Not offered by enchanting tables, but books and engraved glass can put it on helmets. */
+    @Override
+    public boolean canEnchant(@Nonnull ItemStack stack) {
+        return this.category.canEnchant(stack.getItem());
+    }
+
     @Override
     public boolean canApplyAtEnchantingTable(@Nonnull ItemStack stack) {
         return false;

@@ -23,6 +23,10 @@ import net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.DistExecutor;
 
+import hellfirepvp.astralsorcery.common.effect.EffectDropModifier;
+import hellfirepvp.astralsorcery.mixin.accessor.AreaEffectCloudAccessor;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+
 import javax.annotation.Nonnull;
 
 /**
@@ -32,7 +36,6 @@ import javax.annotation.Nonnull;
  *
  * <p>1.16 â†’ 1.20: EntityJoinWorldEvent â†’ EntityJoinLevelEvent;
  * TileEntity â†’ BlockEntity; nobody can sleep during a solar eclipse;
- * AreaEffectCloud cancel dropped (EffectDropModifier no longer creates clouds);
  * ItemEntity.setThrower(Entity) stable; LecternBlockEntity.getBook() stable.</p>
  */
 public final class EventHandlerMisc {
@@ -58,6 +61,15 @@ public final class EventHandlerMisc {
         WorldContext ctx = SkyHandler.getContext(event.getEntity().level());
         if (ctx != null && ctx.getCelestialEventHandler().getSolarEclipse().isActiveNow() && event.getResultStatus() == null) {
             event.setResult(Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
+        }
+    }
+
+    /** Creepers would otherwise leave a cloud that spreads the drop modifier. */
+    @SubscribeEvent
+    public static void onSpawnEffectCloud(@Nonnull EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof AreaEffectCloudAccessor cloud && cloud.astralSorcery$getEffects().stream()
+                .anyMatch(effect -> effect.getEffect() instanceof EffectDropModifier)) {
+            event.setCanceled(true);
         }
     }
 
