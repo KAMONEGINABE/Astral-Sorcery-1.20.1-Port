@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -90,5 +91,12 @@ public abstract class BlockEntityBlock extends BlockAS implements EntityBlock {
             @Nonnull BlockEntityType<E> expectedType,
             @Nonnull BlockEntityTicker<? super E> ticker) {
         return expectedType == givenType ? (BlockEntityTicker<A>) ticker : null;
+    }
+
+    /** Mobs don't walk through or onto machines. */
+    @Override
+    public boolean isPathfindable(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos,
+                                  @Nonnull PathComputationType type) {
+        return false;
     }
 }

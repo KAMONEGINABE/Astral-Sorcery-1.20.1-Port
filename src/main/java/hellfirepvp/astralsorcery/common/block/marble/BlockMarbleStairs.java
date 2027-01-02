@@ -21,7 +21,7 @@ public class BlockMarbleStairs extends StairBlock {
     public BlockMarbleStairs(@Nonnull Supplier<BlockState> baseState) {
         super(baseState, Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(1.0F, 5.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops());
     }

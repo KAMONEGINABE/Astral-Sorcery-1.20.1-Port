@@ -4,21 +4,25 @@ import hellfirepvp.astralsorcery.common.block.base.BlockEntityBlock;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntitySpectralRelay;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -35,16 +39,15 @@ import javax.annotation.Nullable;
  */
 public class BlockSpectralRelay extends BlockEntityBlock {
 
-    private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 8, 12);
+    private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 2, 14);
 
     public BlockSpectralRelay() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(2.0F, 6.0F)
+                .strength(1.0F, 5.0F)
                 .sound(SoundType.GLASS)
                 .noOcclusion()
-                .lightLevel(state -> 4)
-                .requiresCorrectToolForDrops());
+                .lightLevel(state -> 4));
     }
 
     @Nonnull
@@ -52,6 +55,30 @@ public class BlockSpectralRelay extends BlockEntityBlock {
     public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos,
                                @Nonnull CollisionContext context) {
         return SHAPE;
+    }
+
+    @Override
+    public boolean canSurvive(@Nonnull BlockState state, @Nonnull LevelReader level, @Nonnull BlockPos pos) {
+        return canSupportRigidBlock(level, pos.below());
+    }
+
+    @Nonnull
+    @Override
+    public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction,
+                                  @Nonnull BlockState neighborState, @Nonnull LevelAccessor level,
+                                  @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+        return canSurvive(state, level, pos) ? state : Blocks.AIR.defaultBlockState();
+    }
+
+    @Override
+    public boolean hasAnalogOutputSignal(@Nonnull BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof BlockEntitySpectralRelay relay && !relay.getHeldItem().isEmpty()
+                ? 15 : 0;
     }
 
     @Override

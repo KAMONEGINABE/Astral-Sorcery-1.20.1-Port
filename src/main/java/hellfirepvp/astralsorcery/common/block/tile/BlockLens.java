@@ -50,8 +50,7 @@ public class BlockLens extends BlockEntityBlock {
                 .mapColor(MapColor.NONE)
                 .strength(1.0F, 5.0F)
                 .sound(SoundType.GLASS)
-                .noOcclusion()
-                .lightLevel(state -> 3));
+                .noOcclusion());
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.UP));
     }
 

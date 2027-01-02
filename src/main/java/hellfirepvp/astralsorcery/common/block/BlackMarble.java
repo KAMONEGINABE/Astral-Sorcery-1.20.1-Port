@@ -22,7 +22,7 @@ public class BlackMarble extends BlockAS {
     public static Properties defaultProperties() {
         return Properties.of()
                 .mapColor(MapColor.COLOR_BLACK)
-                .strength(2.0F, 8.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops();
     }

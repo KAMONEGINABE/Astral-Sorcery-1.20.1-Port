@@ -39,7 +39,7 @@ public class BlockInfuser extends BlockEntityBlock {
     public BlockInfuser() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(3.5F, 18.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops()
                 .noOcclusion());

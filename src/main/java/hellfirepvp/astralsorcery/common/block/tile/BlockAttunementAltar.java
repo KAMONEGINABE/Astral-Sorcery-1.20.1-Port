@@ -35,7 +35,7 @@ public class BlockAttunementAltar extends BlockEntityBlock implements LargeBlock
     public BlockAttunementAltar() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(3.0F, 25.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()

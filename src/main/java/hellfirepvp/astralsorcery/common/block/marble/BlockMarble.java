@@ -29,7 +29,7 @@ public class BlockMarble extends BlockAS {
     public static Properties defaultProperties() {
         return Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(1.0F, 5.0F)
+                .strength(3.0F, 5.0F)
                 .sound(SoundType.STONE)
                 .requiresCorrectToolForDrops();
     }

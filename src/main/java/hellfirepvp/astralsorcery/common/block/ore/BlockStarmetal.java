@@ -15,7 +15,7 @@ public class BlockStarmetal extends BlockAS {
     public BlockStarmetal() {
         super(Properties.of()
                 .mapColor(MapColor.COLOR_BLUE)
-                .strength(5.0F, 20.0F)
+                .strength(1.5F, 6.0F)
                 .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops());
     }

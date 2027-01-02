@@ -16,7 +16,7 @@ public class BlockAquamarineOre extends BlockAS {
     public BlockAquamarineOre() {
         super(Properties.of()
                 .mapColor(MapColor.SAND)
-                .strength(0.5F, 0.5F)
+                .strength(0.5F)
                 .sound(SoundType.SAND));
     }
 }

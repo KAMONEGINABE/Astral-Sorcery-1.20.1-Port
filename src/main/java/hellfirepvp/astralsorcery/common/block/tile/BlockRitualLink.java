@@ -30,10 +30,9 @@ public class BlockRitualLink extends BlockEntityBlock {
     public BlockRitualLink() {
         super(Properties.of()
                 .mapColor(MapColor.QUARTZ)
-                .strength(1.5F, 6.0F)
+                .strength(1.0F, 5.0F)
                 .sound(SoundType.GLASS)
-                .noOcclusion()
-                .requiresCorrectToolForDrops());
+                .noOcclusion());
     }
 
     @Nonnull
