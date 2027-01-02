@@ -22,6 +22,7 @@ import hellfirepvp.astralsorcery.common.util.data.RandomUtils;
 import hellfirepvp.astralsorcery.common.util.item.ItemUtils;
 import hellfirepvp.astralsorcery.common.util.nbt.NBTHelper;
 import hellfirepvp.astralsorcery.common.util.world.ChunkUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -35,6 +36,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -75,6 +77,14 @@ public class ItemArchitectWand extends ItemAS implements ItemBlockStorage, Align
 
     public ItemArchitectWand() {
         super(defaultProperties().stacksTo(1));
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip,
+                                @Nonnull TooltipFlag flag) {
+        tooltip.add(getPlaceMode(stack).getDisplay().copy().withStyle(ChatFormatting.GOLD));
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 
     @Override
