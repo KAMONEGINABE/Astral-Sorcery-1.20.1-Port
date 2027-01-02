@@ -11,12 +11,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -76,6 +79,26 @@ public class BlockPropertyGameTests {
         helper.assertBlockProperty(CENTER.below(), BlockPillar.PILLAR_TYPE, PillarType.BOTTOM);
         helper.assertBlockProperty(CENTER, BlockPillar.PILLAR_TYPE, PillarType.MIDDLE);
         helper.assertBlockProperty(CENTER.above(), BlockPillar.PILLAR_TYPE, PillarType.TOP);
+        helper.succeed();
+    }
+
+    /** Lights of illuminators are in nobody's way. */
+    @GameTest(template = PLATFORM)
+    public void flareLightsGiveWayToBlocksAndTrees(GameTestHelper helper) {
+        BlockState light = BlocksAS.FLARE_LIGHT.get().defaultBlockState();
+        helper.assertTrue(light.canBeReplaced(), "Blocks can be placed into the light");
+        helper.assertTrue(light.is(BlockTags.REPLACEABLE_BY_TREES), "Trees grow through the light");
+        helper.assertTrue(Blocks.AIR.defaultBlockState().is(BlockTags.REPLACEABLE_BY_TREES)
+                || Blocks.OAK_LEAVES.defaultBlockState().is(BlockTags.REPLACEABLE_BY_TREES), "Keeps what trees replace");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public void mobsWalkAroundPillars(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 2, 1);
+        helper.setBlock(pos, BlocksAS.MARBLE_PILLAR.get());
+        helper.assertTrue(WalkNodeEvaluator.getBlockPathTypeStatic(helper.getLevel(), helper.absolutePos(pos).mutable())
+                == BlockPathTypes.BLOCKED, "Pillars block the way");
         helper.succeed();
     }
 }
