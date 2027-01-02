@@ -34,6 +34,12 @@ public class EnchantmentScorchingHeat extends Enchantment {
         return super.checkCompatibility(other) && other != Enchantments.SILK_TOUCH;
     }
 
+    /** Not offered by enchanting tables, but books and engraved glass can put it on digging tools. */
+    @Override
+    public boolean canEnchant(@Nonnull ItemStack stack) {
+        return stack.canApplyAtEnchantingTable(this);
+    }
+
     @Override
     public boolean canApplyAtEnchantingTable(@Nonnull ItemStack stack) {
         return false;
