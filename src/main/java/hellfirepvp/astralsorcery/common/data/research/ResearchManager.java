@@ -12,6 +12,8 @@ import hellfirepvp.astralsorcery.common.perk.AbstractPerk;
 import hellfirepvp.astralsorcery.common.perk.PerkEffectHelper;
 import hellfirepvp.astralsorcery.common.perk.PerkTree;
 import hellfirepvp.astralsorcery.common.perk.node.RootPerk;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,21 +48,28 @@ public final class ResearchManager {
     public static boolean grantTier(@Nonnull ServerPlayer player, @Nonnull ProgressionTier tier) {
         PlayerProgress progress = PlayerProgressManager.getProgress(player);
         if (progress == null) return false;
-        if (progress.isAtLeast(tier)) {
-            grantEligibleProgressions(progress);
-            return false;
+        boolean advanced = !progress.isAtLeast(tier);
+        if (advanced) {
+            progress.setTierReached(tier);
+            player.sendSystemMessage(Component.translatable("astralsorcery.progress.gain.progress.chat")
+                    .withStyle(ChatFormatting.BLUE));
         }
-        progress.setTierReached(tier);
-        grantEligibleProgressions(progress);
-        return true;
+        for (ResearchProgression gained : grantEligibleProgressions(progress)) {
+            player.sendSystemMessage(Component.translatable("astralsorcery.progress.gain.research.chat", gained.getName())
+                    .withStyle(ChatFormatting.AQUA));
+        }
+        return advanced;
     }
 
     /**
      * Grants all {@link ResearchProgression} entries the player is now eligible for
      * based on their current tier and already-unlocked progressions.
      * Called automatically by {@link #grantTier} and on player login.
+     *
+     * @return the ones that are new
      */
-    public static void grantEligibleProgressions(@Nonnull PlayerProgress progress) {
+    public static List<ResearchProgression> grantEligibleProgressions(@Nonnull PlayerProgress progress) {
+        List<ResearchProgression> gained = new ArrayList<>();
         boolean changed = true;
         while (changed) {
             changed = false;
@@ -71,10 +80,12 @@ public final class ResearchManager {
                         .allMatch(progress::hasResearch);
                 if (preMet) {
                     progress.forceGainResearch(prog);
+                    gained.add(prog);
                     changed = true;
                 }
             }
         }
+        return gained;
     }
 
     /**
