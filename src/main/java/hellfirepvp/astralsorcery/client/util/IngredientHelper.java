@@ -1,13 +1,19 @@
 package hellfirepvp.astralsorcery.client.util;
 
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 import javax.annotation.Nonnull;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Client-only utilities for working with {@link Ingredient} display.
@@ -40,5 +46,18 @@ public class IngredientHelper {
             return Collections.emptyList();
         }
         return Arrays.asList(ingredient.getItems());
+    }
+
+    /** Servers only send the items of an ingredient, so this looks for the biggest tag that has the same ones. */
+    @Nonnull
+    public static Optional<TagKey<Item>> guessTag(@Nonnull Ingredient ingredient) {
+        ItemStack[] items = ingredient.getItems();
+        if (items.length == 0) {
+            return Optional.empty();
+        }
+        return items[0].getTags()
+                .filter(tag -> BuiltInRegistries.ITEM.getTag(tag).stream()
+                        .allMatch(holders -> holders.stream().allMatch(item -> ingredient.test(new ItemStack(item)))))
+                .max(Comparator.comparingInt(tag -> BuiltInRegistries.ITEM.getTag(tag).map(HolderSet::size).orElse(0)));
     }
 }
