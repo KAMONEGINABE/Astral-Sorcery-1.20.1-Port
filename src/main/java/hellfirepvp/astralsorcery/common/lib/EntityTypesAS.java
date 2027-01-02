@@ -100,12 +100,14 @@ public final class EntityTypesAS {
                             .build(AstralSorcery.MODID + ":shooting_star"));
 
     /**
-     * Grappling hook — Evorsio perk projectile that pulls the player to the impact point.
+     * Hook of the grapple wand, pulls the player to what it hits.
      */
     public static final RegistryObject<EntityType<EntityGrapplingHook>> GRAPPLING_HOOK =
             ENTITY_TYPES.register("grappling_hook", () ->
                     EntityType.Builder.<EntityGrapplingHook>of(EntityGrapplingHook::new, MobCategory.MISC)
-                            .sized(0.25f, 0.25f)
+                            .sized(0.1f, 0.1f)
+                            .noSummon()
+                            .fireImmune()
                             .clientTrackingRange(64)
                             .updateInterval(1)
                             .build(AstralSorcery.MODID + ":grappling_hook"));
@@ -119,7 +121,6 @@ public final class EntityTypesAS {
                             .sized(0.25f, 0.25f)
                             .clientTrackingRange(32)
                             .updateInterval(20)
-                            .fireImmune()
                             .build(AstralSorcery.MODID + ":item_highlighted"));
 
     /**
@@ -180,7 +181,6 @@ public final class EntityTypesAS {
                             .sized(0.25f, 0.25f)
                             .clientTrackingRange(64)
                             .updateInterval(20)
-                            .fireImmune()
                             .build(AstralSorcery.MODID + ":item_explosion_resistant"));
 
     /**
@@ -189,10 +189,9 @@ public final class EntityTypesAS {
     public static final RegistryObject<EntityType<EntityCrystal>> ITEM_CRYSTAL =
             ENTITY_TYPES.register("item_crystal", () ->
                     EntityType.Builder.<EntityCrystal>of(EntityCrystal::new, MobCategory.MISC)
-                            .sized(0.25f, 0.25f)
+                            .sized(0.5f, 0.5f)
                             .clientTrackingRange(64)
                             .updateInterval(20)
-                            .fireImmune()
                             .build(AstralSorcery.MODID + ":item_crystal"));
 
     /**
@@ -213,10 +212,9 @@ public final class EntityTypesAS {
     public static final RegistryObject<EntityType<EntityStarmetal>> ITEM_STARMETAL_INGOT =
             ENTITY_TYPES.register("item_starmetal_ingot", () ->
                     EntityType.Builder.<EntityStarmetal>of(EntityStarmetal::new, MobCategory.MISC)
-                            .sized(0.25f, 0.25f)
+                            .sized(0.5f, 0.5f)
                             .clientTrackingRange(64)
                             .updateInterval(20)
-                            .fireImmune()
                             .build(AstralSorcery.MODID + ":item_starmetal_ingot"));
 
     public static void registerAttributes(@Nonnull EntityAttributeCreationEvent event) {

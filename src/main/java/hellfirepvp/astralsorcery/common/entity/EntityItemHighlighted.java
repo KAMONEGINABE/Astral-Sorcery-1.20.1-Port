@@ -1,126 +1,76 @@
-/*******************************************************************************
- * HellFirePvP / Astral Sorcery 2024
- ******************************************************************************/
 package hellfirepvp.astralsorcery.common.entity;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.awt.Color;
 
-/**
- * A highlighted item entity that glows with a colored aura.
- * Used for special drops (shooting star fragments, ritual rewards,
- * constellation-attuned crystals) to make them stand out visually.
- *
- * <p>The highlight entity renders like a normal item drop but with
- * an additional glowing particle orbit and colored light emission.
- * The color corresponds to the source constellation or event.</p>
- *
- * <p>Extends ItemEntity to inherit all pickup and physics behavior.</p>
- *
- * <p>1.16 → 1.20: ItemEntity unchanged. SynchedEntityData stable.</p>
- */
+/** A dropped item that rays of light shine from, if it has a color. */
 public class EntityItemHighlighted extends ItemEntity {
 
-    private static final EntityDataAccessor<Integer> DATA_HIGHLIGHT_COLOR =
+    private static final EntityDataAccessor<Integer> DATA_COLOR =
             SynchedEntityData.defineId(EntityItemHighlighted.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> DATA_HIGHLIGHT_INTENSITY =
-            SynchedEntityData.defineId(EntityItemHighlighted.class, EntityDataSerializers.FLOAT);
+    private static final int NO_COLOR = 0xFF000000;
+    private static final int REPLACEMENT_CHECK_TICKS = 5;
+
+    @Nullable
+    private ItemEntity replacedEntity = null;
 
     public EntityItemHighlighted(EntityType<? extends ItemEntity> type, Level level) {
         super(type, level);
-    }
-
-    public EntityItemHighlighted(Level level, double x, double y, double z,
-                                  @Nonnull ItemStack stack, int highlightColor) {
-        super(level, x, y, z, stack);
-        this.entityData.set(DATA_HIGHLIGHT_COLOR, highlightColor);
-        this.entityData.set(DATA_HIGHLIGHT_INTENSITY, 1.0f);
-        this.setNoGravity(false);
-        // Longer despawn time for highlighted drops
-        this.lifespan = 12000; // 10 minutes instead of default 5
+        refreshDimensions();
     }
 
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
-        this.entityData.define(DATA_HIGHLIGHT_COLOR, 0xCCDDFF);
-        this.entityData.define(DATA_HIGHLIGHT_INTENSITY, 1.0f);
+        this.entityData.define(DATA_COLOR, NO_COLOR);
+    }
+
+    public void applyColor(@Nullable Color color) {
+        this.entityData.set(DATA_COLOR, color == null ? NO_COLOR : color.getRGB() & 0xFFFFFF);
+    }
+
+    @Nullable
+    public Color getHighlightColor() {
+        int color = this.entityData.get(DATA_COLOR);
+        return color == NO_COLOR ? null : new Color(color);
+    }
+
+    /** @param replacedEntity the usual item entity that this takes the place of */
+    public void setReplacedEntity(@Nullable ItemEntity replacedEntity) {
+        this.replacedEntity = replacedEntity;
     }
 
     @Override
     public void tick() {
+        boolean wasOnGround = onGround();
         super.tick();
-
-        // Gradually fade the highlight over time
-        if (!level().isClientSide()) {
-            float intensity = getHighlightIntensity();
-            if (intensity > 0.1f) {
-                // Fade slowly — about 5% per second
-                this.entityData.set(DATA_HIGHLIGHT_INTENSITY, intensity - 0.0025f);
-            }
+        if (wasOnGround != onGround()) {
+            refreshDimensions();
+        }
+        if (!level().isClientSide() && tickCount < REPLACEMENT_CHECK_TICKS && isReplacedEntityFake()) {
+            discard();
         }
     }
 
-    /**
-     * Gets the highlight glow color (RGB packed int).
-     */
-    public int getHighlightColor() {
-        return this.entityData.get(DATA_HIGHLIGHT_COLOR);
+    /** The give command drops an item that is only there to look at, its replacement must not be a real one. */
+    private boolean isReplacedEntityFake() {
+        return replacedEntity != null && !replacedEntity.isAlive() && replacedEntity.hasPickUpDelay()
+                && replacedEntity.getAge() == getItem().getEntityLifespan(level()) - 1;
     }
 
-    /**
-     * Gets the highlight glow intensity [0, 1].
-     */
-    public float getHighlightIntensity() {
-        return this.entityData.get(DATA_HIGHLIGHT_INTENSITY);
-    }
-
-    /**
-     * Sets the highlight color (RGB packed int).
-     */
-    public void setHighlightColor(int color) {
-        this.entityData.set(DATA_HIGHLIGHT_COLOR, color);
-    }
-
-    /**
-     * Sets the highlight intensity [0, 1].
-     */
-    public void setHighlightIntensity(float intensity) {
-        this.entityData.set(DATA_HIGHLIGHT_INTENSITY, Math.max(0, Math.min(1, intensity)));
-    }
-
+    @Nonnull
     @Override
-    public void readAdditionalSaveData(@Nonnull CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (tag.contains("HighlightColor")) {
-            this.entityData.set(DATA_HIGHLIGHT_COLOR, tag.getInt("HighlightColor"));
-        }
-        if (tag.contains("HighlightIntensity")) {
-            this.entityData.set(DATA_HIGHLIGHT_INTENSITY, tag.getFloat("HighlightIntensity"));
-        }
-    }
-
-    @Override
-    public void addAdditionalSaveData(@Nonnull CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putInt("HighlightColor", getHighlightColor());
-        tag.putFloat("HighlightIntensity", getHighlightIntensity());
-    }
-
-    /**
-     * Highlighted items always have the glowing tag set for outline rendering.
-     * We set this via setGlowingTag in the constructor rather than overriding.
-     */
-    @Override
-    public boolean isCurrentlyGlowing() {
-        return true;
+    public EntityDimensions getDimensions(@Nonnull Pose pose) {
+        return onGround() ? getType().getDimensions() : EntityType.ITEM.getDimensions();
     }
 }

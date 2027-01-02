@@ -3,7 +3,9 @@ package hellfirepvp.astralsorcery.common.item;
 import hellfirepvp.astralsorcery.common.entity.EntityStarmetal;
 import hellfirepvp.astralsorcery.common.item.base.ItemAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -25,7 +27,10 @@ public class ItemStarmetalIngot extends ItemAS {
         EntityStarmetal entity = new EntityStarmetal(
                 EntityTypesAS.ITEM_STARMETAL_INGOT.get(), level,
                 location.getX(), location.getY(), location.getZ(), stack);
-        entity.setPickUpDelay(10);
+        entity.load(location.saveWithoutId(new CompoundTag()));
+        if (location instanceof ItemEntity item) {
+            entity.setReplacedEntity(item);
+        }
         return entity;
     }
 
