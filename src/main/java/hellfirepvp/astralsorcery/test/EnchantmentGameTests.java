@@ -1,6 +1,7 @@
 package hellfirepvp.astralsorcery.test;
 
 import hellfirepvp.astralsorcery.AstralSorcery;
+import hellfirepvp.astralsorcery.common.data.config.registry.AmuletEnchantmentRegistry;
 import hellfirepvp.astralsorcery.common.lib.EffectsAS;
 import hellfirepvp.astralsorcery.common.lib.EnchantmentsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
@@ -20,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -68,5 +70,21 @@ public class EnchantmentGameTests {
         boolean added = helper.getLevel().addFreshEntity(cloud);
         cloud.discard();
         return added;
+    }
+
+    /** Silk touch is as rare as it gets, and protection as common. */
+    @GameTest(template = PLATFORM)
+    public static void amuletsRarelyRollRareEnchantments(GameTestHelper helper) {
+        int common = 0;
+        int rare = 0;
+        for (int i = 0; i < 20000; i++) {
+            Enchantment rolled = AmuletEnchantmentRegistry.getRandomEnchant();
+            helper.assertTrue(rolled != null && !rolled.isCurse(), "Amulets must not roll curses");
+            if (rolled == Enchantments.ALL_DAMAGE_PROTECTION) common++;
+            if (rolled == Enchantments.SILK_TOUCH) rare++;
+        }
+        helper.assertTrue(common > rare * 4, "Expected 10 times as much protection as silk touch, but got "
+                + common + " and " + rare);
+        helper.succeed();
     }
 }

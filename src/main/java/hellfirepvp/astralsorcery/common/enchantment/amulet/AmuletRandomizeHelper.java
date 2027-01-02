@@ -1,23 +1,18 @@
 package hellfirepvp.astralsorcery.common.enchantment.amulet;
 
+import hellfirepvp.astralsorcery.common.data.config.registry.AmuletEnchantmentRegistry;
 import hellfirepvp.astralsorcery.common.enchantment.dynamic.DynamicEnchantmentType;
 import hellfirepvp.astralsorcery.common.item.ItemEnchantmentAmulet;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 
 public class AmuletRandomizeHelper {
-
-    // Cached once on first roll; registry is frozen after mod setup so this is safe.
-    @Nullable
-    private static List<Enchantment> enchantPool = null;
 
     // Config values — tunable via server config when ConfigManager is wired up.
     public static double chance2nd         = 0.80;
@@ -37,7 +32,7 @@ public class AmuletRandomizeHelper {
             if (type != null) {
                 int lvl = getRollLevel();
                 if (type.isEnchantmentSpecific()) {
-                    Enchantment e = getRandomEnchant();
+                    Enchantment e = AmuletEnchantmentRegistry.getRandomEnchant();
                     if (e != null) {
                         ench.add(new AmuletEnchantment(type, e, lvl));
                     }
@@ -47,19 +42,6 @@ public class AmuletRandomizeHelper {
             }
         }
         ItemEnchantmentAmulet.setAmuletEnchantments(stack, collapseEnchantments(ench));
-    }
-
-    @Nullable
-    private static Enchantment getRandomEnchant() {
-        List<Enchantment> pool = enchantPool;
-        if (pool == null) {
-            pool = ForgeRegistries.ENCHANTMENTS.getValues().stream()
-                    .filter(e -> !e.isCurse())
-                    .collect(Collectors.toList());
-            enchantPool = pool;
-        }
-        if (pool.isEmpty()) return null;
-        return pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
     }
 
     @Nullable
