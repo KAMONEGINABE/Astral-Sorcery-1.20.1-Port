@@ -14,6 +14,7 @@ import hellfirepvp.astralsorcery.common.data.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityObservatory;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityTelescope;
+import hellfirepvp.astralsorcery.common.util.MiscUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -71,12 +72,12 @@ public class PktDiscoverConstellation {
     /** Whether the player has a telescope with open sky above it. */
     private static boolean isLookingThroughTelescope(@Nonnull ServerPlayer player) {
         Level level = player.level();
-        return player.isHolding(ItemsAS.HAND_TELESCOPE.get()) && level.canSeeSky(player.blockPosition().above())
+        return player.isHolding(ItemsAS.HAND_TELESCOPE.get()) && MiscUtils.canSeeSky(level, player.blockPosition().above())
                 || BlockPos.betweenClosedStream(player.getBoundingBox().inflate(TELESCOPE_DISTANCE))
                         .filter(level::isLoaded)
                         .filter(pos -> level.getBlockEntity(pos) instanceof BlockEntityTelescope
                                 || level.getBlockEntity(pos) instanceof BlockEntityObservatory)
-                        .anyMatch(pos -> level.canSeeSky(pos.above()));
+                        .anyMatch(pos -> MiscUtils.canSeeSky(level, pos.above()));
     }
 
     private static void performDiscovery(@Nonnull ServerPlayer player,

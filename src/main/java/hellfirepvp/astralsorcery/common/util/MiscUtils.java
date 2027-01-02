@@ -1,5 +1,8 @@
 package hellfirepvp.astralsorcery.common.util;
 
+import hellfirepvp.astralsorcery.common.lib.GameRulesAS;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -41,6 +44,12 @@ public class MiscUtils {
 
     public static long getRandomWorldSeed(@Nonnull WorldGenLevel world) {
         return new Random(world.getSeed()).nextLong();
+    }
+
+    /** Whether nothing but water is above the position. A game rule lets everything see the sky. */
+    public static boolean canSeeSky(@Nonnull Level level, @Nonnull BlockPos pos) {
+        return level.getGameRules().getBoolean(GameRulesAS.IGNORE_SKYLIGHT_CHECK_RULE)
+                || level.canSeeSkyFromBelowWater(pos);
     }
 
     public static boolean isFluidBlock(@Nonnull BlockState state) {

@@ -1,7 +1,7 @@
 package hellfirepvp.astralsorcery.common.tile.base;
 
-import hellfirepvp.astralsorcery.common.lib.GameRulesAS;
 import hellfirepvp.astralsorcery.common.lib.structure.PatternBlockArray;
+import hellfirepvp.astralsorcery.common.util.MiscUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
@@ -95,9 +95,8 @@ public abstract class BlockEntityTick extends BlockEntitySynchronized {
         if (level == null || level.isClientSide()) return seesSky;
         if (lastSkyCheck == -1 || tickCount - lastSkyCheck >= SKY_CHECK_INTERVAL) {
             lastSkyCheck = tickCount;
-            boolean found = level.getGameRules().getBoolean(GameRulesAS.IGNORE_SKYLIGHT_CHECK_RULE)
-                    || seesSkyInNoSkyWorlds() && !level.dimensionType().hasSkyLight()
-                    || level.canSeeSky(getBlockPos().above());
+            boolean found = seesSkyInNoSkyWorlds() && !level.dimensionType().hasSkyLight()
+                    || MiscUtils.canSeeSky(level, getBlockPos().above());
             if (found != seesSky) {
                 seesSky = found;
                 markForUpdate();

@@ -13,6 +13,7 @@ import hellfirepvp.astralsorcery.common.data.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.data.research.ResearchHelper;
 import hellfirepvp.astralsorcery.common.network.PacketChannel;
 import hellfirepvp.astralsorcery.common.network.play.client.PktDiscoverConstellation;
+import hellfirepvp.astralsorcery.common.util.MiscUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -122,11 +123,11 @@ public abstract class ConstellationDiscoveryScreen extends WidthHeightScreen {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return false;
         for (BlockPos other : BlockPos.betweenClosed(pos.offset(-radius, 0, -radius), pos.offset(radius, 0, radius))) {
-            if (!other.equals(pos) && !level.canSeeSkyFromBelowWater(other)) {
+            if (!other.equals(pos) && !MiscUtils.canSeeSky(level, other)) {
                 return false;
             }
         }
-        return level.canSeeSkyFromBelowWater(pos.above());
+        return MiscUtils.canSeeSky(level, pos.above());
     }
 
     // =========================================================================

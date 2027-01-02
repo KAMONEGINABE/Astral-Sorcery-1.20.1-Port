@@ -75,11 +75,13 @@ import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.lib.MenuTypesAS;
 import hellfirepvp.astralsorcery.common.perk.PerkCooldownHelper;
+import hellfirepvp.astralsorcery.common.perk.PerkTree;
 import hellfirepvp.astralsorcery.common.tile.BlockEntityPrism;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -88,6 +90,7 @@ import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 import javax.annotation.Nonnull;
@@ -307,5 +310,9 @@ public class ClientProxy extends CommonProxy {
 
     private void onRegisterReloadListeners(@Nonnull RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(AssetLibrary.INSTANCE);
+        // Perks keep their description, which another language changes
+        event.registerReloadListener((ResourceManagerReloadListener) resourceManager ->
+                PerkTree.PERK_TREE.getPerkPoints(LogicalSide.CLIENT)
+                        .forEach(point -> point.getPerk().clearClientTextCaches()));
     }
 }

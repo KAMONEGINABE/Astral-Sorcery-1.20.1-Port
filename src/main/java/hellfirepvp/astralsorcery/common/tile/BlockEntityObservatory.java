@@ -5,6 +5,7 @@ import hellfirepvp.astralsorcery.common.entity.EntityObservatoryHelper;
 import hellfirepvp.astralsorcery.common.lib.BlockEntityTypesAS;
 import hellfirepvp.astralsorcery.common.lib.EntityTypesAS;
 import hellfirepvp.astralsorcery.common.tile.base.BlockEntityTick;
+import hellfirepvp.astralsorcery.common.util.MiscUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -51,11 +52,11 @@ public class BlockEntityObservatory extends BlockEntityTick implements MenuProvi
         Level level = getLevel();
         if (level == null) return false;
         for (BlockPos other : BlockPos.betweenClosed(worldPosition.offset(-1, 0, -1), worldPosition.offset(1, 0, 1))) {
-            if (!other.equals(worldPosition) && level.isLoaded(other) && !level.canSeeSkyFromBelowWater(other)) {
+            if (!other.equals(worldPosition) && level.isLoaded(other) && !MiscUtils.canSeeSky(level, other)) {
                 return false;
             }
         }
-        return level.canSeeSkyFromBelowWater(worldPosition.above());
+        return MiscUtils.canSeeSky(level, worldPosition.above());
     }
 
     private void createHelper(@Nonnull ServerLevel level) {
